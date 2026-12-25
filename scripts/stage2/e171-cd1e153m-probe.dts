@@ -1,0 +1,65 @@
+/dts-v1/;
+
+/*
+ * Huawei E171 (CD1E153M VER A RF, MSM6290) minimal Stage 2 probe DTS.
+ *
+ * Memory map derived from reference E173Update AMSS ELF (32 MiB SDRAM
+ * 0x00000000..0x01ffffff) and OEMSBL (base 0x00020000).
+ * Leave 0x00000000..0x001fffff untouched for OEMSBL/vectors/stub/logbuf.
+ * Linux AUTO_ZRELADDR requires 2 MiB alignment -> base 0x00200000.
+ */
+/memreserve/ 0x01f00000 0x00010000; /* Preserve live PMEM region seen on E171 */
+/memreserve/ 0x01f10000 0x00010000; /* Stage 2 RAM marker/log buffer (clean on E171) */
+/memreserve/ 0x01f80000 0x00010000; /* DTB staging area (clean on E171) */
+
+/ {
+	compatible = "huawei,e171-cd1e153m", "qcom,msm6290";
+	model = "Huawei E171 (CD1E153M / MSM6290)";
+
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	chosen {
+		/*
+		 * Replace console= once Stage 1 confirms output path (RAM ring at 0x01f10000
+		 * needs soft OEMSBL re-entry; 0x0a->AMSS->0x3a wipes 0x01f10000).
+		 * lpj=1000000 is provisional until the MSM6290 timer driver ticks.
+		 */
+		bootargs = "loglevel=7 lpj=1000000 rdinit=/init";
+	};
+
+	memory@200000 {
+		device_type = "memory";
+		reg = <0x00200000 0x01e00000>;
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,arm926ej-s";
+			reg = <0>;
+		};
+	};
+
+	/*
+	 * Verified in E173 ref OEMSBL pool (0x5a708): bank1 0x404/0x434/0x478.
+	 * Note: vanilla Linux v6.1 won't bind; requires ported Shadow-MSM IRQ/timer drivers.
+	 */
+	msm_intc: interrupt-controller@80000400 {
+		compatible = "qcom,msm6290-shadow-irq";
+		reg = <0x80000400 0x00001000>;
+		interrupt-controller;
+		#interrupt-cells = <1>;
+	};
+
+	/* Verified in E173 reference OEMSBL pool (0x51eb0): 0x5408/0x54c0/0x54c4. */
+	timer@80005400 {
+		compatible = "qcom,msm6290-shadow-timer";
+		reg = <0x80005400 0x00001000>;
+		interrupt-parent = <&msm_intc>;
+		interrupts = <0x22>;
+	};
+};
