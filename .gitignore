@@ -1,0 +1,15 @@
+/data/*
+!/data/README.md
+/.local/
+/.pi/
+/.env
+/.env.*
+*.log
+*.dump
+*.bin
+*.img
+*.exe
+*.zip
+*.pcap*
+*.pem
+*.key
