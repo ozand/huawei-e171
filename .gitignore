@@ -1,6 +1,7 @@
 /data/*
 !/data/README.md
 /.local/
+/.sources/
 /.pi/
 /.env
 /.env.*

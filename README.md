@@ -72,6 +72,7 @@ re-enumeration и host-side echo. До такого свидетельства �
 ## Структура
 
 - [`TODO.md`](./TODO.md) — этапы, критерии и статусы.
+- [`context/sources/`](./context/sources/README.md) — реестр источников и локальных файлов. Сами артефакты лежат в `.sources/` и не входят в Git.
 - [`docs/RESEARCH.md`](./docs/RESEARCH.md) — журнал исследования E171 и
   ограничения выводов.
 - [Сравнительное исследование embedded-проектов](./.research/embedded-boot-methods/BRIEF.md)
