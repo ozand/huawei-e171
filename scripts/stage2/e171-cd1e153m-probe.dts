@@ -8,10 +8,6 @@
  * Leave 0x00000000..0x001fffff untouched for OEMSBL/vectors/stub/logbuf.
  * Linux AUTO_ZRELADDR requires 2 MiB alignment -> base 0x00200000.
  */
-/memreserve/ 0x01f00000 0x00010000; /* Preserve live PMEM region seen on E171 */
-/memreserve/ 0x01f10000 0x00010000; /* Stage 2 RAM marker/log buffer (clean on E171) */
-/memreserve/ 0x01f80000 0x00010000; /* DTB staging area (clean on E171) */
-
 / {
 	compatible = "huawei,e171-cd1e153m", "qcom,msm6290";
 	model = "Huawei E171 (CD1E153M / MSM6290)";
@@ -19,13 +15,35 @@
 	#address-cells = <1>;
 	#size-cells = <1>;
 
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		pmem@1f00000 {
+			reg = <0x01f00000 0x00010000>;
+			no-map;
+		};
+		ramlog@1f10000 {
+			reg = <0x01f10000 0x00010000>;
+			no-map;
+		};
+		dtb@1f80000 {
+			reg = <0x01f80000 0x00010000>;
+			no-map;
+		};
+		oemsbl_usb@1ff0000 {
+			reg = <0x01ff0000 0x00010000>;
+			no-map;
+		};
+	};
+
 	chosen {
 		/*
-		 * Replace console= once Stage 1 confirms output path (RAM ring at 0x01f10000
-		 * needs soft OEMSBL re-entry; 0x0a->AMSS->0x3a wipes 0x01f10000).
+		 * console=e171log routes printk() into the 0x01f10000 RAM ring log.
 		 * lpj=1000000 is provisional until the MSM6290 timer driver ticks.
 		 */
-		bootargs = "loglevel=7 lpj=1000000 rdinit=/init";
+		bootargs = "console=e171log loglevel=7 lpj=1000000 rdinit=/init";
 	};
 
 	memory@200000 {

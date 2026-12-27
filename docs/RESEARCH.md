@@ -653,6 +653,57 @@ DFU; `FF/FF/FF` не раскрывает протокол. Пример `FF/42/
   `chat_template_kwargs: {"enable_thinking": false}` сократил время ответа до
   1–4 с на шаг.
 
+### Этап 2: запуск Linux 6.1.119 + initramfs + 100 Гц таймер на живом E171 (2026-12-27, Issue #4)
+
+- Цепочка загрузки (только RAM, без записи в NAND):
+  - `scripts/stage2/e171_boot_stub.S` → `boot_stub.bin` (328 B, `0x01000000`,
+    точка входа `0x01000010`), трамплин возврата в `0x01f1ff00..0x01f1ff7f`
+    (regs `0x01f1ff80`, CP15 `0x01f1ffb0`). Вызов триггерится сменой байта
+    режима `[0x0005ec12]` `2 → 1` (`0x0f` по `0x0005ec10`: `00 02 01`);
+    контракт возврата в `OEMSBL`: `mvn r0, #1; bx lr` (`0x000378ec`).
+  - `scripts/stage2/e171-cd1e153m-probe.dts` → `e171-cd1e153m-probe.dtb`
+    (1173 B, `0x01f80000`), `reserved-memory { no-map; }` для `0x01f00000`
+    (PMEM), `0x01f10000` (RAM ring log + трамплин), `0x01f80000` (DTB),
+    `0x01ff0000` (OEMSBL USB `pkt_buf`).
+  - `scripts/stage2/build_stage2.sh` (`allnoconfig` + явные опции, чистый
+    `arch/arm/kernel/head.S`, `scripts/stage2/e171-ramlog-msm.c`,
+    `scripts/stage2/e171-ret-msm.S`, `scripts/stage2/e171-init.c`) →
+    `zImage` `1,336,472 B` (`0x01200000`, `Tag_CPU_arch: v5TE`).
+- Ключевые найденные причины сбоев и их решения:
+  - Случайная сборка под ARMv7 (`multi_v5_defconfig` / `olddefconfig` fallback)
+    → заменено на `allnoconfig` + `scripts/config` + `readelf -A` проверка.
+  - `CONFIG_KERNEL_GZIP=y` (`zlib_inflate`) зависал на E171 →
+    `CONFIG_KERNEL_LZO=y` (`DECOMP_OK`).
+  - `CONFIG_SLUB=y` падал в `kmem_cache_init()` → `CONFIG_SLOB=y`.
+  - `ioremap_wc(0x01f10000)` возвращал `NULL` с `/memreserve/` → `reserved-memory { no-map; }`.
+  - **Таймерный IRQ `0x22` срабатывал только 1 раз** (и на повторных загрузках
+    без сброса — 0 раз): чтение `0x8000049c` (`MSM_IRQ_ACTIVE`) в
+    `e171_handle_irq()` защёлкивало дескриптор `0x1b` в in-service стеке
+    MSM6290/`HAL_PIC_V1`. Удаление чтения `0x9c` (проверка только
+    `(raw & mask) & BIT(2)`) дало непрерывные 100 Гц прерывания.
+  - `SYS_NANOSLEEP` (`162`) возвращался без сна без `CONFIG_COMPAT_32BIT_TIME`
+    → переведено на `SYS_CLOCK_NANOSLEEP_TIME64` (`407`).
+- Наблюдённый результат на живом E171 (`3-3.3.2`, `12d1:1001`):
+  - `CPU: ARM926EJ-S [41069265] revision 5 (ARMv5TEJ), cr=0005317f`
+  - `Linux version 6.1.119-e171-stage2 armv5tejl`, `MemTotal: 25612 kB`,
+    `MemFree: 24640 kB`.
+  - `=== E171_STAGE2_INIT_OK ===`, `UPTIME_T0: 0.22 0.00` → `UPTIME_T1: 0.72 0.50`,
+    `IRQ_T0: 22` → `IRQ_T1: 73` (`+51` за 500 мс, `Err: 0`),
+    `=== E171_STAGE2_DONE ===`, `returning to OEMSBL trampoline (irqs=73)`.
+  - Чистый возврат в `OEMSBL`: `NOP ['02']`, `cb=0x00037630`, `PMEM` до/после
+    идентичен (`f0030000000000aa000000000000edfe`). Повторено 3 раза подряд в
+    одной DMSS-сессии.
+  - `DMSS RESET (0x0a)` → `12d1:1436` (`AT^HWVER` → `"CD1E153M"`).
+
+### Этап 3 (probe): проверка контроллера `SDCC0` на живом E171 (2026-12-27, Issue #5)
+
+- Внутри Linux 6.1 на E171 после настройки тактирования `SDCC0` (`0x800000f4`
+  = `0x0002fff0`, `0x800000f8` = `0xfff20114`, `CLK_GATES` `g0=0x0 g1=0x0`)
+  прочитаны ID `0x50000fe0..0x50000ffc`:
+  `pid=00041180 cid=b105f00d` (ARM PrimeCell PL180), `pwr=0x0 ck=0x0 st=0x240000`.
+- Физический слот microSD сейчас пуст (`sdb 0B Media removed`); чтение
+  контрольного файла в `ro` ждёт выделенную тестовую карту от владельца.
+
 ### Наблюдение нестабильности USB в режиме `12d1:1436` (Issue #2)
 
 На `ozx1nano` в штатном режиме `12d1:1436` на пути `3-3.3.1.2.4`
