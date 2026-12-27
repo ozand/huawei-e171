@@ -61,26 +61,33 @@ RAM-маркер без записи в NAND) **пройден** на живом
 3. **Чтение контрольного файла с microSD собственным Linux.**
    - Критерий: процесс в initramfs/собственном Linux читает заранее выбранный
      файл с microSD и получает ожидаемое содержимое контрольного файла.
-   - Статус: **аппаратное чтение подтверждено, VFS-монтирование в работе**
-     (2026-12-27, Issue #5) — через Ghidra RE `AMSS` найден точный ключ питания
-     `VREG_MMC` (`0x12` → сигнал `0x15b` → **`GPIO 83`, `bank 4 bit 16`,
-     `0x80000908`/`0x80000918`**) и группа `TLMM` `0xb`. На живом E171 внутри
-     Linux 6.1 (`scripts/stage3/e171-sdcc-probe.c`) пройдены `CMD8`, `ACMD41`
-     (`ocr=0x80ff8000 ccs=0`), `CMD2` (SanDisk `SU02G`), `CMD3`, `CMD7`,
-     `CMD16(512)` и **`CMD17`**: прочитан реальный суперблок `ext3`
-     (`magic=0xef53`, `blocks=1931264`,
-     `uuid=d662d6e46bf36f6c127d9ad85276bf76`). Подготовлены
-     `scripts/stage3/e171-mmc-msm.c`, `e171-init-s3.c` и `build_stage3.sh`.
-     Осталось добить сбой в `mem_init()` / после `0x01000000` на сборках с
-     `MMC_BLOCK`/`EXT2_FS`/`EXT4_FS` (`M000..M010` зафиксированы в
-     `docs/RESEARCH.md`), смонтировать карту `ro`, прочитать контрольный файл
-     и выполнить отрицательный контроль.
+   - Статус: **пройдено на E171** (2026-12-27, Issue #5) — через read-only
+     драйвер `scripts/stage3/e171-mmc-msm.c` (`GPIO 83` `VREG_MMC`, `TLMM`
+     группа `0xb`, `sdc1_clk[5]`, multi-block до 4 KiB, все записи отклоняются
+     `-EROFS`) тестовая карта `SU02G` (`1.84 GiB`, `ext3`,
+     `d662d6e4-6bf3-6f6c-127d-9ad85276bf76`) смонтирована `ro,noload` на `/mnt`
+     (`MOUNT_EXT3_RO_NOLOAD ret=0`, `RO_WRITE_CHECK err=-30`). В userspace
+     проверены `SHA-256` (`"abc"` совпал с FIPS 180-4):
+     `.__folder_list.txt` (`27 B`, `094bddd4...1326f`), `.___var.txt` и
+     `.__admin_var.txt` (`20 B`, `5d7c5b1b...dc95`); отрицательный контроль
+     `/mnt/E171_MISSING_CONTROL.TXT` вернул `err=-2`. Независимая хост-сверка
+     `sha256sum` `/dev/sdb` (или запись отдельного `E171_CTRL.TXT`) не
+     выполнялась, так как `sudo -n` требует пароль владельца.
 
 4. **Один сервис.**
    - Критерий: один минимальный сервис запускается в собственном Linux и
      возвращает заранее заданный успешный ответ на один локальный health-check.
-   - Статус: **не начато** — зависит от завершения этапа 3 (выделенная тестовая
-     microSD).
+   - Статус: **пройдено** (2026-12-27, Issue #6) — `Linux 6.1.119-e171-stage4`
+     (`zImage` `1,981,024 B`, `scripts/stage4/build_stage4.sh` с WDT-сбросом в
+     `misc.c`/`decompress_unlzo.c`) запускает freestanding сервис
+     `scripts/stage4/e171-init-s4.c` на локальном `AF_UNIX`-сокете
+     `/run/e171-health.sock` (без SIM/сотовой/внешней сети). Проверки:
+     положительный `HEALTH /mnt/.__folder_list.txt` →
+     `OK status=healthy bytes=27 sha256=094bddd4...1326f`, отрицательный
+     `HEALTH /mnt/E171_MISSING_CONTROL.TXT` → `ERR status=unhealthy err=-2`,
+     `QUIT` → `OK bye` (`SVC_WAIT status=0`), `STAGE3_OK=1 STAGE4_OK=1`,
+     `UPTIME: 0.82 0.37`, `MemFree: 23044 kB`, чистый возврат в `OEMSBL`
+     (`PMEM` цел) и `DMSS RESET` → `12d1:1436` (`AT^HWVER="CD1E153M"`).
 
 ## Границы плана (согласовано с `AGENTS.md`)
 

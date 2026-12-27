@@ -156,6 +156,7 @@ __attribute__((noreturn)) void _start(void)
 	}
 	sc5(SYS_MOUNT, (long)"proc", (long)"/proc", (long)"proc", 0, 0);
 	sc5(SYS_MOUNT, (long)"sysfs", (long)"/sys", (long)"sysfs", 0, 0);
+	sc5(SYS_MOUNT, (long)"devtmpfs", (long)"/dev", (long)"devtmpfs", 0, 0);
 	sc3(SYS_MKDIR, (long)"/mnt", 0755, 0);
 
 	for (i = 0; i < 50; i++) {
@@ -171,7 +172,8 @@ __attribute__((noreturn)) void _start(void)
 		static const char *const fstypes[] = { "ext3", "ext4", "ext2" };
 		for (i = 0; i < 3; i++) {
 			mret = (int)sc5(SYS_MOUNT, (long)"/dev/mmcblk0",
-					(long)"/mnt", (long)fstypes[i], MS_RDONLY, 0);
+					(long)"/mnt", (long)fstypes[i], MS_RDONLY,
+					(long)"noload");
 			log_s(fd, "MOUNT_RO "); log_s(fd, fstypes[i]);
 			log_s(fd, " ret="); log_num(fd, mret); log_s(fd, "\n");
 			if (mret == 0) break;

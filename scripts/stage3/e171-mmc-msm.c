@@ -62,7 +62,7 @@ struct e171_mmc {
 	void __iomem *clk;
 	void __iomem *wdt;
 	u32 orig_gates, orig_p24, orig_p32, orig_p96, orig_out4, orig_oe4;
-	u32 bounce[128];
+	u32 bounce[1024];
 	bool hw_restored;
 };
 
@@ -214,7 +214,7 @@ static void e171_mmc_request(struct mmc_host *mmc, struct mmc_request *mrq)
 			mrq->cmd->error = -EROFS;
 			goto done;
 		}
-		if (!is_power_of_2(data->blksz) || data->blocks != 1 ||
+		if (!is_power_of_2(data->blksz) || !data->blocks ||
 		    size > sizeof(h->bounce)) {
 			data->error = -EINVAL;
 			mrq->cmd->error = -EINVAL;
@@ -336,9 +336,9 @@ static int __init e171_mmc_init(void)
 	mmc->caps = MMC_CAP_NONREMOVABLE;
 	mmc->max_segs = 1;
 	mmc->max_blk_size = 512;
-	mmc->max_blk_count = 1;
-	mmc->max_seg_size = 512;
-	mmc->max_req_size = 512;
+	mmc->max_blk_count = 8;
+	mmc->max_seg_size = 4096;
+	mmc->max_req_size = 4096;
 	g_e171_mmc = h;
 	err = mmc_add_host(mmc);
 	if (err) {

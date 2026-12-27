@@ -34,18 +34,17 @@ install -m 0644 "$ROOT/work/e171-mmc-msm.c" "$KSRC/drivers/clocksource/e171-mmc-
 sed -i '/e171-/d' "$KSRC/drivers/clocksource/Makefile"
 printf '\nobj-y += e171-ramlog-msm.o e171-ret-msm.o e171-mmc-msm.o\n' >> "$KSRC/drivers/clocksource/Makefile"
 
-# 4. Build zImage (MMC + MMC_BLOCK + EXT2_FS RO; lean, no EXT4/JBD2/NET)
+# 4. Build zImage (MMC + MMC_BLOCK + EXT4_FS RO for ext2/ext3/ext4; WDT pet in misc.c)
 "$KSRC/scripts/config" --file "$OUT/kbuild/.config" \
     --set-str LOCALVERSION -e171-stage3 \
     --set-str INITRAMFS_SOURCE "$INITRAMFS_LIST" \
-    -e MMC -e MMC_BLOCK -e EXT2_FS \
-    -d EXT4_FS -d EXT4_USE_FOR_EXT2 -d JBD2 -d CRYPTO \
+    -e MMC -e MMC_BLOCK -e EXT4_FS -e EXT4_USE_FOR_EXT2 \
     -d EXT4_DEBUG -d JBD2_DEBUG -d NET -d UNIX \
     -d INET -d WIRELESS -d PCI -d MTD -d USB_SUPPORT
 make -C "$KSRC" O="$OUT/kbuild" olddefconfig
 grep -q '^CONFIG_MMC_BLOCK=y' "$OUT/kbuild/.config"
-grep -q '^CONFIG_EXT2_FS=y' "$OUT/kbuild/.config"
-! grep -q '^CONFIG_EXT4_FS=y' "$OUT/kbuild/.config"
+grep -q '^CONFIG_EXT4_FS=y' "$OUT/kbuild/.config"
+grep -q '^CONFIG_EXT4_USE_FOR_EXT2=y' "$OUT/kbuild/.config"
 make -C "$KSRC" O="$OUT/kbuild" -j"$(nproc)" zImage
 arm-linux-gnueabi-readelf -A "$OUT/kbuild/vmlinux" | grep -q 'Tag_CPU_arch: v5TE'
 cp "$OUT/kbuild/arch/arm/boot/zImage" "$OUT/artifacts/zImage"

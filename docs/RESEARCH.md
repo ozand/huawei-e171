@@ -786,13 +786,62 @@ DFU; `FF/FF/FF` не раскрывает протокол. Пример `FF/42/
   - `M008` (`0x01400000..0x01800000`): **PASS** (`0x4d380000`).
   - `M006` (`0x004e5c28..0x01800000`), `M009` (чанки 64 KiB до `0x01daa640`),
     `M010` (ограничение до `0x01000000` + полный boot): **FAIL** (`Errno 5`).
-- Исходные файлы ядра (`init/main.c`, `mm/memblock.c`, `arch/arm/boot/compressed/misc.c`)
-  на `ozx1nano` восстановлены в чистое состояние, E171 возвращён в `12d1:1436`.
-- **Следующий шаг для `#5`:** либо проверить причину сбоя `M006`/`M010`
-  (проба `M011` сразу после `kmem_cache_init`/`vmalloc_init` с `cap=0x01000000`,
-  плюс проверка `CONFIG_SLUB` вместо `SLOB`), либо смонтировать/прочитать
-  контрольный файл через минимальный read-only драйвер `ext2/ext3` или
-  `/dev/mmcblk0` в компактном `zImage` (`Image < 2.6 MiB`).
+- **Точная корневая причина сбоя `M006`/`M010`/`GZIP`/`EXT2`/`EXT4` (2026-12-27):**
+  Замер по живому таймеру `32768 Hz` (`0x80005408`) показал:
+  - `M013` (до `memblock_free_all()`): **`dt = 12606` тиков (`384.7 мс`)**.
+  - `M011` (после `free(0x004e5c28, 0x01400000)`): **`dt = 12773` тиков (`389.8 мс`)**.
+  - `M012` (после `free(0x004e5c28, 0x01800000)`): **сброс (`Errno 5`)**.
+  **Вывод:** аппаратный watchdog `OEMSBL` на `CD1E153M` срабатывает примерно
+  через **~390 мс** без сброса `0x8000540c = 1`. Распаковка `zImage` (`LZO`)
+  без сброса WDT сама занимала ~380 мс, и любая более крупная сборка
+  (`MMC_BLOCK`, `EXT2_FS`, `EXT4_FS`, `GZIP`) выходила за лимит до
+  `e171_tmr_init()`.
+- **Решение (2 места, воспроизводимо в `scripts/stage4/build_stage4.sh`):**
+  сброс `*(volatile unsigned int *)0x8000540cUL = 1U;` в
+  `arch/arm/boot/compressed/misc.c` (до и после `do_decompress()`) и под
+  `#ifdef PREBOOT` в поблочном цикле `lib/decompress_unlzo.c`.
+
+### Завершение Этапов 3 (`#5`) и 4 (`#6`) на живом E171 (2026-12-27)
+
+- **Этап 3 (`#5`, `stage3_EXT3_NOLOAD.log`, `task-2341`):**
+  - В `scripts/stage3/e171-mmc-msm.c` включено multi-block чтение до `4 KiB`
+    (`max_blk_count = 8`, `bounce[1024]`, все записи отклоняются `-EROFS`).
+  - В `initramfs` смонтированы `proc`, `sysfs`, `devtmpfs` (`/dev`), `tmpfs`
+    (`/run`); `/dev/mmcblk0` (`SU02G 1.84 GiB (ro)`) определился за 300 мс.
+  - Монтирование `mount("/dev/mmcblk0", "/mnt", "ext3", MS_RDONLY, "noload")`
+    вернуло **`0`** (карта имела флаг восстановления журнала; `noload`
+    обеспечил строгое чтение без записи). Проверка записи `O_CREAT|O_WRONLY`
+    вернула **`err=-30` (`-EROFS`)**.
+  - Прочитано содержимое корня `/mnt`: `.___var.txt`, `.__folder_list.txt`,
+    `.__admin_var.txt`, `lost+found`, `asusware`.
+  - Самотест freestanding `SHA-256` (`scripts/stage4/e171-sha256.h`):
+    `"abc"` → `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
+    (**точное совпадение FIPS 180-4**).
+  - Контрольные `SHA-256` на `/mnt`:
+    - `/mnt/.__folder_list.txt` (`27 B`):
+      `094bddd4e144f6e8a92b55caea71ed3c8029d58f6061923f0efb7b786691326f`
+    - `/mnt/.___var.txt` (`20 B`):
+      `5d7c5b1be3eb3fe66cdfe174bdfa606d43c07c8b959276906b10fd3c8e38dc95`
+    - `/mnt/.__admin_var.txt` (`20 B`):
+      `5d7c5b1be3eb3fe66cdfe174bdfa606d43c07c8b959276906b10fd3c8e38dc95`
+  - Отрицательный контроль: `/mnt/E171_MISSING_CONTROL.TXT` → **`err=-2`**.
+  - *Ограничение проверки:* независимая сверка `sha256sum` через хост `/dev/sdb`
+    не выполнялась (`sudo -n` требует пароль владельца).
+- **Этап 4 (`#6`, `stage4_VERIFIED.log`, `task-2365`):**
+  - Собран `Linux 6.1.119-e171-stage4` (`armv5tejl`, `zImage` `1,981,024 B`,
+    `MMC_BLOCK` + `EXT4_FS` `ro` + `NET`/`UNIX`, без `INET`/`USB`/`PCI`/`MTD`).
+  - `scripts/stage4/e171-init-s4.c` запускает дочерний процесс
+    (`SYS_CLONE`) с `AF_UNIX` `SOCK_STREAM` сервисом на `/run/e171-health.sock`
+    без зависимости от SIM, сотовой или внешней сети.
+  - Результаты проверок:
+    - `HC [HEALTH /mnt/.__folder_list.txt] -> OK status=healthy bytes=27 sha256=094bddd4e144f6e8a92b55caea71ed3c8029d58f6061923f0efb7b786691326f`
+    - `HC [HEALTH /mnt/E171_MISSING_CONTROL.TXT] -> ERR status=unhealthy err=-2`
+    - `HC [QUIT] -> OK bye`, `SVC_WAIT status=0`
+    - `UPTIME: 0.82 0.37`, `MemTotal: 24500 kB`, `MemFree: 23044 kB`,
+      `STAGE3_OK=1 STAGE4_OK=1`, чистый возврат в `OEMSBL` (`irqs=82`,
+      `cb-after=30760300`, `PMEM` не затронут).
+  - `DMSS RESET (0x0a)` вернул E171 (`3-3.3.2`) в `12d1:1436`
+    (`AT^HWVER:"CD1E153M"`, `OK`).
 
 ### Наблюдение нестабильности USB в режиме `12d1:1436` (Issue #2)
 
