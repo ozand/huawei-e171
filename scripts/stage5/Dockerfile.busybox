@@ -1,0 +1,4 @@
+FROM localhost/e171-linux-build:1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libc6-dev-armel-cross bzip2 && \
+    rm -rf /var/lib/apt/lists/*

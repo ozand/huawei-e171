@@ -878,6 +878,34 @@ DFU; `FF/FF/FF` не раскрывает протокол. Пример `FF/42/
 и **0** ошибками. Это подтверждает устранение проблемы 68 сбросов/ч после
 удаления внешнего разветвителя.
 
+### Эксперименты Этапа 5 (`#8`–`#11`, 2026-12-28)
+
+Все тесты выполнены обратимо в RAM на выделенном E171 (`3-3.3.2`, `CD1E153M`).
+
+- **ARMv5TE DSP и Jazelle DBX (`#8`, `stage5_DSP_JAZELLE.log`, `stage5b_PROBE_USB_NAND.log`):**
+  - `scripts/stage5/e171-dsp-test.c` + `e171-init-s5.c`:
+    `SMULBB_OK=1`, `QADD_POS=0x7fffffff`, `QADD_NEG=0x80000000`,
+    `QDADD_SAT=0x7fffffff`, `DOT_MATCH=1` (`SUM_C=SUM_DSP=1118830592`).
+  - Бенчмарк `2048 × 1024 = 2,097,152` MAC (повторён дважды):
+    - обычный C: **`145,325 µs`** / **`145,355 µs`** (~`14.4 MMAC/s`);
+    - ARMv5TE DSP (`SMLABB`/`SMLATT`): **`65,064 µs`** / **`65,063 µs`** (~`32.2 MMAC/s`, **ускорение `2.23×`**).
+  - Безопасный userspace-зонд Jazelle DBX (через `fork()` + `pipe()`):
+    `JAZELLE_JIDR_WAITSTAT=0x00000000`, **`JAZELLE_JIDR=0x64100004`**,
+    `JAZELLE_BXJ_WAITSTAT=0x00000000` (аппаратный блок Jazelle присутствует).
+- **Живой двунаправленный USB CDC-ACM (`#9`, `stage5_USB_LIVE3.log`):**
+  - По `OEMSBL` (`0x58980`/`0x58994`, драйвер `tdi_4x` в `0x29b30..0x29c20`) найдены два ядра ChipIdea HSUSB: активное **`HSUSB0` @ `0x80002000`** (`ID=0x0042fa05`, `HWDEVICE=0x21`, `PORTSC1=0x88000205`, `USBMODE=0x1a`) и неактивное `HSUSB1` @ `0x80003000` (`HWDEVICE=0x09`).
+  - `scripts/stage5/e171-hsusb-acm.c` (DMA в некэшируемом окне `0x01f20000` через `ioremap`, `PFSC=1` Full-Speed, VID:PID `0525:a4a7`, `Huawei-E171-Linux` / `Linux-6.1.119-Live`) привязался к хостовому `cdc_acm` (`/dev/ttyACM1`, **без `sudo`**).
+  - Живой обмен: `PING` → `PONG Linux 6.1.119-e171-usb armv5tejl jiffies=4294937435`, `UNAME` → `Linux 6.1.119-e171-usb armv5tejl`, `ECHO hello-from-ozx1nano` → `ECHO_OK hello-from-ozx1nano`, `QUIT` → `BYE_WDT_RESET`.
+  - Автоматический возврат по WDT в `12d1:1436` за **4 с** (`01:52:41 -> 01:52:45`).
+- **Минимальный rootfs `BusyBox 1.36.1` (`#10`, `stage5_BUSYBOX_NATIVE.log`):**
+  - Собран статический ARMv5TE `busybox` (`Tag_CPU_arch: v5TE`, `1019 KiB`) в `localhost/e171-busybox-build:1` (`scripts/stage5/Dockerfile.busybox`, `build_rootfs.sh`).
+  - Образы на `ozx1nano`: `e171-rootfs.tar.gz` (`527 KiB`, `sha256: 8a2738e1120b89fc8d8697d21086e7f9eb32e65a49b613f9276998cf22c097b8`), `e171-rootfs-ext3.img` (`16 MiB`, `UUID: 2b9b48be-b900-4a39-b01a-5fffcff26294`, `sha256: 994a179ec2c73d4df6f76a91efe2c9bd1d6e32381adb8821d6d42d672895c6d8`).
+  - Нативный прогон на E171 (`scripts/stage5/e171-bb-launcher.c`): `MOUNT_EXT3_RO_NOLOAD ret=0`, `uname -a`, `free` (`21560 kB free`), `uptime`, `ls -la /mnt`, `sha256sum /mnt/.__folder_list.txt` = `094bddd4...1326f`, `ps`, `BB_WAITSTAT=0`, `irqs=220`, `PMEM` цел.
+  - Запись образа на `/dev/sdb` требует `sudo` владельца: `sudo bash scripts/stage5/write_microsd_rootfs.sh`.
+- **Read-only разведка NAND (`#11`, `stage5b_PROBE_USB_NAND.log`):**
+  - `scripts/stage5/e171-probe-usb-nand.c` снял пассивный read-only снимок EBI2 NAND (`0x60000300..0x6000033c`, ноль записей): `+300=01f80000`, `+308=00017020` (Ready), **`+320=0015ada1`** (Hynix `0xAD`, 1 Gbit / 128 MiB ×8 1.8V SLC NAND).
+  - Полный дамп NAND отложен (YAGNI), т.к. запись во флеш не выполняется.
+
 ### Источники и качество
 
 - 3Ginfo — историческая страница устройства, вторичный источник; заявляет
