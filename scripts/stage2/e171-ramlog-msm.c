@@ -15,6 +15,8 @@
 #include <linux/irqdomain.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
+#include <linux/notifier.h>
+#include <linux/panic_notifier.h>
 #include <linux/sched_clock.h>
 #include <linux/spinlock.h>
 #include <linux/uaccess.h>
@@ -125,10 +127,27 @@ static struct console e171_console = {
 	.index	= -1,
 };
 
+static int e171_panic_cb(struct notifier_block *nb, unsigned long e, void *p)
+{
+	extern void e171_early_ret(unsigned int tag);
+	extern void __weak e171_mmc_quiesce(void);
+	if (e171_mmc_quiesce)
+		e171_mmc_quiesce();
+	e171_wdt_pet();
+	local_irq_disable();
+	local_fiq_disable();
+	e171_early_ret(0x43494e50U); /* "PNIC" */
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block e171_panic_nb = { .notifier_call = e171_panic_cb };
+
 static int __init e171_log_early_init(void)
 {
 	e171_log_ensure();
 	register_console(&e171_console);
+	panic_on_oops = 1;
+	atomic_notifier_chain_register(&panic_notifier_list, &e171_panic_nb);
 	pr_info("e171: ramlog console ready at 0x%08lx\n", E171_LOG_PHYS);
 	return 0;
 }
@@ -320,9 +339,12 @@ static ssize_t e171_dev_write(struct file *f, const char __user *ubuf, size_t le
 static long e171_dev_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
 {
 	extern void e171_early_ret(unsigned int tag);
+	extern void __weak e171_mmc_quiesce(void);
 
 	if (cmd != E171_IOCTL_RETURN)
 		return -ENOTTY;
+	if (e171_mmc_quiesce)
+		e171_mmc_quiesce();
 	pr_info("e171: returning to OEMSBL trampoline (irqs=%lu)\n", e171_tmr_irqs);
 	e171_wdt_pet();
 	local_irq_disable();

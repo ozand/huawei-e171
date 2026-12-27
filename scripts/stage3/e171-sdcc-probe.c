@@ -172,8 +172,8 @@ out:
 static int __init e171_sdcc_probe_init(void)
 {
 	static u8 sb[512];
-	u32 gates, r0 = 0, st = 0, rca = 0, ccs = 0, i;
-	static const u32 pins[] = { 30, 31, 32, 99, 100, 101 };
+	u32 gates, orig_p24, orig_p32, orig_p96, orig_out4, orig_oe4;
+	u32 r0 = 0, st = 0, rca = 0, ccs = 0, i;
 	int err;
 
 	g_sd = ioremap(SDCC_BASE, 0x1000);
@@ -182,47 +182,40 @@ static int __init e171_sdcc_probe_init(void)
 	if (!g_sd || !g_clk)
 		return -ENOMEM;
 
-	pr_info("e171-sd: orig tlmm p24=%08x p32=%08x p96=%08x\n",
-		readl_relaxed(g_clk + TLMM_PULL_24_31),
-		readl_relaxed(g_clk + TLMM_PULL_32_39),
-		readl_relaxed(g_clk + TLMM_PULL_96_103));
-	for (i = 0; i < ARRAY_SIZE(pins); i++) {
-		writel_relaxed(pins[i], g_clk + TLMM_PIN);
-		wmb();
-		pr_info("e171-sd: orig gpio%u cfg=0x%x\n",
-			pins[i], readl_relaxed(g_clk + TLMM_CFG));
-	}
+	orig_p24 = readl_relaxed(g_clk + TLMM_PULL_24_31);
+	orig_p32 = readl_relaxed(g_clk + TLMM_PULL_32_39);
+	orig_p96 = readl_relaxed(g_clk + TLMM_PULL_96_103);
+	orig_out4 = readl_relaxed(g_clk + 0x908);
+	orig_oe4 = readl_relaxed(g_clk + 0x918);
+	gates = readl_relaxed(g_clk + CLK_GATES);
 
-	/* Separate pull-down/up effect per register */
-	tlmm_pull(TLMM_PULL_24_31, GENMASK(31, 0), 0x11111111U);
-	tlmm_pull(TLMM_PULL_32_39, GENMASK(31, 0), 0x11111111U);
-	tlmm_pull(TLMM_PULL_96_103, GENMASK(31, 0), 0x11111111U);
-	mdelay(2);
-	pr_info("e171-sd: all-PD 934=%08x 938=%08x 93c=%08x 940=%08x\n",
+	pr_info("e171-sd: orig p24=%08x p32=%08x p96=%08x out4=%08x oe4=%08x\n",
+		orig_p24, orig_p32, orig_p96, orig_out4, orig_oe4);
+	pr_info("e171-sd: pre-pwr in0=%08x in1=%08x in4=%08x in5=%08x g=%08x\n",
 		readl_relaxed(g_clk + 0x934), readl_relaxed(g_clk + 0x938),
-		readl_relaxed(g_clk + 0x93c), readl_relaxed(g_clk + 0x940));
-	tlmm_pull(TLMM_PULL_24_31, GENMASK(31, 0), 0x77777777U);
-	mdelay(2);
-	pr_info("e171-sd: p24-PU 934=%08x 938=%08x 93c=%08x 940=%08x\n",
-		readl_relaxed(g_clk + 0x934), readl_relaxed(g_clk + 0x938),
-		readl_relaxed(g_clk + 0x93c), readl_relaxed(g_clk + 0x940));
-	tlmm_pull(TLMM_PULL_32_39, GENMASK(31, 0), 0x77777777U);
-	mdelay(2);
-	pr_info("e171-sd: p32-PU 934=%08x 938=%08x 93c=%08x 940=%08x\n",
-		readl_relaxed(g_clk + 0x934), readl_relaxed(g_clk + 0x938),
-		readl_relaxed(g_clk + 0x93c), readl_relaxed(g_clk + 0x940));
-	tlmm_pull(TLMM_PULL_96_103, GENMASK(31, 0), 0x77777777U);
-	mdelay(2);
-	pr_info("e171-sd: p96-PU 934=%08x 938=%08x 93c=%08x 940=%08x\n",
-		readl_relaxed(g_clk + 0x934), readl_relaxed(g_clk + 0x938),
-		readl_relaxed(g_clk + 0x93c), readl_relaxed(g_clk + 0x940));
-	/* Also try setting all 3 PULL regs back to exact orig values after test later */
+		readl_relaxed(g_clk + 0x93c), readl_relaxed(g_clk + 0x940), gates);
+
+	/* AMSS GROUP 0xb (SDCC0): g31=fn3/p1, g30,32=fn3/p7, g99..101=fn1/p7 */
+	tlmm_pull(TLMM_PULL_24_31, GENMASK(31, 24), 0x17000000U);
+	tlmm_pull(TLMM_PULL_32_39, GENMASK(3, 0), 0x00000007U);
+	tlmm_pull(TLMM_PULL_96_103, GENMASK(23, 12), 0x00777000U);
 	tlmm_mux(31, 3); tlmm_mux(30, 3); tlmm_mux(32, 3);
 	tlmm_mux(99, 1); tlmm_mux(100, 1); tlmm_mux(101, 1);
 
+	/* AMSS VREG_MMC (0x12) -> signal 0x15b -> GPIO 83 (bank 4 bit 16) HIGH */
+	tlmm_mux(83, 0);
+	writel_relaxed(orig_out4 | BIT(16), g_clk + 0x908);
+	writel_relaxed(orig_oe4 | BIT(16), g_clk + 0x918);
+	wmb();
+	mdelay(25);
+	pr_info("e171-sd: vreg-on out4=%08x oe4=%08x in0=%08x in1=%08x in4=%08x in5=%08x\n",
+		readl_relaxed(g_clk + 0x908), readl_relaxed(g_clk + 0x918),
+		readl_relaxed(g_clk + 0x934), readl_relaxed(g_clk + 0x938),
+		readl_relaxed(g_clk + 0x93c), readl_relaxed(g_clk + 0x940));
+
+	/* AMSS sdc1_clk[5]: 16 MHz -> div=19 gives 400 kHz */
 	writel_relaxed(0x0002fff0U, g_clk + SDCC0_MD);
 	writel_relaxed(0xfff20114U, g_clk + SDCC0_NS);
-	gates = readl_relaxed(g_clk + CLK_GATES);
 	writel_relaxed(gates & ~(BIT(7) | BIT(8)), g_clk + CLK_GATES);
 	wmb();
 	writel_relaxed(0, g_sd + MCI_COMMAND);
@@ -234,15 +227,9 @@ static int __init e171_sdcc_probe_init(void)
 	mdelay(4);
 	writel_relaxed(0x03 | BIT(7), g_sd + MCI_POWER); /* PWR_ON | ROD */
 	wmb();
-	mdelay(4);
+	mdelay(10);
 
-	for (i = 0; i < ARRAY_SIZE(pins); i++) {
-		writel_relaxed(pins[i], g_clk + TLMM_PIN);
-		wmb();
-		pr_info("e171-sd: new gpio%u cfg=0x%x\n",
-			pins[i], readl_relaxed(g_clk + TLMM_CFG));
-	}
-	pr_info("e171-sd: pre pwr=0x%x ck=0x%x st=0x%x md=0x%x ns=0x%x g=0x%x\n",
+	pr_info("e171-sd: ctrl pwr=0x%x ck=0x%x st=0x%x md=0x%x ns=0x%x g=0x%x\n",
 		readl_relaxed(g_sd + MCI_POWER), readl_relaxed(g_sd + MCI_CLOCK),
 		readl_relaxed(g_sd + MCI_STATUS), readl_relaxed(g_clk + SDCC0_MD),
 		readl_relaxed(g_clk + SDCC0_NS), readl_relaxed(g_clk + CLK_GATES));
@@ -250,8 +237,8 @@ static int __init e171_sdcc_probe_init(void)
 	pr_info("e171-sd: CMD0 st=0x%x\n", st);
 	mdelay(5);
 	err = sd_cmd(8, 0x000001aaU, 1, &r0, &st);
-	pr_info("e171-sd: CMD8(ROD=1) err=%d rc=%u r0=0x%x r1=0x%x st=0x%x\n",
-		err, readl_relaxed(g_sd + 0x10), r0, readl_relaxed(g_sd + 0x18), st);
+	pr_info("e171-sd: CMD8(ROD=1) err=%d rc=%u r0=0x%x st=0x%x\n",
+		err, readl_relaxed(g_sd + 0x10), r0, st);
 	writel_relaxed(0x03, g_sd + MCI_POWER);
 	wmb();
 	mdelay(5);
@@ -260,65 +247,10 @@ static int __init e171_sdcc_probe_init(void)
 	err = sd_cmd(8, 0x000001aaU, 1, &r0, &st);
 	pr_info("e171-sd: CMD8(ROD=0) err=%d rc=%u r0=0x%x st=0x%x\n",
 		err, readl_relaxed(g_sd + 0x10), r0, st);
-	writel_relaxed(19 | BIT(8), g_sd + MCI_CLOCK);
-	wmb();
-	mdelay(5);
-	sd_cmd(0, 0, 0, NULL, &st);
-	mdelay(5);
-	err = sd_cmd(8, 0x000001aaU, 1, &r0, &st);
-	pr_info("e171-sd: CMD8(plain) err=%d rc=%u r0=0x%x st=0x%x\n",
-		err, readl_relaxed(g_sd + 0x10), r0, st);
-	writel_relaxed(0x00, g_sd + MCI_POWER);
-	wmb();
-	mdelay(2);
-	err = sd_cmd(8, 0x000001aaU, 1, &r0, &st);
-	pr_info("e171-sd: CMD8(PWR=0) err=%d rc=%u r0=0x%x st=0x%x\n",
-		err, readl_relaxed(g_sd + 0x10), r0, st);
-	writel_relaxed(0x03, g_sd + MCI_POWER);
-	writel_relaxed(0x7f | BIT(8), g_sd + MCI_CLOCK);
-	wmb();
-	mdelay(5);
-	sd_cmd(0, 0, 0, NULL, &st);
-	mdelay(5);
-	err = sd_cmd(8, 0x000001aaU, 1, &r0, &st);
-	pr_info("e171-sd: CMD8(62kHz) err=%d rc=%u r0=0x%x st=0x%x\n",
-		err, readl_relaxed(g_sd + 0x10), r0, st);
-	/* Test CMD8 with all-PU vs all-PD, and also check raw CMD8 with 100ms delay */
-	writel_relaxed(0x03, g_sd + MCI_POWER);
-	writel_relaxed(19 | MCI_CLK_EN, g_sd + MCI_CLOCK);
-	wmb();
-	mdelay(20);
-	sd_cmd(0, 0, 0, NULL, &st);
-	mdelay(5);
-	err = sd_cmd(8, 0x000001aaU, 1, &r0, &st);
-	pr_info("e171-sd: CMD8(allPU) err=%d rc=%u r0=0x%x st=0x%x\n",
-		err, readl_relaxed(g_sd + 0x10), r0, st);
-	/* Test PMIC? No, test restoring orig pulls before exit */
-	tlmm_pull(TLMM_PULL_24_31, GENMASK(31, 0), 0x17111110U);
-	tlmm_pull(TLMM_PULL_32_39, GENMASK(31, 0), 0x12222227U);
-	tlmm_pull(TLMM_PULL_96_103, GENMASK(31, 0), 0x00777011U);
-	mdelay(2);
-	/* Check CMD8 with CMD/CLK/DATA0 driven via TLMM_CFG = fn directly (no <<2) just in case? */
-	for (i = 0; i < 4; i++) {
-		writel_relaxed(30, g_clk + TLMM_PIN); wmb();
-		writel_relaxed(i, g_clk + TLMM_CFG); wmb();
-		mdelay(1);
-		err = sd_cmd(8, 0x000001aaU, 1, &r0, &st);
-		pr_info("e171-sd: g30-raw=%u CMD8 err=%d r0=0x%x st=0x%x\n", i, err, r0, st);
-	}
-	/* Also test reading 0x80000900..0x91c for any change */
-	tlmm_mux(30, 3); tlmm_mux(31, 3); tlmm_mux(32, 3);
-	pr_info("e171-sd: test5 CMD5(SDIO) err=%d r0=0x%x st=0x%x\n",
-		sd_cmd(5, 0, 1, &r0, &st), r0, st);
-	writel_relaxed(19 | MCI_CLK_EN, g_sd + MCI_CLOCK);
-	wmb();
-	mdelay(5);
-	sd_cmd(0, 0, 0, NULL, &st);
-	mdelay(5);
 	err = sd_cmd(55, 0, 1, &r0, &st);
 	pr_info("e171-sd: CMD55 err=%d rc=%u r0=0x%x st=0x%x\n",
 		err, readl_relaxed(g_sd + 0x10), r0, st);
-	for (i = 0; i < 10; i++) {
+	for (i = 0; i < 40; i++) {
 		sd_cmd(55, 0, 1, &r0, &st);
 		err = sd_cmd(41, 0x40ff8000U, 41, &r0, &st);
 		if (!err && (r0 & BIT(31))) {
@@ -326,18 +258,22 @@ static int __init e171_sdcc_probe_init(void)
 			break;
 		}
 		pet();
-		mdelay(20);
+		mdelay(25);
 	}
 	pr_info("e171-sd: ACMD41 tries=%u err=%d ocr=0x%x ccs=%u\n", i, err, r0, ccs);
 	if (err || !(r0 & BIT(31)))
 		goto done;
 	err = sd_cmd(2, 0, 2, &r0, &st);
-	pr_info("e171-sd: CMD2 err=%d cid0=0x%x\n", err, r0);
+	pr_info("e171-sd: CMD2 err=%d cid0=0x%x r1=0x%x r2=0x%x r3=0x%x\n",
+		err, r0, readl_relaxed(g_sd + 0x18),
+		readl_relaxed(g_sd + 0x1c), readl_relaxed(g_sd + 0x20));
 	err = sd_cmd(3, 0, 1, &r0, &st);
 	rca = r0 >> 16;
 	pr_info("e171-sd: CMD3 err=%d rca=0x%x\n", err, rca);
 	err = sd_cmd(7, rca << 16, 1, &r0, &st);
+	pr_info("e171-sd: CMD7 err=%d r0=0x%x st=0x%x\n", err, r0, st);
 	err = sd_cmd(16, 512, 1, &r0, &st);
+	pr_info("e171-sd: CMD16 err=%d r0=0x%x st=0x%x\n", err, r0, st);
 	writel_relaxed(0x03, g_sd + MCI_POWER); /* push-pull */
 	writel_relaxed(1 | MCI_CLK_EN, g_sd + MCI_CLOCK); /* 4 MHz */
 	wmb();
@@ -350,10 +286,19 @@ static int __init e171_sdcc_probe_init(void)
 		pr_info("e171-sd: EXT3_SB magic=0x%04x blocks=%u uuid=%16phN\n",
 			magic, blks, &sb[0x68]);
 	}
+	err = sd_read_sec(0U, sb);
+	if (!err)
+		pr_info("e171-sd: MBR_SIG=%02x%02x p0=%*phN\n",
+			sb[510], sb[511], 16, &sb[446]);
 done:
 	writel_relaxed(0, g_sd + MCI_POWER);
 	writel_relaxed(0, g_sd + MCI_CLOCK);
 	writel_relaxed(gates, g_clk + CLK_GATES);
+	writel_relaxed(orig_out4, g_clk + 0x908);
+	writel_relaxed(orig_oe4, g_clk + 0x918);
+	writel_relaxed(orig_p24, g_clk + TLMM_PULL_24_31);
+	writel_relaxed(orig_p32, g_clk + TLMM_PULL_32_39);
+	writel_relaxed(orig_p96, g_clk + TLMM_PULL_96_103);
 	return 0;
 }
 late_initcall(e171_sdcc_probe_init);
