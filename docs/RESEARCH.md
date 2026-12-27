@@ -825,8 +825,11 @@ DFU; `FF/FF/FF` не раскрывает протокол. Пример `FF/42/
     - `/mnt/.__admin_var.txt` (`20 B`):
       `5d7c5b1be3eb3fe66cdfe174bdfa606d43c07c8b959276906b10fd3c8e38dc95`
   - Отрицательный контроль: `/mnt/E171_MISSING_CONTROL.TXT` → **`err=-2`**.
-  - *Ограничение проверки:* независимая сверка `sha256sum` через хост `/dev/sdb`
-    не выполнялась (`sudo -n` требует пароль владельца).
+  - **Независимая хост-сверка (`ozx1nano`, `mount -t ext3 -o ro,noload /dev/sdb /mnt/e171-check`, `sha256sum`, 2026-12-28):**
+    - `.__folder_list.txt`: `094bddd4e144f6e8a92b55caea71ed3c8029d58f6061923f0efb7b786691326f` — **EXACT MATCH**
+    - `.___var.txt`: `5d7c5b1be3eb3fe66cdfe174bdfa606d43c07c8b959276906b10fd3c8e38dc95` — **EXACT MATCH**
+    - `.__admin_var.txt`: `5d7c5b1be3eb3fe66cdfe174bdfa606d43c07c8b959276906b10fd3c8e38dc95` — **EXACT MATCH**
+    - После сверки `/mnt/e171-check` размонтирован.
 - **Этап 4 (`#6`, `stage4_VERIFIED.log`, `task-2365`):**
   - Собран `Linux 6.1.119-e171-stage4` (`armv5tejl`, `zImage` `1,981,024 B`,
     `MMC_BLOCK` + `EXT4_FS` `ro` + `NET`/`UNIX`, без `INET`/`USB`/`PCI`/`MTD`).
