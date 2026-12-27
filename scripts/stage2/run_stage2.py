@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Stage-2 Linux 6.1 RAM boot runner for Huawei E171 (CD1E153M, MSM6290)."""
+import argparse
+import errno
 import os
 import struct
 import sys
@@ -65,10 +67,92 @@ def upload_blob(fd, addr, data, chunk=1024):
             raise RuntimeError(f"verify fail @+0x{chk_off:x}: exp={data[chk_off:chk_off+n].hex()} got={got[:n].hex()}")
 
 
-def main():
-    tty = D.find_tty("12d1:1001", "2")
+def read_u32(fd, addr):
+    raw = mread(fd, addr, 4)
+    if len(raw) < 4:
+        raise RuntimeError(f"short read at 0x{addr:08x}: got {len(raw)} B")
+    return struct.unpack("<I", raw[:4])[0]
+
+
+def wait_for_tty(vidpid, iface, timeout=15.0):
+    deadline = time.monotonic() + timeout
+    last_err = None
+    while time.monotonic() < deadline:
+        try:
+            return D.find_tty(vidpid, iface)
+        except (OSError, RuntimeError) as exc:
+            last_err = exc
+            time.sleep(0.25)
+    raise RuntimeError(f"timed out waiting for {vidpid} if{iface}: {last_err}")
+
+
+def open_wait(path, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    last_err = None
+    while time.monotonic() < deadline:
+        try:
+            return D.open_raw(path)
+        except OSError as exc:
+            if exc.errno not in (errno.EBUSY, errno.ENOENT, errno.EAGAIN):
+                raise
+            last_err = exc
+            time.sleep(0.2)
+    raise RuntimeError(f"timed out opening {path}: {last_err}")
+
+
+def ensure_dmss(expected_hwver="CD1E153M", timeout=15.0):
+    try:
+        return D.find_tty("12d1:1001", "2")
+    except (OSError, RuntimeError):
+        pass
+    if expected_hwver:
+        at_tty = wait_for_tty("12d1:1436", "4", timeout=timeout)
+        at_fd = open_wait(at_tty, timeout=timeout)
+        try:
+            os.write(at_fd, b"AT^HWVER\r")
+            end, buf = time.monotonic() + 2.0, bytearray()
+            while time.monotonic() < end:
+                try:
+                    chunk = os.read(at_fd, 512)
+                    if chunk:
+                        buf.extend(chunk)
+                        if b"OK" in buf or b"ERROR" in buf:
+                            break
+                except BlockingIOError:
+                    pass
+                time.sleep(0.05)
+            resp = buf.decode("ascii", errors="replace")
+            if expected_hwver not in resp:
+                raise RuntimeError(f"AT^HWVER mismatch on {D.TARGET_USB}: {resp.strip()!r}")
+        finally:
+            os.close(at_fd)
+    diag_tty = wait_for_tty("12d1:1436", "3", timeout=timeout)
+    diag_fd = open_wait(diag_tty, timeout=timeout)
+    try:
+        raw = D.transact(diag_fd, D.hdlc_encode(b"\x3a"), 1.5)
+        frames = [f.hex() for f in D.hdlc_decode(raw)]
+        print(f"[dload] {D.TARGET_USB} {diag_tty} -> {frames}", flush=True)
+    finally:
+        os.close(diag_fd)
+    return wait_for_tty("12d1:1001", "2", timeout=timeout)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--ensure-dmss", action="store_true", help="switch 12d1:1436 -> 12d1:1001 after verifying AT^HWVER")
+    ap.add_argument("--read-tag", type=lambda s: int(s, 0), help="read and print a single little-endian u32 at ADDR, then exit")
+    args = ap.parse_args(argv)
+
+    tty = ensure_dmss() if args.ensure_dmss else D.find_tty("12d1:1001", "2")
     print(f"[ok] target={D.TARGET_USB} vidpid=12d1:1001 tty={tty}", flush=True)
-    fd = D.open_raw(tty)
+    fd = open_wait(tty)
+    if args.read_tag is not None:
+        try:
+            val = read_u32(fd, args.read_tag)
+            print(f"[u32] 0x{args.read_tag:08x} = 0x{val:08x}", flush=True)
+            return 0
+        finally:
+            os.close(fd)
     try:
         mwrite_raw(fd, LOG_ADDR, b"\x00" * 64)
         mwrite_raw(fd, 0x01F1FF00, b"\x00" * 240)
@@ -90,7 +174,7 @@ def main():
         orig = mread(fd, CB_PTR, 8)
         print(f"[cb-before] {orig.hex()}", flush=True)
         mwrite_raw(fd, CB_PTR, struct.pack("<I", ENTRY) + orig[4:8])
-        assert struct.unpack("<I", mread(fd, CB_PTR, 4)[:4])[0] == ENTRY
+        assert read_u32(fd, CB_PTR) == ENTRY
 
         # Changing mode byte [0x0005ec12] from 2 -> 1 triggers [0x00054d0c] immediately.
         print(f"[trigger] set-mode=1 -> {mwrite_raw(fd, MODE_BLK, b'\x00\x02\x01', 2.0)}", flush=True)
