@@ -1,0 +1,6 @@
+[package]
+name = "e171-sidecar-proto"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency no_std COBS + CRC16-CCITT framing crate shared by ESP32 (esp-rs / Cardputer ADV) and Huawei E171 (armv5te Linux)"
+license = "MIT"

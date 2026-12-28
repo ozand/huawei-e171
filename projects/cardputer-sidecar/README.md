@@ -5,14 +5,22 @@ Sidecar protocol specification and reference codec connecting Cardputer ADV
 `microSD`, `ARMv5TE` DSP, `MicroPython`).
 
 - Spec: [`PROTOCOL.md`](PROTOCOL.md)
-- Codec + self-tests: [`sidecar_proto.py`](sidecar_proto.py)
+- Python codec + self-tests: [`sidecar_proto.py`](sidecar_proto.py)
+- Shared Rust `#![no_std]` crate (zero dependencies): [`e171-sidecar-proto/`](e171-sidecar-proto/)
+  - Exposes `MAX_CHUNK`, `ProtoError`, `crc16_ccitt`, `cobs_max_encoded_len`, `cobs_encode`, `cobs_decode`, streaming zero-scratch `encode_frame`, `decode_frame`, `chunks64`.
+  - Consumed by [`../rust-armv5te/`](../rust-armv5te/) and ready for `ESP32` / `Cardputer ADV` (`esp-rs`).
 - Issue: [#18](https://github.com/ozand/huawei-e171/issues/18)
 
 ## Verify
 
 ```bash
 python3 projects/cardputer-sidecar/sidecar_proto.py
+cargo test --manifest-path projects/cardputer-sidecar/e171-sidecar-proto/Cargo.toml
 ```
+
+Verified (`2026-12-28`, `task-3437`):
+- Python `unittest`: **`3/3` pass** (`0.001 s`), cross-check `crc16_ccitt` **`0xfbdf` exact match** (`wire_len=40`, `chunks=1`).
+- Rust `cargo test`: **`3/3` pass** (`0.00 s`); `#![no_std]` `armv5te-unknown-linux-gnueabi` lib check OK (`0.18 s`).
 
 ## Integration Path
 
