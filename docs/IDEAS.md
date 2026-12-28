@@ -39,8 +39,9 @@
   Q7/Q15/Q31 фильтры (FIR/IIR), матрицы, FFT (скалярный fixed-point C-код
   собирается под `arm926ej-s`).
 - Лёгкая криптография и скрипты: `ChaCha20-Poly1305` / `WireGuard` (в ядре,
-  чистая целочисленная математика), урезанный `mbedTLS`, `MicroPython` (unix
-  port, при желании со вшитым `kissfft`).
+  чистая целочисленная математика), урезанный `mbedTLS`, `MicroPython` (**проверено
+  вживую 2026-12-28**: `v1.24.1` `VARIANT=minimal`, `599 KiB` static `ARMv5TE`,
+  `21,484 kB` свободно — [`scripts/stage7/`](../scripts/stage7/)).
 
 ## 2. Проекты вокруг `CDC ACM` (`/dev/ttyACM*`)
 

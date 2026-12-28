@@ -19,3 +19,4 @@ issues `#1`–`#11` and `kb/lessons/E171-*.md` reference them.
 | `stage5/e171-sdroot-launcher.c`, `build_stage5_sdroot.sh` | `3.2 KiB` initramfs launcher executing BusyBox directly off microSD `e171-root` |
 | `backup/` | Strictly read-only 128 MiB NAND backup (`e171-nand-backup.c`, `build_nand_backup.sh`, `dump_nand_host.py`) |
 | `stage6/` | `0:AMSS` persistent-Linux candidate tested **in RAM only** (`e171_nand_stub.S`, `e171-s6-init.c`, `e171-hsusb-acm-s6.c`, `build_stage6.sh`, `pack_amss_elf.py`, `test_stage6_ram.py`) — AMSS writes **disarmed** |
+| `stage7/` | Static `ARMv5TE` `MicroPython v1.24.1` (`VARIANT=minimal`, `599 KiB`) build & live RAM test over `CDC ACM` (`build_micropython.sh`, `e171-s7-init.c`, `build_stage7_mpy.sh`, `test_micropython_ram.py`) |
