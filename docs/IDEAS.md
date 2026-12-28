@@ -53,6 +53,15 @@
   без `root` (пользователь в группе `dialout`).
 - Практическая связка с `Cardputer ADV` (`ESP32` без PSRAM): использовать E171
   как sidecar с `~22 MiB` RAM, `ext3` на `microSD` и `kissfft`-обработкой.
+- [`espressif/esp-claw`](https://github.com/espressif/esp-claw) — агентный
+  фреймворк Espressif (`Rust Agent Core` + `ESP-IDF C` + `Lua 5.5` + `MCP`
+  Server/Client). Хороший ориентир и напарник по Wi-Fi: `ESP32` держит сеть к
+  LLM API, а `E171` выступает локальным `MCP`/DSP/storage-воркером.
+- [`esp-rs`](https://github.com/esp-rs) (`esp-hal`, `esp-idf`, `esp-rs/rust`
+  для Xtensa, `espflash`) — разработка под `ESP32` на Rust. В паре с
+  официальным Tier-2 таргетом Rust **`armv5te-unknown-linux-gnueabi`** позволяет
+  делить один общий `no_std`-крейт протокола (`COBS` + `CRC16-CCITT`) между
+  `ESP32`/`Cardputer ADV` и `Huawei E171` (`Linux 6.1.119`).
 
 ## 3. Пассивная `AT` / Qualcomm `DIAG` телеметрия (штатный `0:AMSS`)
 
