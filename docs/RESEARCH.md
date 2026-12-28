@@ -901,7 +901,9 @@ DFU; `FF/FF/FF` не раскрывает протокол. Пример `FF/42/
   - Собран статический ARMv5TE `busybox` (`Tag_CPU_arch: v5TE`, `1019 KiB`) в `localhost/e171-busybox-build:1` (`scripts/stage5/Dockerfile.busybox`, `build_rootfs.sh`).
   - Образы на `ozx1nano`: `e171-rootfs.tar.gz` (`527 KiB`, `sha256: 8a2738e1120b89fc8d8697d21086e7f9eb32e65a49b613f9276998cf22c097b8`), `e171-rootfs-ext3.img` (`16 MiB`, `UUID: 2b9b48be-b900-4a39-b01a-5fffcff26294`, `sha256: 994a179ec2c73d4df6f76a91efe2c9bd1d6e32381adb8821d6d42d672895c6d8`).
   - Нативный прогон на E171 (`scripts/stage5/e171-bb-launcher.c`): `MOUNT_EXT3_RO_NOLOAD ret=0`, `uname -a`, `free` (`21560 kB free`), `uptime`, `ls -la /mnt`, `sha256sum /mnt/.__folder_list.txt` = `094bddd4...1326f`, `ps`, `BB_WAITSTAT=0`, `irqs=220`, `PMEM` цел.
-  - Запись образа на `/dev/sdb` требует `sudo` владельца: `sudo bash scripts/stage5/write_microsd_rootfs.sh`.
+  - Запись образа на `/dev/sdb` выполнена владельцем (`sudo bash scripts/stage5/write_microsd_rootfs.sh`, `16 MiB`, `29.75 s`, `564 kB/s`, `LABEL="e171-root"`, `UUID="2b9b48be-b900-4a39-b01a-5fffcff26294"`).
+  - **Живая загрузка с microSD (`stage5_SDROOT_BOOT.log`, 2026-12-28):**
+    `scripts/stage5/e171-sdroot-launcher.c` (`3.2 KiB` `/init`, **без** BusyBox в initramfs) смонтировал `/dev/mmcblk0` (`ext3`, `ro,noload`, `MMC_WAIT=3`), сделал `chroot /mnt` и выполнил `/bin/sh` (`BusyBox 1.36.1`) **напрямую с microSD**: `SDROOT_EXEC_OK`, `hostname=e171`, `Linux (none) 6.1.119-e171-sdroot armv5tejl`, `Mem: 22032 kB free`, `ls -la /`, `rcS`, `ps`, `SDROOT_WAITSTAT=0`, **точное совпадение `sha256sum /bin/busybox`** с хост-сборкой (`488d7e728c9421b8c6a043471d4f1da6e783dd88fb799f2f23e23ae42653feff`), чистый возврат в `OEMSBL` (`irqs=205`, `PMEM` цел).
 - **Read-only разведка NAND (`#11`, `stage5b_PROBE_USB_NAND.log`):**
   - `scripts/stage5/e171-probe-usb-nand.c` снял пассивный read-only снимок EBI2 NAND (`0x60000300..0x6000033c`, ноль записей): `+300=01f80000`, `+308=00017020` (Ready), **`+320=0015ada1`** (Hynix `0xAD`, 1 Gbit / 128 MiB ×8 1.8V SLC NAND).
   - Полный дамп NAND отложен (YAGNI), т.к. запись во флеш не выполняется.
