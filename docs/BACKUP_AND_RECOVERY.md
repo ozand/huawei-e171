@@ -46,3 +46,15 @@
 - `0:OEMSBL1` and `0:OEMSBL2` are identical
   (`5c696f79f6c02d326cb8d8ec19b91ec62cd24ec239f937d503dfe7c69d36e142`).
 - Next step: persistent Linux ELF boot in `0:AMSS` ([Issue #14](https://github.com/ozand/huawei-e171/issues/14)).
+
+## Stage 6 Pre-Flash Findings (Issue `#14`, ZERO NAND Writes)
+
+- **`02_QCSBL.bin` loader rules (verified):**
+  - Live `boot_feature_cfg` ID 4 (`0x8000551c` bit 10) is `0` (`0x80005518=0`, `0x8000551c=0`, verified against ticking `0x80005408=0x9881` and `0x80005514=1`): `qcsbl_auth.c` skips signature verification.
+  - ELF check (`0x919c`, `0x7bb8`, `0x7e0c`) requires `EI_CLASS=1`, `EI_VERSION=1`, **`e_shoff=0`**, a `PT_LOAD` matching `e_entry`, and a `PH[hash]` (`0x02200004`, 20-byte SHA-1 per segment) if `[fp, #20]` is set.
+  - `e171-linux-amss.elf` (`1.91 MiB`, `16 / 134` blocks, `SHA-256: c6e49c5b...8423`) passes all `QCSBL` checks.
+- **Stage 6 RAM test (`test_stage6_ram.py`, verified live):**
+  - `e171_nand_stub.bin` booted from `0x00100000`; persistent `0525:a4a7` (`/dev/ttyACM1`) responded to `PING`, `UNAME`, `ECHO`, `SDSTAT` (`READY`), `ULPI`, `AMSS_INFO`, `AMSS_READ_PAGE 2048` (`CRC32=0x7c384ba0`, exact match to `05_AMSS.bin[0:2048]`), `SH` (BusyBox off microSD, `22,020 kB` free), refused `AMSS_ERASE 31/166` (`ERR_BOUNDS`) and `32` (`ERR_DISARMED`), and returned cleanly to `12d1:1436`.
+- **Why `0:AMSS` is NOT flashed yet:**
+  - `QCSBL` does **not** initialize `HSUSB0`, `ULPI PHY`, `SDCC0`, or `VREG_MMC` (`GPIO 83`); `e171_hsusb_cold_init()` is compiled but untested on a cold boot (`COLD=0` in RAM test).
+  - No cold-boot hardware trigger into `0:OEMSBL` (`DMSS`) has been verified yet — writing `0:AMSS` without a verified recovery trigger risks needing UART/JTAG soldering.
