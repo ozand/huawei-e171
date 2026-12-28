@@ -25,8 +25,8 @@ revisions with different PCB/SoC exist).
 |---|---|---|
 | `HAL_PIC_V1` (VIC) | `0x80000400` | Bank 1 `0x404`/`0x434`/`0x478`; **do NOT read `0x49c`** (`IRQ_VEC_RD` latches in-service — see [`E171-001`](../kb/lessons/E171-001-msm6290-irq-vec-rd-latches-in-service.md)) |
 | `GPIO` / `TLMM` | `0x80000900` | Bank 4 (`GPIO 67..98`): `OUT=0x908`, `OE=0x918`, `IN=0x93c`; **`GPIO 83` = `bit 16` = `VREG_MMC`** |
-| `HSUSB0` (active) | `0x80002000` | ChipIdea `tdi_4x`, `ID=0x0042fa05`, `HWDEVICE=0x21` (16 EP), `USBMODE=0x1a`, `PORTSC1=0x88000205` (ULPI, HS), `ULPIVIEWPORT=0x170` (`R31=0x0e`) |
-| `HSUSB` clk / PHY | `0x8000000c`, `0x80000a68` | Live `0x00020000` (`ID 19`: bit 15 reset, `ID 21`: bits 16/17) and `0x00000000` (`&= 0x1f` PHY release); early `OEMSBL` init: `0x384=0x00100101`, `0x388=0x05000000`, `0x3ac=0x12310f0f`, `0x280=0x00010443`, `0x284=0x04205c1f`, `0xaa0=0x21002001`, `0xaa8=0x02000000` |
+| `HSUSB0` (active) | `0x80002000` | ChipIdea `tdi_4x`, `ID=0x0042fa05`, `HWDEVICE=0x21` (16 EP), `USBMODE=0x1a`, `PORTSC1=0x88000205` (ULPI, HS), `ULPIVIEWPORT=0x170` (integrated PHY: `0x00..0x03=00`, `R31=0x02`, `0x04=0x41`) |
+| `HSUSB` clk / PHY | `0x8000000c`, `0x80000a68` | Live `0x00020000` (`ID 19`: bit 15 reset, `ID 21`: disable `& 0x1ffff`, enable `| 0x20000`) and `0x00000000` (`&= 0x1f` PHY release); cold re-init verified live (`COLD=1`). Early `OEMSBL 0x20100`: `0x384=0x00100101`, `0x388=0x05000000`, `0x3ac=0x12310f0f`, `0x280=0x00010443`, `0x284=0x04205c1f`, `0xaa0=0x21002001`, `0xaa8=0x02000000` |
 | `HSUSB1` (inactive) | `0x80003000` | `HWDEVICE=0x09` (4 EP) |
 | Timer, WDT & boot cfg | `0x80005400` | `0x5408` (32768 Hz counter), **`0x540c = 1` (WDT pet, `~390 ms` timeout in `OEMSBL`!)**, `0x5514=0x1`, **`0x5518=0x0`, `0x551c=0x0`** (`QCSBL` `boot_feature_cfg` ID 4 bit 10 = `0`) |
 | `SDCC0` | — | `TLMM` group `0xb`, `sdc1_clk[5]` (`16 MHz`, `md=0x0002fff0 ns=0xfff20114`) |

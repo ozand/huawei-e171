@@ -55,6 +55,7 @@
   - `e171-linux-amss.elf` (`1.91 MiB`, `16 / 134` blocks, `SHA-256: c6e49c5b...8423`) passes all `QCSBL` checks.
 - **Stage 6 RAM test (`test_stage6_ram.py`, verified live):**
   - `e171_nand_stub.bin` booted from `0x00100000`; persistent `0525:a4a7` (`/dev/ttyACM1`) responded to `PING`, `UNAME`, `ECHO`, `SDSTAT` (`READY`), `ULPI`, `AMSS_INFO`, `AMSS_READ_PAGE 2048` (`CRC32=0x7c384ba0`, exact match to `05_AMSS.bin[0:2048]`), `SH` (BusyBox off microSD, `22,020 kB` free), refused `AMSS_ERASE 31/166` (`ERR_BOUNDS`) and `32` (`ERR_DISARMED`), and returned cleanly to `12d1:1436`.
-- **Why `0:AMSS` is NOT flashed yet:**
-  - `QCSBL` does **not** initialize `HSUSB0`, `ULPI PHY`, `SDCC0`, or `VREG_MMC` (`GPIO 83`); `e171_hsusb_cold_init()` is compiled but untested on a cold boot (`COLD=0` in RAM test).
-  - No cold-boot hardware trigger into `0:OEMSBL` (`DMSS`) has been verified yet — writing `0:AMSS` without a verified recovery trigger risks needing UART/JTAG soldering.
+- **Why `0:AMSS` is NOT flashed yet (verified 2026-12-28):**
+  - **`02_QCSBL.bin` has NO fallback to `0:OEMSBL` (`DMSS`)** on empty/corrupted `0:AMSS`: it has zero USB/GPIO/DLOAD code, and every error path calls `err_handler` (`0x7508`) → writes crash string to `0x7800001c` → **infinite WDT-petting loop (`0x198..0x1a4`)**. Recovery from a non-booting `0:AMSS` requires physical disassembly + hardware Test Point to GND (unverified on this PCB).
+  - **`e171_hsusb_cold_init()` IS now verified live in RAM (`COLD=1`):** fixed `clk ID 21` disable mask (`& 0x0001ffff`, matching `OEMSBL 0x364e0`), forced `HSUSB0` + `clk 19/21` reset, brought up `0525:a4a7` (`/dev/ttyACM1`) cleanly, resolved `ULPI[0x00..0x03]` anomaly (`00 00 00 00` = integrated MSM6290 PHY after dummy read; `R31=0x02`).
+  - **Remaining unverified cold-boot gaps:** `OEMSBL 0x20100` early `CLK`/`TLMM` writes and `PMIC`/`GPIO 83` (`VREG_MMC`) are not exercised from cold `QCSBL`; `CMD=3`/`CMD=4` NAND write/erase opcodes are not hardware-tested yet.

@@ -32,6 +32,9 @@
 #define AMSS_PAGE_MIN		(AMSS_BLK_MIN * 64U)
 #define AMSS_PAGE_MAX		(AMSS_BLK_MAX * 64U)
 #define E171_AMSS_ALLOW_WRITE	0
+#ifndef E171_FORCE_COLD_INIT
+#define E171_FORCE_COLD_INIT	0
+#endif
 
 #define CI_USBCMD		0x140
 #define CI_USBSTS		0x144
@@ -119,16 +122,24 @@ static void e171_hsusb_cold_init(void)
 	if (!clk_reg)
 		return;
 	cold_inited = 1;
+	/* Match OEMSBL 0x363f0/0x364e0/0x36534/0x36610 exactly:
+	 * ID 19 (bit 15 = 0x8000): assert then release reset
+	 * ID 21 (bit 17 = 0x20000): disable (clear [31:17]) then enable */
 	writel((readl(clk_reg + 0x00c) & 0x00037fffU) | 0x00008000U, clk_reg + 0x00c);
+	writel(readl(clk_reg + 0x00c) & 0x0001ffffU, clk_reg + 0x00c);
 	mdelay(1);
-	writel(readl(clk_reg + 0x00c) & 0x00037fffU, clk_reg + 0x00c);
 	writel((readl(clk_reg + 0x00c) & 0x0001ffffU) | 0x00020000U, clk_reg + 0x00c);
+	writel(readl(clk_reg + 0x00c) & 0x00037fffU, clk_reg + 0x00c);
 	writel(0x80000000U, u_reg + CI_PORTSC1);
 	writel(readl(clk_reg + 0xa68) & 0x1fU, clk_reg + 0xa68);
 	if (ulpi_read_reg(0x06, &v) == 0)
 		ulpi_write_reg(0x06, v | 0x40U);
+	writel(readl(clk_reg + 0x00c) & 0x0001ffffU, clk_reg + 0x00c);
+	mdelay(1);
+	writel((readl(clk_reg + 0x00c) & 0x0001ffffU) | 0x00020000U, clk_reg + 0x00c);
+	mdelay(1);
 	for (i = 0; i < 10 && ulpi_read_reg(0x15, &v) != 0; i++) {
-		writel((readl(clk_reg + 0x00c) & 0x0001ffffU) | 0x00010000U, clk_reg + 0x00c);
+		writel(readl(clk_reg + 0x00c) & 0x0001ffffU, clk_reg + 0x00c);
 		mdelay(1);
 		writel((readl(clk_reg + 0x00c) & 0x0001ffffU) | 0x00020000U, clk_reg + 0x00c);
 		mdelay(1);
@@ -473,9 +484,22 @@ static int acm_thread(void *unused)
 	orig_clk0c = clk_reg ? readl(clk_reg + 0x00c) : 0;
 	orig_a68 = clk_reg ? readl(clk_reg + 0xa68) : 0;
 
-	/* Only run cold HSUSB0/ULPI clock init if OEMSBL didn't already set PTS */
-	if (!(orig_portsc & 0xc0000000U))
+	/* Only run cold HSUSB0/ULPI clock init if OEMSBL didn't already set PTS,
+	 * or when explicitly forced for RAM cold-init validation. */
+	if (E171_FORCE_COLD_INIT || !(orig_portsc & 0xc0000000U)) {
+		if (E171_FORCE_COLD_INIT) {
+			/* Simulate cold state: stop HSUSB0, clear PORTSC1, disable clk 21/19 */
+			writel(0, u_reg + CI_USBINTR);
+			writel(0, u_reg + CI_USBCMD);
+			writel(0, u_reg + CI_PORTSC1);
+			if (clk_reg) {
+				writel((readl(clk_reg + 0x00c) & 0x00037fffU) | 0x00008000U, clk_reg + 0x00c);
+				writel(readl(clk_reg + 0x00c) & 0x0001ffffU, clk_reg + 0x00c);
+			}
+			mdelay(5);
+		}
 		e171_hsusb_cold_init();
+	}
 
 	writel(0, u_reg + CI_USBINTR);
 	writel(0, u_reg + CI_USBCMD);
@@ -485,7 +509,12 @@ static int acm_thread(void *unused)
 	while ((readl(u_reg + CI_USBCMD) & 2U) && time_before(jiffies, deadline))
 		cpu_relax();
 
-	/* Snapshot ULPI PHY registers read-only before attaching to host */
+	/* Dummy read to wake/sync ULPI viewport, then snapshot regs 0x00..0x17 + 0x31 */
+	{
+		u8 dummy = 0;
+		ulpi_read_reg(0x00, &dummy);
+		mdelay(1);
+	}
 	for (i = 0; i < 24; i++)
 		ulpi_read_reg((u8)i, &ulpi_snap[i]);
 	ulpi_read_reg(0x31, &ulpi_r31);
@@ -499,8 +528,10 @@ static int acm_thread(void *unused)
 	mdelay(150);
 	writel(1U, u_reg + CI_USBCMD);
 
-	/* Persistent service loop (no 45s timeout!) */
-	while (!quit && !kthread_should_stop()) {
+	/* Persistent service loop (45s failsafe ONLY in forced cold-init test) */
+	deadline = jiffies + msecs_to_jiffies(45000);
+	while (!quit && !kthread_should_stop() &&
+	       (!E171_FORCE_COLD_INIT || time_before(jiffies, deadline))) {
 		if (readl(u_reg + CI_USBSTS) & (1U << 6)) {
 			writel(1U << 6, u_reg + CI_USBSTS);
 			configured = 0; wait_lc = 0; ci_reset_eps();
