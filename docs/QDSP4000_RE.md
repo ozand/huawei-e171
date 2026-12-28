@@ -167,3 +167,25 @@ probe covering `0x80000000`, `0x90005000`, `0x80005300..0x800053ff` (`SBI`),
 `0x70c00000..0x70c0000f` (`QDSP4000` CTL), and `0x91c00000..0x91c0000f` (`MDSP` CTL)
 to confirm live post-`OEMSBL` reset/clock states before any write experiment.
 No NAND, `EFS2`, `0:AMSS`, or RF TX access is needed.
+
+## Live Read-Only MMIO Snapshot (`task-3837`, 2026-12-28)
+
+Verified on live Huawei E171 (`3-3.3.2`, RAM-boot `zImage-runtime` `2.7 MiB`,
+zero MMIO writes, zero bus hangs, clean `REBOOT` -> `12d1:1436`) via the
+allowlisted read-only `MMIO` command in
+[`projects/e171-runtime/e171-hsusb-acm-rt.c`](../projects/e171-runtime/e171-hsusb-acm-rt.c)
+(negative control `0x80005000` returned `ERR_MMIO_DENY 0x80005000 1`):
+
+| Region | Address | Live Words (hex, post-`OEMSBL` handoff) | Notes |
+|---|---|---|---|
+| `CLK_REGIME` | `0x80000000..0x8000001f` | `00000000 00000000 00000000 00020000 00000001 0000000a 00000000 00000000` | Bits 0/31 already `0`; `0x8000000c=0x00020000` (`clk ID 21`, `KB E171-007`) |
+| `CLK_REGIME` | `0x80000020..0x8000003f` | `00000000 00000000 00000000 00000000 00000007 0000000c 00000004 00000005` | Non-zero at `+0x30..+0x3c` |
+| `MDSP_CLK` | `0x90005000..0x9000500f` | `00000000 00000003 00000000 00000000` | Bit 15 already `0` |
+| `MDSP_CLK` | `0x90005010..0x9000503f` | `00000000`×10, `0x90005038=00000004`, `0x9000503c=0000fff0` | Clean readback |
+| `SBI` (win A) | `0x80005300..0x8000533f` | `+0x00=0000001b`, `+0x0c=0046a448`, `+0x30=3fffde09`, `+0x3c=00000004` | All other words `00000000` |
+| `SBI` (win B) | `0x80005380..0x800053bf` | `+0x00=0000001b`, `+0x0c=0047d036`, `+0x30=3fffde09`, `+0x3c=00000004` | Mirrors `0x80` layout; `+0x0c` differs |
+| `QDSP4000_CTL` | `0x70c00000..0x70c0000f` | `00000001 00000000 00000000 00000000` | Readable without clock writes |
+| `MDSP_CTL` | `0x91c00000..0x91c0000f` | `00000001 00000000 00000000 00000000` | Readable without clock writes |
+
+All `SBI` words in `0x80005340..0x8000537f` and `0x800053c0..0x800053ff` read `00000000`.
+No register semantics beyond the observed values are claimed for `SBI` `+0x0c`/`+0x30`.

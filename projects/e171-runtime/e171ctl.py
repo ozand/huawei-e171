@@ -152,6 +152,10 @@ def main():
             cls_name = cls[:-6] if cls.endswith(".class") else cls
             buf_load(afd, f"/runtimes/e171-jvm /runtimes/jvm-lib/ {cls_name}".encode("ascii"))
             print(rt_fetch(afd, "RT_RUN", 30.0))
+        elif sub == "mmio":
+            addr = sys.argv[2]
+            cnt = sys.argv[3] if len(sys.argv) > 3 else "1"
+            print(T.send_cmd(afd, f"MMIO {addr} {cnt}", 3.0))
         elif sub == "reboot":
             print(T.send_cmd(afd, "REBOOT", 2.0))
         else:

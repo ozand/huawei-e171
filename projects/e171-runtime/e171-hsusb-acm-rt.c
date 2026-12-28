@@ -262,6 +262,43 @@ static int parse_u32(const char *s, u32 *out)
 	return 0;
 }
 
+static int mmio_ro_allowed(u32 addr, u32 nwords)
+{
+	u32 end;
+	if ((addr & 3U) || !nwords || nwords > 16U)
+		return 0;
+	end = addr + nwords * 4U - 1U;
+	if (end < addr)
+		return 0;
+	if (addr >= 0x80000000U && end <= 0x8000003fU) return 1; /* CLK_REGIME */
+	if (addr >= 0x90005000U && end <= 0x9000503fU) return 1; /* MDSP_CLK */
+	if (addr >= 0x80005300U && end <= 0x800053ffU) return 1; /* SBI */
+	if (addr >= 0x70c00000U && end <= 0x70c0000fU) return 1; /* QDSP4000_CTL */
+	if (addr >= 0x91c00000U && end <= 0x91c0000fU) return 1; /* MDSP_CTL */
+	return 0;
+}
+
+static int parse_hex_u32(const char *s, u32 *out, const char **rest)
+{
+	u32 v = 0;
+	int digits = 0;
+	if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2;
+	while (*s) {
+		u32 d;
+		if (*s >= '0' && *s <= '9') d = *s - '0';
+		else if (*s >= 'a' && *s <= 'f') d = 10 + (*s - 'a');
+		else if (*s >= 'A' && *s <= 'F') d = 10 + (*s - 'A');
+		else break;
+		v = (v << 4) | d;
+		digits++;
+		s++;
+	}
+	if (!digits) return -1;
+	*out = v;
+	if (rest) *rest = s;
+	return 0;
+}
+
 static char s7_out[EP1_IN_MAX + 1];
 
 static int run_cmd_bridge(const char *prefix, const char *body, u32 body_len, u32 timeout_ms)
@@ -367,6 +404,30 @@ static int ci_handle_ep1_out(int *quit)
 			snprintf(s7_out, sizeof(s7_out), "ERR_SH_TIMEOUT\r\n");
 		else
 			snprintf(s7_out, sizeof(s7_out), "%s", sh_resp);
+	} else if (!strncmp(in, "MMIO ", 5)) {
+		u32 addr = 0, nwords = 1, i;
+		const char *rest = NULL;
+		if (parse_hex_u32(in + 5, &addr, &rest)) {
+			snprintf(s7_out, sizeof(s7_out), "ERR_MMIO_ADDR\r\n");
+		} else {
+			while (*rest == ' ') rest++;
+			if (*rest && parse_u32(rest, &nwords)) nwords = 0;
+			if (!mmio_ro_allowed(addr, nwords)) {
+				snprintf(s7_out, sizeof(s7_out), "ERR_MMIO_DENY 0x%08x %u\r\n", addr, nwords);
+			} else {
+				void __iomem *p = ioremap(addr, nwords * 4U);
+				if (!p) {
+					snprintf(s7_out, sizeof(s7_out), "ERR_IOREMAP 0x%08x\r\n", addr);
+				} else {
+					int pos = snprintf(s7_out, sizeof(s7_out), "MMIO 0x%08x:", addr);
+					for (i = 0; i < nwords && pos < (int)sizeof(s7_out) - 16; i++)
+						pos += snprintf(s7_out + pos, sizeof(s7_out) - pos,
+								" %08x", readl(p + i * 4U));
+					snprintf(s7_out + pos, sizeof(s7_out) - pos, "\r\n");
+					iounmap(p);
+				}
+			}
+		}
 	} else if (!strcmp(in, "REBOOT") || !strcmp(in, "QUIT")) {
 		snprintf(s7_out, sizeof(s7_out), "BYE_WDT_RESET\r\n");
 		*quit = 1;

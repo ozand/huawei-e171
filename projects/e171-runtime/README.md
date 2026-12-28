@@ -7,7 +7,7 @@ E171 runtimes (**Python**, **Rust**, **Java**) plus `BusyBox 1.36.1` from
 
 ## Files
 
-- [`e171-hsusb-acm-rt.c`](e171-hsusb-acm-rt.c) — ChipIdea `CDC ACM` driver (`0525:a4a7`, `64 KiB` request buffer, `16 KiB` response buffer, `BUF_CLR`/`BUF_APP`/`BUF_PUT64`/`RT_RUN`/`RT_GET`/`INFO`/`LIST`/`RUN`/`SH`/`PING`/`REBOOT`).
+- [`e171-hsusb-acm-rt.c`](e171-hsusb-acm-rt.c) — ChipIdea `CDC ACM` driver (`0525:a4a7`, `64 KiB` request buffer, `16 KiB` response buffer, `BUF_CLR`/`BUF_APP`/`BUF_PUT64`/`RT_RUN`/`RT_GET`/`INFO`/`LIST`/`RUN`/`SH`/`MMIO`/`PING`/`REBOOT`; `MMIO` is strictly read-only and allowlisted to `CLK_REGIME`, `MDSP_CLK`, `SBI`, `QDSP4000_CTL`, `MDSP_CTL`, max 16 words).
 - [`e171-rt-init.c`](e171-rt-init.c) — PID 1 launcher: mounts `/dev`, `/proc` (`alignment=2` `UM_FIXUP`), `/sys`, `/tmp` (`tmpfs`), optional `/mnt` (`microSD`), serves `/dev/e171cmd`.
 - [`build_micropython_rt.sh`](build_micropython_rt.sh) — expanded `MicroPython v1.24.1` (`EXTRA_FEATURES` + `DEBUG_PRINTERS`, **`935 KiB` static ARMv5TE**, `SHA-256: 7825d496...c901`).
 - [`build_runtime_zimage.sh`](build_runtime_zimage.sh) — packs `/bin/micropython`, `/bin/e171-rust-probe`, `/runtimes/e171-jvm`, `/runtimes/jvm-lib/` (`480 KiB`), `/tinybot.py`, `/init` into `zImage-runtime`.
