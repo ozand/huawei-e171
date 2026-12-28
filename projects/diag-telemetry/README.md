@@ -2,7 +2,8 @@
 
 Read-only telemetry probe running on `ozx1nano` against **stock `0:AMSS`**
 (`12d1:1436`, `if4` = AT PC UI, `if3` = DIAG). **Zero NAND writes**, no RAM-boot,
-and automatic PII redaction (14–20 digit IDs like IMEI/IMSI/ICCID are masked).
+and raw output for local research diagnostics (per `AGENTS.md`, do not commit
+raw logs, dumps, or device identifiers to git).
 
 ## Verified Live Run (2026-12-28, [Issue #17](https://github.com/ozand/huawei-e171/issues/17))
 
@@ -24,7 +25,7 @@ E171_USB=3-3.3.2 python3 projects/diag-telemetry/diag_logger.py --count 3 --inte
 ```
 
 `diag_logger.py` ([`#25`](https://github.com/ozand/huawei-e171/issues/25)) reuses
-`at_diag_probe.py` to emit bounded PII-redacted JSONL lines (verified live
+`at_diag_probe.py` to emit bounded raw JSONL lines (verified live
 `2026-12-28`, `task-3945`: `3/3` samples, `AT^HWVER="CD1E153M"`,
 `AT^SYSINFO:1,0,1,3,255,,3`, `DIAG 0x00`/`0x7c`). Optionally pass `--out <path>`.
 

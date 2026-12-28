@@ -2,7 +2,7 @@
 """Thin host stdio MCP adapter bridging any MCP client to Huawei E171.
 
 Unifies all 3 modes (per ADR-001 / ADR-003):
-  - 12d1:1436 (stock 0:AMSS): read-only PII-redacted `modem_probe`
+  - 12d1:1436 (stock 0:AMSS): read-only raw `modem_probe`
   - 12d1:1001 (DMSS): `e171_boot_linux` (RAM-only, zero NAND writes)
   - 0525:a4a7 (Linux runtime): transparently forwards to on-device `e171-mcp`
 """
@@ -16,7 +16,7 @@ import e171ctl as C
 
 HOST_TOOLS = [
     {"name": "e171_state", "description": "Inspect E171 USB path and current mode (stock_amss/dmss/linux_rt)", "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "modem_probe", "description": "Read-only PII-redacted AT/DIAG snapshot when E171 is in 12d1:1436", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "modem_probe", "description": "Read-only raw AT/DIAG snapshot when E171 is in 12d1:1436", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "e171_boot_linux", "description": "RAM-only DMSS boot of zImage-runtime (zero NAND writes)", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "e171_reboot_modem", "description": "WDT reboot from Linux runtime back to stock 12d1:1436", "inputSchema": {"type": "object", "properties": {}}},
 ]

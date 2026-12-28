@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded PII-redacted passive AT/DIAG JSONL logger for stock E171 (12d1:1436)."""
+"""Bounded raw passive AT/DIAG JSONL logger for stock E171 (12d1:1436)."""
 import argparse
 import datetime
 import json
@@ -41,7 +41,7 @@ def sample_once() -> dict:
                 rec["diag"][name] = {
                     "len": len(f0),
                     "opcode": f"0x{f0[0]:02x}",
-                    "ascii": P.redact_pii("".join(chr(b) if 32 <= b < 127 else "." for b in f0[:96])),
+                    "ascii": "".join(chr(b) if 32 <= b < 127 else "." for b in f0[:96]),
                 }
             else:
                 rec["diag"][name] = None

@@ -9,7 +9,7 @@ RAM-boot runs `Linux 6.1.119`, `BusyBox 1.36.1`, `MicroPython v1.24.1`, and
 |---|---|---|---|
 | [`tinybot/`](tinybot/) | [#15](https://github.com/ozand/huawei-e171/issues/15) | RAM-boot (`MicroPython` + `CDC ACM`) | Verified live (6/6 tools, mock OpenAI endpoint, `21.1 MiB` free) |
 | [`kissfft-dsp/`](kissfft-dsp/) | [#16](https://github.com/ozand/huawei-e171/issues/16) | RAM-boot (`ARMv5TE` Q15 vs float) | Verified live (**`3.63×`** Q15 speedup, `659 µs` / 256-pt FFT) |
-| [`diag-telemetry/`](diag-telemetry/) | [#17](https://github.com/ozand/huawei-e171/issues/17), [#25](https://github.com/ozand/huawei-e171/issues/25) | Stock `0:AMSS` (`12d1:1436`, `/dev/ttyUSB*`) | Verified live (`at_diag_probe.py` + `diag_logger.py` JSONL, PII redacted) |
+| [`diag-telemetry/`](diag-telemetry/) | [#17](https://github.com/ozand/huawei-e171/issues/17), [#25](https://github.com/ozand/huawei-e171/issues/25) | Stock `0:AMSS` (`12d1:1436`, `/dev/ttyUSB*`) | Verified live (`at_diag_probe.py` + `diag_logger.py` JSONL, raw) |
 | [`cardputer-sidecar/`](cardputer-sidecar/) | [#18](https://github.com/ozand/huawei-e171/issues/18) | `CDC ACM` COBS/JSON spec + Python codec + `no_std` Rust crate | Verified (Python `3/3`, Rust `cargo test` `3/3`, `64 B` chunk-safe) |
 | [`rust-armv5te/`](rust-armv5te/) | — | RAM-boot (static Rust `armv5te` + `e171-sidecar-proto` CLI) | Verified live (`828 KiB` static, `probe`/`bench`/`crc16`/`encode`/`info`, `59.5 µs`/rt) |
 | [`e171-runtime/`](e171-runtime/) | [#21](https://github.com/ozand/huawei-e171/issues/21) | Unified `zImage-runtime` (`2.7 MiB`) + `e171ctl.py` + `micropython-rt` (`935 KiB`) | Verified live (`SD=1`, `19.2 MiB` free, live `BUF_PUT64` `.py` upload, all 3 runtimes) |

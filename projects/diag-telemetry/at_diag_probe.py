@@ -2,11 +2,11 @@
 """Passive read-only AT + Qualcomm DIAG probe for Huawei E171 (stock 0:AMSS).
 
 Explicitly targets E171 by USB sysfs path (default 3-3.3.2, 12d1:1436).
-Never writes NAND, never changes NV/settings, and redacts IMEI/IMSI/ICCID/MSISDN.
+Never writes NAND and never changes NV/settings. Returns raw responses for
+local research diagnostics (per AGENTS.md; do not commit raw logs/dumps).
 """
 import glob
 import os
-import re
 import select
 import sys
 import termios
@@ -25,11 +25,6 @@ def find_if_tty(if_num):
     if not hits:
         raise RuntimeError(f"no ttyUSB for {TARGET_USB} if{if_num}")
     return "/dev/" + os.path.basename(hits[0])
-
-
-def redact_pii(text):
-    # Redact any 14-16 digit runs (IMEI/IMSI/ICCID) or phone-like numbers
-    return re.sub(r"\b\d{14,20}\b", "<REDACTED_ID>", text)
 
 
 def open_raw(path, baud=termios.B115200):
@@ -54,7 +49,7 @@ def at_cmd(fd, cmd, wait_s=1.2):
                 buf.extend(chunk)
                 if b"\r\nOK\r\n" in buf or b"\r\nERROR" in buf:
                     break
-    return redact_pii(buf.decode("ascii", errors="replace").strip())
+    return buf.decode("ascii", errors="replace").strip()
 
 
 def diag_cmd(fd, payload, wait_s=1.0):
@@ -78,7 +73,7 @@ def main():
 
     fd = open_raw(at_tty)
     try:
-        print("=== AT Telemetry (read-only, PII redacted) ===")
+        print("=== AT Telemetry (read-only, raw) ===")
         for cmd in ["ATE0", "AT^HWVER", "AT+CSQ", "AT+COPS?", "AT^SYSINFO", "AT+CREG?", "AT^SYSINFOEX"]:
             print(f">>> {cmd}\n{at_cmd(fd, cmd)}\n")
     finally:
@@ -93,7 +88,7 @@ def main():
                 print(f">>> {name}: (no response)")
             else:
                 f0 = frames[0]
-                printable = redact_pii("".join(chr(b) if 32 <= b < 127 else "." for b in f0[:96]))
+                printable = "".join(chr(b) if 32 <= b < 127 else "." for b in f0[:96])
                 print(f">>> {name}: len={len(f0)} opcode=0x{f0[0]:02x} ascii={printable}")
     finally:
         os.close(dfd)
