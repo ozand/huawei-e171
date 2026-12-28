@@ -52,6 +52,7 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - [`docs/INSTALL.md`](docs/INSTALL.md) — reproducible build, microSD rootfs, RAM boot, live USB CDC-ACM.
 - [`docs/HARDWARE.md`](docs/HARDWARE.md) — verified `MSM6290` / `CD1E153M` MMIO & RAM map.
 - [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md) — mandatory NAND backup & recovery rules.
+- [`docs/IDEAS.md`](docs/IDEAS.md) — roadmap ideas, links (`ARMv5TE` DSP, `CDC ACM`, `AT`/`DIAG`), and NAND vs RAM-boot trade-offs.
 - [`scripts/README.md`](scripts/README.md) — index of build, boot, rootfs, USB, and test scripts.
 - [`kb/README.md`](kb/README.md) — project OKF lessons (`E171-001`..`E171-006`).
 - [`skills/embedded-linux-bringup/SKILL.md`](skills/embedded-linux-bringup/SKILL.md) — reusable bring-up skill.
