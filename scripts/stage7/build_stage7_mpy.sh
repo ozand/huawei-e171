@@ -9,6 +9,7 @@ OUT=$ROOT/out
 ART=$OUT/artifacts
 
 test -f "$ART/micropython-armv5te"
+# Copy tinybot.py from projects/tinybot/tinybot.py into $ROOT/work/ before running in container
 test -f "$ROOT/work/tinybot.py"
 
 ${CROSS_COMPILE}gcc -Os -static -nostdlib -fno-stack-protector -fno-builtin \

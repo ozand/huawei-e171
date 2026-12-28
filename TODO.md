@@ -100,6 +100,19 @@ RAM-маркер без записи в NAND) **пройден** на живом
    - `#11` Read-only разведка EBI2 NAND (`0x60000300`): ID `0x0015ada1` (Hynix
      1 Gbit / 128 MiB ×8 1.8V SLC NAND); полный дамп отложен (YAGNI).
 
+6. **Бэкап NAND, проверка `0:AMSS` и `projects/` (Issues `#12`–`#18`, 2026-12-28).**
+   - `#12` Переорганизация репозитория под пользовательский гайд (`882f332`) — **закрыт**.
+   - `#13` Полный read-only бэкап `128 MiB` NAND вне git (`b0c02e05...25`,
+     4 MiB double-read `match=True`, 10 разделов) — **закрыт** (`22cc2dc`).
+   - `#14` Проверка `02_QCSBL.bin` + `e171_hsusb_cold_init()` (`COLD=1`):
+     **закрыт как Вариант А** (двойной режим: `0:AMSS` заводской для `AT`/`DIAG`,
+     Linux запускается в RAM; в `QCSBL` нет программного отката в `OEMSBL`).
+   - `#15` `projects/tinybot/` — `MicroPython v1.24.1` (`839 KiB`, `json`/`time`/`gc`/`mpz`),
+     `tinybot.py` (6/6 инструментов) + прокси `/dev/ttyACM*` ↔ OpenAI-compatible.
+   - `#16` `projects/kissfft-dsp/` — `kissfft` Q15 vs float бенчмарк на `ARMv5TE`.
+   - `#17` `projects/diag-telemetry/` — пассивный `AT`/`DIAG` зонд (без PII) на `12d1:1436`.
+   - `#18` `projects/cardputer-sidecar/` — спецификация и COBS/CRC16/JSON кодек.
+
 ## Границы плана (согласовано с `AGENTS.md`)
 
 - Выделенный Huawei E171 (`CD1E153M VER A RF`, `11.126.85.01.143`) разрешён

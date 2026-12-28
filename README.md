@@ -42,9 +42,9 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - [x] RAM bring-up Stages 1–4 (`#1`–`#7`): marker, Linux 6.1.119, microSD RO, `AF_UNIX` health service.
 - [x] Stage 5 (`#8`–`#11` + `sdroot`): ARMv5TE DSP/Jazelle, live USB CDC-ACM, BusyBox rootfs from microSD, passive NAND ID.
 - [x] User-facing repo reorganization (`#12`).
-- [ ] Full read-only 128 MiB NAND backup & live `MIBIB` analysis (`#13`).
-- [ ] Persistent NAND Linux boot preserving `OEMSBL` & `EFS2` (`#14`).
-- [ ] Cardputer ADV integration (follow-up after `#13`–`#14`).
+- [x] Full read-only 128 MiB NAND backup & live `MIBIB` analysis (`#13`, `SHA-256: b0c02e05...25` outside git).
+- [x] `0:AMSS` feasibility checked & closed as **dual-mode Variant A** (`#14`, keep stock `0:AMSS` for `AT`/`DIAG`, RAM-boot Linux).
+- [x] `projects/` portfolio (`#15` `tinybot`, `#16` `kissfft-dsp`, `#17` `diag-telemetry`, `#18` `cardputer-sidecar`).
 
 ## Repository Map
 
@@ -53,6 +53,7 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - [`docs/HARDWARE.md`](docs/HARDWARE.md) — verified `MSM6290` / `CD1E153M` MMIO & RAM map.
 - [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md) — mandatory NAND backup & recovery rules.
 - [`docs/IDEAS.md`](docs/IDEAS.md) — roadmap ideas, links (`ARMv5TE` DSP, `CDC ACM`, `AT`/`DIAG`), and NAND vs RAM-boot trade-offs.
+- [`projects/README.md`](projects/README.md) — runnable projects (`tinybot`, `kissfft-dsp`, `diag-telemetry`, `cardputer-sidecar`).
 - [`scripts/README.md`](scripts/README.md) — index of build, boot, rootfs, USB, and test scripts.
 - [`kb/README.md`](kb/README.md) — project OKF lessons (`E171-001`..`E171-006`).
 - [`skills/embedded-linux-bringup/SKILL.md`](skills/embedded-linux-bringup/SKILL.md) — reusable bring-up skill.
