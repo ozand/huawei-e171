@@ -68,6 +68,16 @@ or static board descriptions with code execution on the target.
   `/dev` in PID 1 (after opening any early static log device node), mount
   journaled `ext3` with `ro,noload` for strict read-only inspection, and send
   `SOCK_STREAM` replies in one `write()` with a client read-loop to EOF/newline.
+- **Safe coprocessor probing (CP14/CP15)** — never execute uncertain `mrc`
+  instructions in kernel mode (can hang the kernel); probe from a forked
+  userspace child (`pipe()` + `wait4`) so `SIGILL` is isolated cleanly.
+- **ChipIdea `tdi_4x` USB gadget bring-up** — preserve `PTS` (`0xc0000000`) in
+  `PORTSC1` after `USBCMD` reset; clear `ENDPTSETUPSTAT` before priming EP0;
+  prime EP0 OUT ZLP for IN status stages; poll with `udelay(100)` rather than
+  `msleep(1)` at `HZ=100`; track `td_last_slot[idx]` when alternating dTDs; put
+  DMA QHs/dTDs/buffers in an `ioremap`'d reserved window on VIVT-cache ARM926;
+  prefer `CDC ACM` (`0525:a4a7`) when host `/dev/bus/usb/*` is root-only and
+  the operator is in `dialout`.
 
 ## 4. Debugging stalled interrupts and unknown MMIO
 
@@ -91,6 +101,9 @@ or static board descriptions with code execution on the target.
 - Avoid `podman -v /tmp:...:Z` on SELinux hosts (use a `$HOME/.cache/...` work
   dir instead), and write local `.py` files instead of PowerShell `python -c`
   f-strings with escaped quotes.
+- Build `ext3` rootfs images without `sudo` or loop mounts using
+  `mke2fs -t ext3 -d <tree> -F <img>` inside the build container; always pass
+  the target USB sysfs path explicitly (never trust a stale script default).
 - Measure USB stability with explicit `T0`/`T1`, separating intentional mode
   switches from unexpected disconnects, `error -110`, `DID_TIME_OUT`, and
   `I/O error`. Record whether removable media was inserted.

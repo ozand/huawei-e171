@@ -89,6 +89,17 @@ RAM-маркер без записи в NAND) **пройден** на живом
      `UPTIME: 0.82 0.37`, `MemFree: 23044 kB`, чистый возврат в `OEMSBL`
      (`PMEM` цел) и `DMSS RESET` → `12d1:1436` (`AT^HWVER="CD1E153M"`).
 
+5. **Этап 5 (расширения и живой стенд, Issues `#8`–`#11`, 2026-12-28) — пройдено (`464a586`, `f6e6556`).**
+   - `#8` ARMv5TE DSP (`2.23×`: `145.3 ms` → `65.1 ms` на `2,097,152` MAC) и
+     Jazelle DBX (`JIDR=0x64100004`, `BXJ` без `SIGILL`).
+   - `#9` Живой USB CDC-ACM (`HSUSB0 @ 0x80002000`, `0525:a4a7` → `/dev/ttyACM1`
+     без `sudo`): `PING`, `UNAME`, `ECHO`, `QUIT`, WDT-возврат в `12d1:1436` за 4 с.
+   - `#10` Статический ARMv5TE `BusyBox 1.36.1` (`e171-root`, `ext3`) записан
+     владельцем на `/dev/sdb` и запущен напрямую с microSD из пустого `initramfs`
+     (`3.2 KiB`, `sha256sum /bin/busybox` = `488d7e72...feff`).
+   - `#11` Read-only разведка EBI2 NAND (`0x60000300`): ID `0x0015ada1` (Hynix
+     1 Gbit / 128 MiB ×8 1.8V SLC NAND); полный дамп отложен (YAGNI).
+
 ## Границы плана (согласовано с `AGENTS.md`)
 
 - Выделенный Huawei E171 (`CD1E153M VER A RF`, `11.126.85.01.143`) разрешён

@@ -2,10 +2,12 @@
 
 ## Цель
 
-Проверить, можно ли запустить собственный Linux на самом USB-стике Huawei E171
-и затем проверить чтение файла с microSD и один локальный сервис. Запуск Linux
-не обещан. План этапов и их статусы — в [`TODO.md`](./TODO.md); источники и
-подробные наблюдения — в [`docs/RESEARCH.md`](./docs/RESEARCH.md).
+Исследовать и поэтапно запустить собственный Linux 6.1.119 на самом USB-стике
+Huawei E171 (`CD1E153M`, `MSM6290`), включая чтение/загрузку rootfs с microSD,
+живой USB CDC-ACM канал и аппаратные тесты. План этапов и их статусы — в
+[`TODO.md`](./TODO.md); подробный журнал и замеры — в
+[`docs/RESEARCH.md`](./docs/RESEARCH.md); проектная база знаний и уроков — в
+[`kb/README.md`](./kb/README.md).
 
 ## Что известно об экземпляре
 
@@ -107,6 +109,17 @@
   `/dev/sdb` (3/3 битовое совпадение) — **пройдено**.
 - Этап 4 (`#6`): локальный `AF_UNIX` health-check сервис `/run/e171-health.sock`
   (`STAGE3_OK=1 STAGE4_OK=1`) — **пройдено**.
+- Этап 5 (`#8`–`#11` + живой `sdroot`, коммиты `464a586`, `f6e6556`):
+  - `#8`: ARMv5TE DSP (`SMLABB`/`SMLATT`, **`2.23×`** ускорение, `145 ms → 65 ms`
+    на `2,097,152` MAC) и безопасный userspace-зонд Jazelle DBX
+    (`JIDR=0x64100004`, `BXJ` проходит чисто).
+  - `#9`: живой USB CDC-ACM (`HSUSB0 @ 0x80002000`, `0525:a4a7` → `/dev/ttyACM1`
+    без `sudo`), `PING`/`UNAME`/`ECHO`/`QUIT` и автосброс WDT в `12d1:1436` за 4 с.
+  - `#10`: статический ARMv5TE `BusyBox 1.36.1` записан на microSD (`e171-root`,
+    `ext3`) и запущен **напрямую с microSD** из пустого `initramfs` (`3.2 KiB`,
+    `sha256sum /bin/busybox` = `488d7e72...feff` — точное совпадение с хостом).
+  - `#11`: пассивный read-only снимок EBI2 NAND (`0x60000300`, ID `0x0015ada1` —
+    Hynix 1 Gbit / 128 MiB ×8 1.8V SLC NAND); полный дамп отложен (YAGNI).
 - Стабильность USB (`#2`) на `3-3.3.2` с картой: ~11 ч 46 мин, **0** сбросов.
 
 Ключевое ограничение для сборок Linux 6.1 > ~1.35 MiB на `CD1E153M`:
@@ -123,5 +136,5 @@
   ограничения выводов.
 - [Сравнительное исследование embedded-проектов](./.research/embedded-boot-methods/BRIEF.md)
   — бриф, записи первоисточников и синтез отдельно от журнала.
-- [Проверка этапов загрузки embedded Linux](./kb/topics/embedded-boot-evidence.md)
-  — черновик в базе знаний проекта.
+- [`kb/README.md`](./kb/README.md) — проектная база знаний и уроки E171/MSM6290 (`kb/lessons/E171-*.md`).
+- [`skills/embedded-linux-bringup/SKILL.md`](./skills/embedded-linux-bringup/SKILL.md) — переиспользуемый навык поэтапного bring-up embedded Linux.
