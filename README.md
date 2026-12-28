@@ -1,140 +1,63 @@
-# Huawei E171 — исследовательская сводка
+# Linux 6.1.119 on Huawei E171 (`CD1E153M` / `MSM6290`)
 
-## Цель
+Boot and run mainline **Linux 6.1.119** (`armv5tejl`) with **BusyBox 1.36.1**
+on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
+32 MiB SDRAM, 128 MiB Hynix SLC NAND, microSD slot).
 
-Исследовать и поэтапно запустить собственный Linux 6.1.119 на самом USB-стике
-Huawei E171 (`CD1E153M`, `MSM6290`), включая чтение/загрузку rootfs с microSD,
-живой USB CDC-ACM канал и аппаратные тесты. План этапов и их статусы — в
-[`TODO.md`](./TODO.md); подробный журнал и замеры — в
-[`docs/RESEARCH.md`](./docs/RESEARCH.md); проектная база знаний и уроков — в
-[`kb/README.md`](./kb/README.md).
+## What Works Right Now (Verified on Live Hardware)
 
-## Что известно об экземпляре
+- **Linux 6.1.119 kernel** (`allnoconfig` + `LZO` + `SLOB`, `~22 MiB` free RAM)
+  with 100 Hz timer, `32768 Hz` clocksource, and `~390 ms` `OEMSBL` WDT handling.
+- **BusyBox 1.36.1 rootfs on microSD** (`e171-root`, `ext3`, `ro,noload`) booted
+  directly from `/dev/mmcblk0` using a `3.2 KiB` initramfs launcher (`sha256sum`
+  verified bit-for-bit against host build).
+- **Live bidirectional USB console (`CDC ACM`)** via the onboard ChipIdea
+  `tdi_4x` controller (`HSUSB0 @ 0x80002000`, `0525:a4a7` → `/dev/ttyACM*`, no
+  `sudo` needed): `PING`, `UNAME`, `ECHO`, `QUIT` + automatic 4 s WDT reset
+  back to stock `12d1:1436`.
+- **Verified hardware capabilities**: `ARMv5TE DSP` (`2.23×` speedup on
+  `SMLABB`/`SMLATT`, `~32 MMAC/s`), `Jazelle DBX` present (`JIDR=0x64100004`),
+  passive `Hynix` NAND ID (`0x0015ada1`), no `ITCM`/`DTCM` (`TCM=0`).
 
-- Корпус/плата маркированы `CD1E153M VER A RF`; штатный запрос `AT^HWVER`
-  вернул `CD1E153M`.
-- Владелец прочитал на SoC маркировку `MSM6290`. Это наблюдение маркировки,
-  подкреплённое публичным отчётом об E171 с той же платой/версией ПО; QCDM не
-  декодирует модель SoC независимо. Не переносить на E171 параметры памяти или
-  загрузки другого устройства с MSM6290.
-- Штатный AT-ответ `AT+CGMR` — `11.126.85.01.143`; стандартный QCDM Version
-  Info проверен дважды. Это подтверждает ответы штатных интерфейсов, не shell,
-  интерфейс разработки или выполнение сторонней программы.
-- На хосте исследованы USB-интерфейсы и sysfs: при `12d1:1436` netdev `wwan0`
-  был `down`, без адреса и маршрута; стандартный USB DFU interface не объявлен.
-  microSD экспортировалась как блочное устройство, но наблюдались тайм-ауты
-  чтения (`DID_TIME_OUT` 30 с, `I/O error` на секторе `3897267`) и **68**
-  сбросов USB/час за каскадом из 4 хабов (Issue #2). Это данные о состоянии
-  хоста и USB-канала, не подтверждение выполнения кода на модеме.
-- Живой E171 (`3-3.3.1.2.4`) переведён командой `DIAG_DLOAD_F` (`0x3A`) из
-  `12d1:1436` в режим загрузки `12d1:1001` (3 последовательных интерфейса,
-  без `sdb`/`sr0`, 11 мин 07 с с 0 сбросов USB). На `if02` получены read-only
-  ответы DMSS: `NOP` → `ACK`, `VERREQ` → `M62xx-OEMSBL`, `PARAMS` → протокол
-  v6 (`08 06 01 40 00 00 00 00`), `MEMQ` (`0x10`) без unlock подтвердил
-  `Full SDRAM` `0x00000000..0x02000000` (32 MiB на живом E171), `MEM_READ`
-  (`0x12`) прочитал `CMM Script` (`0x00066284`).
-- Обратимый возврат проверен: `RESET` (`0x0a`) → `ACK` вернул устройство через
-  `12d1:1446` в `12d1:1436`, после чего `AT^HWVER` ответил `CD1E153M` (`OK`).
-- **Этап 1 (Issues #3, #7) пройден (2026-12-26):** минимальный ARMv5 RAM-маркер
-  (`scripts/stage1/marker.S`) выполнен на живом E171 без записи в NAND.
-- **Этап 2 (Issue #4) пройден (2026-12-27):** собственный `Linux 6.1.119-e171-stage2`
-  (`armv5tejl`, `zImage` `1,336,472 B`, `allnoconfig` + `LZO` + `SLOB`) запущен в
-  RAM на живом E171 (`3-3.3.2`) до PID 1 `/init` с рабочим 100 Гц таймером
-  (`clock_nanosleep_time64(500ms)`: `UPTIME_T0: 0.22` → `0.72`, `IRQ_T0: 22` →
-  `73`, `Err: 0`, `MemFree: 24640 kB`) и чистым возвратом в `OEMSBL` (`PMEM` цел).
-- **Этап 3 (Issue #5) — выполнено на E171 (2026-12-27):** в Linux 6.1 через
-  read-only драйвер [e171-mmc-msm.c](scripts/stage3/e171-mmc-msm.c)
-  (`GPIO 83` `VREG_MMC`, `TLMM` группа `0xb`, `sdc1_clk[5]`) карта `SU02G`
-  (`1.84 GiB`, `ext3`, `ro`, `noload`) смонтирована на `/mnt`
-  (`MOUNT_EXT3_RO_NOLOAD ret=0`, запись заблокирована `err=-30` `-EROFS`).
-  Прочитаны реальные файлы с `SHA-256` (самотест `"abc"` совпал с FIPS 180-4)
-  и выполнен отрицательный контроль (`/mnt/E171_MISSING_CONTROL.TXT` →
-  `err=-2`).
-- **Этап 4 (Issue #6) — выполнено на E171 (2026-12-27):**
-  [e171-init-s4.c](scripts/stage4/e171-init-s4.c) (собирается через
-  [build_stage4.sh](scripts/stage4/build_stage4.sh), `zImage` `1,981,024 B`,
-  `MMC_BLOCK` + `EXT4_FS` `ro` + `NET`/`UNIX`) запускает локальный `AF_UNIX`
-  health-check сервис `/run/e171-health.sock`. Проверены положительный запрос
-  (`OK status=healthy bytes=27 sha256=094bddd4...`), отрицательный запрос
-  (`ERR status=unhealthy err=-2`), штатное завершение `QUIT` (`status=0`),
-  `STAGE3_OK=1 STAGE4_OK=1`, чистый возврат в `OEMSBL` (`PMEM` цел) и
-  `DMSS RESET` → `12d1:1436` (`AT^HWVER="CD1E153M"`).
+## Safety Notice
 
-## Три разных пути — не смешивать
+- Tested **only** on **`CD1E153M VER A RF`** (`MSM6290`, FW `11.126.85.01.143`).
+  Other Huawei E171 PCB revisions may differ — verify `AT^HWVER="CD1E153M"` and
+  exact sysfs USB path before running anything.
+- **Never write or erase internal NAND** before completing and verifying a full
+  read-only 128 MiB NAND backup (see [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md),
+  [Issue #13](https://github.com/ozand/huawei-e171/issues/13)).
+- All RAM-boot guides keep `PBL`, `QCSBL`, `OEMSBL`, `EFS2`/NV, and `DMSS`
+  (`12d1:1001`) recovery untouched.
 
-1. **Штатное обновление заводской прошивки.** Инструкция оператора Билайн
-   описывает updater для Beeline Huawei E171 и выпуск `11.126.16.04.161`, с
-   отдельной программой Dashboard. Это другой выпуск; инструкция не подтверждает
-   совместимость с E171 МТС `11.126.85.01.143` и не описывает временное
-   исполнение пользовательского кода. Обновление не является целью этого плана.
-2. **Приложение поверх штатной ОС/прошивки.** Для E171 не найдено
-   документированного штатного SDK/API или проверенного запуска пользовательского
-   приложения. AT и QCDM здесь — проверенные штатные интерфейсы управления и
-   диагностики, не доказательство общего приложения-процесса. В исследовании нет
-   подтверждения Legato на этом модеме. Наличие строк компонентных имён в
-   ресурсах updater не устанавливает программный API.
-3. **Собственное ядро Linux.** Shadow-MSM содержит отчёты автора о Linux и
-   BusyBox на ZTE/Vodafone K3765-Z с MSM6290. Это другой модем и другая плата;
-   загрузочная цепочка, драйверы, память и вывод не подтверждены для Huawei
-   на E171 подтверждены DMSS `12d1:1001`, этап 1 (маркер в RAM), этап 2
-   (Linux 6.1 + initramfs + 100 Гц таймер), этап 3 (`SDCC0` + `GPIO 83` + `ext3`
-   `ro` mount + `SHA-256`) и этап 4 (локальный `AF_UNIX` health-check сервис).
+## Quick Start
 
-## Пакеты: важные различия
+1. Read hardware limits: [`docs/HARDWARE.md`](docs/HARDWARE.md).
+2. Follow the step-by-step RAM + microSD + live USB guide: [`docs/INSTALL.md`](docs/INSTALL.md).
+3. Backup & recovery status (prerequisite for persistent NAND install):
+   [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md).
 
-- `E171.Update_13.001.08.07.143.zip` в сообщении о МТС описан как Connect
-  Manager/Dashboard, а не доказанный образ прошивки модема. Это не то же самое,
-  что отдельная ссылка `huawei_e171.zip` из архивной карточки поддержки МТС:
-  ссылка недоступна, а состав и назначение её содержимого неизвестны.
-- Официальный Beeline E171 updater содержит ресурс `BIN/250` со строками
-  платформенных компонентов. Это статический анализ другого выпуска, не
-  подтверждение совместимости или RAM-загрузки на экземпляре МТС.
-- Отдельно проверенный `E173Update_11.126.85.00.209_B427.exe` из локального
-  E173 ZIP — PE32 x86 с ресурсом `BIN/250/2052` (`55 AA 5A A5`, `HWEW11.1`).
-  Статический анализ (Ghidra 12.1) выделил `QCSBL` (~45 КБ), `OEMSBL` (~244 КБ,
-  база `0x00020000`, строки `CD1E153M`/`6290`) и незашифрованный ARM ELF
-  `AMSS` (~15.3 МБ, `M6290A-KPRBL-2.2.005037T`, 32 MiB SDRAM до `0x01fffc3c`,
-  BSS `0x01045000..0x01e57000`); поля длины подписи и сертификатов в
-  40-байтных заголовках равны `0`. `KPRBL` совпал с ответом QCDM живого E171,
-  но это референс E173, а не доказанная копия прошивки E171. EXE не запускался.
+## Roadmap
 
-## Текущий статус (Этапы 1–4 пройдены)
+- [x] RAM bring-up Stages 1–4 (`#1`–`#7`): marker, Linux 6.1.119, microSD RO, `AF_UNIX` health service.
+- [x] Stage 5 (`#8`–`#11` + `sdroot`): ARMv5TE DSP/Jazelle, live USB CDC-ACM, BusyBox rootfs from microSD, passive NAND ID.
+- [x] User-facing repo reorganization (`#12`).
+- [ ] Full read-only 128 MiB NAND backup & live `MIBIB` analysis (`#13`).
+- [ ] Persistent NAND Linux boot preserving `OEMSBL` & `EFS2` (`#14`).
+- [ ] Cardputer ADV integration (follow-up after `#13`–`#14`).
 
-Все 4 этапа плана выполнены на живом E171 (`3-3.3.2`, только RAM-загрузка, без
-записи в NAND и в карту microSD):
-- Этап 1 (`#3`, `#7`): ARMv5 RAM-маркер — **пройдено**.
-- Этап 2 (`#4`): Linux 6.1.119 + initramfs + 100 Гц таймер — **пройдено**.
-- Этап 3 (`#5`): `SDCC0` + `GPIO 83` `VREG_MMC` + `ext3` `ro`/`noload` mount +
-  `SHA-256` + отрицательный контроль + независимая хост-сверка `sha256sum`
-  `/dev/sdb` (3/3 битовое совпадение) — **пройдено**.
-- Этап 4 (`#6`): локальный `AF_UNIX` health-check сервис `/run/e171-health.sock`
-  (`STAGE3_OK=1 STAGE4_OK=1`) — **пройдено**.
-- Этап 5 (`#8`–`#11` + живой `sdroot`, коммиты `464a586`, `f6e6556`):
-  - `#8`: ARMv5TE DSP (`SMLABB`/`SMLATT`, **`2.23×`** ускорение, `145 ms → 65 ms`
-    на `2,097,152` MAC) и безопасный userspace-зонд Jazelle DBX
-    (`JIDR=0x64100004`, `BXJ` проходит чисто).
-  - `#9`: живой USB CDC-ACM (`HSUSB0 @ 0x80002000`, `0525:a4a7` → `/dev/ttyACM1`
-    без `sudo`), `PING`/`UNAME`/`ECHO`/`QUIT` и автосброс WDT в `12d1:1436` за 4 с.
-  - `#10`: статический ARMv5TE `BusyBox 1.36.1` записан на microSD (`e171-root`,
-    `ext3`) и запущен **напрямую с microSD** из пустого `initramfs` (`3.2 KiB`,
-    `sha256sum /bin/busybox` = `488d7e72...feff` — точное совпадение с хостом).
-  - `#11`: пассивный read-only снимок EBI2 NAND (`0x60000300`, ID `0x0015ada1` —
-    Hynix 1 Gbit / 128 MiB ×8 1.8V SLC NAND); полный дамп отложен (YAGNI).
-- Стабильность USB (`#2`) на `3-3.3.2` с картой: ~11 ч 46 мин, **0** сбросов.
+## Repository Map
 
-Ключевое ограничение для сборок Linux 6.1 > ~1.35 MiB на `CD1E153M`:
-аппаратный watchdog `OEMSBL` сбрасывает плату примерно через **~390 мс**
-во время LZO-распаковки; воспроизводимое решение — сброс `0x8000540c = 1` в
-`arch/arm/boot/compressed/misc.c` и `#ifdef PREBOOT` в `lib/decompress_unlzo.c`
-(выполняется автоматически в [build_stage4.sh](scripts/stage4/build_stage4.sh)).
+### User Guide & Reference
+- [`docs/INSTALL.md`](docs/INSTALL.md) — reproducible build, microSD rootfs, RAM boot, live USB CDC-ACM.
+- [`docs/HARDWARE.md`](docs/HARDWARE.md) — verified `MSM6290` / `CD1E153M` MMIO & RAM map.
+- [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md) — mandatory NAND backup & recovery rules.
+- [`scripts/README.md`](scripts/README.md) — index of build, boot, rootfs, USB, and test scripts.
+- [`kb/README.md`](kb/README.md) — project OKF lessons (`E171-001`..`E171-006`).
+- [`skills/embedded-linux-bringup/SKILL.md`](skills/embedded-linux-bringup/SKILL.md) — reusable bring-up skill.
 
-## Структура
-
-- [`TODO.md`](./TODO.md) — этапы, критерии и статусы.
-- [`context/sources/`](./context/sources/README.md) — реестр источников и локальных файлов. Сами артефакты лежат в `.sources/` и не входят в Git.
-- [`docs/RESEARCH.md`](./docs/RESEARCH.md) — журнал исследования E171 и
-  ограничения выводов.
-- [Сравнительное исследование embedded-проектов](./.research/embedded-boot-methods/BRIEF.md)
-  — бриф, записи первоисточников и синтез отдельно от журнала.
-- [`kb/README.md`](./kb/README.md) — проектная база знаний и уроки E171/MSM6290 (`kb/lessons/E171-*.md`).
-- [`skills/embedded-linux-bringup/SKILL.md`](./skills/embedded-linux-bringup/SKILL.md) — переиспользуемый навык поэтапного bring-up embedded Linux.
+### Research & Provenance
+- [`docs/RESEARCH.md`](docs/RESEARCH.md) — full chronological engineering log & measurements.
+- [`TODO.md`](TODO.md) — original staged acceptance plan and outcomes.
+- [`.research/embedded-boot-methods/BRIEF.md`](.research/embedded-boot-methods/BRIEF.md) — comparative embedded boot research.
+- [`context/sources/README.md`](context/sources/README.md) — source registry (raw binaries live outside git).
