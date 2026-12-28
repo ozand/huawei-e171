@@ -1,0 +1,15 @@
+[package]
+name = "e171-mcp"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-external-dependency MCP JSON-RPC 2.0 server running on Huawei E171 (armv5te Linux)"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[dependencies]
+e171-sidecar-proto = { path = "../cardputer-sidecar/e171-sidecar-proto" }

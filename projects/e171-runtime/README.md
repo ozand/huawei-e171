@@ -1,7 +1,7 @@
 # `e171-runtime` — Unified Launcher & Expanded Runtimes (`#21`)
 
-Single reusable RAM-boot image **`zImage-runtime` (`2.7 MiB`)** hosting all three
-E171 runtimes (**Python**, **Rust**, **Java**) plus `BusyBox 1.36.1` from
+Single reusable RAM-boot image **`zImage-runtime` (`2.8 MiB`)** hosting all three
+E171 runtimes (**Python**, **Rust**, **Java**) plus on-device **`e171-mcp`** and `BusyBox 1.36.1` from
 `microSD` (`ext3 ro,noload`), controlled over `/dev/ttyACM*` without rebuilding
 `zImage` for every app.
 

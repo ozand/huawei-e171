@@ -4,5 +4,6 @@
 |---|---|---|---|---|
 | [ADR-001](ADR-001-dual-mode-ram-boot-over-nand-linux.md) | Keep stock `0:AMSS` on NAND and boot Linux via RAM only (dual-mode) | Accepted — Implemented | 2026-12-28 | `#13`, `#14`, `KB E171-007` |
 | [ADR-002](ADR-002-e171-runtimes-first-defer-cardputer-sidecar.md) | Prioritize E171 software/runtimes (Python, Rust, lightweight Java) and defer Cardputer ADV integration | Accepted | 2026-12-28 | `#15`, `#16`, `#18`, `#19`, `#20`, `#21` |
+| [ADR-003](ADR-003-on-device-rust-mcp-server.md) | Run a lightweight MCP (JSON-RPC 2.0) server directly on E171 in Rust | Accepted — Implemented | 2026-12-29 | `#23`, `e171-sidecar-proto` |
 
 Numbers append only. Accepted ADRs are superseded by follow-on records, never rewritten in place.

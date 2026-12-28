@@ -16,6 +16,10 @@ ${CROSS_COMPILE}gcc -Os -static -nostdlib -fno-stack-protector -fno-builtin \
     -march=armv5te -marm -Wl,--build-id=none \
     -o "$OUT/e171-rt-init" "$RT/e171-rt-init.c"
 
+MCP_LINE=""
+if test -f "$ART/e171-mcp"; then
+    MCP_LINE="file /runtimes/e171-mcp $ART/e171-mcp 0755 0 0"
+fi
 JVM_LINES=""
 if test -f "$ART/e171-jvm"; then
     JVM_LINES="file /runtimes/e171-jvm $ART/e171-jvm 0755 0 0"
@@ -33,6 +37,7 @@ file /bin/micropython $ART/micropython-rt 0755 0 0
 file /bin/e171-rust-probe $ART/e171-rust-probe 0755 0 0
 slink /runtimes/micropython /bin/micropython 0755 0 0
 slink /runtimes/rust-probe /bin/e171-rust-probe 0755 0 0
+$MCP_LINE
 $JVM_LINES
 file /tinybot.py $ROOT/work/tinybot.py 0644 0 0
 file /init $OUT/e171-rt-init 0755 0 0
