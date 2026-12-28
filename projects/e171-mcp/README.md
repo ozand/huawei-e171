@@ -23,17 +23,23 @@ Reuses [`../cardputer-sidecar/e171-sidecar-proto/`](../cardputer-sidecar/e171-si
   - `proto_crc16`, `proto_encode` — in-process `e171-sidecar-proto` (`COBS`/`CRC16`).
   - `py_eval` — executes `/bin/micropython -c <code>`.
   - `java_run` — runs a `.class` under `/runtimes/jvm-lib/` via `mini_jvm` (rejects `/`, `\`, `..`).
+  - `dsp_fft` — runs `/runtimes/kissfft-q15` (`ARMv5TE` fixed-point Q15 256-pt FFT, `659 µs`/FFT).
   - `sh_run` — runs `/mnt/bin/sh -c <cmd>` (`BusyBox` on `microSD`).
+- **Host adapter:** [`e171_mcp_host.py`](e171_mcp_host.py) unifies `12d1:1436` (`e171_state`, `modem_probe` PII-redacted), `12d1:1001` (`e171_boot_linux`), and `0525:a4a7` (`e171_reboot_modem` + transparent forwarding of all 8 device tools and resources).
+- **Live `--mode cobs` test:** [`test_mcp_cobs_ram.py`](test_mcp_cobs_ram.py).
 
-## Verified Live Results (`task-3887`, `task-3892`, 2026-12-29)
+## Verified Live Results (`task-3887`, `task-3892`, `task-3945`, `task-3951`, `task-3957`)
 
 - `cargo test`: **`3/3` pass** (`0.00 s`).
-- Binary: **`896 KiB`** static `ARMv5TE` (`Tag_CPU_arch: v5TE`, **`There is no dynamic section`**), built in **`4.94 s`**.
-  - `SHA-256: f11086db14458f3bf6816d7801ffdecaaff9fbd01da17490b2b3e25e080192d7`
-- Live E171 (`test_mcp_ram.py`, **8/8 checks PASS**, RAM-only, clean `REBOOT` -> `12d1:1436`):
-  - `resources/read e171://state`: `MemFree: 18148 kB`, `MemAvailable: 17268 kB`, `User faults: 2 (fixup)`.
-  - `proto_crc16`: **`0xfbdf`** (`isError: false`).
-  - `proto_encode("abc")`: **`len=7 chunks=1 hex=06616263514a00`**.
-  - `py_eval("print(6*7)")`: **`42`**.
-  - `java_run("HelloE171")`: **`JAVA_HELLO_E171_OK`**, `42`, `spent 20 ms`, `E171_JVM_RET=0`.
-  - `unknown_tool("nope")`: `isError: true`, `"unknown tool: nope"`.
+- Binary: **`896 KiB`** static `ARMv5TE` (`Tag_CPU_arch: v5TE`, **`There is no dynamic section`**), built in **`4.99 s`**.
+  - `SHA-256: 2ece0b6e793c04fba67b96b2bd56ff4a7294c97584cd9d5c4596577714ecd5ab`
+- Live E171 (`test_mcp_ram.py`, **8/8 checks PASS**; `e171_mcp_host.py` both modes PASS; `COBS` `task-3957` PASS):
+  - `e171_mcp_host.py` (`stock_amss` `12d1:1436`): `modem_probe` OK (PII redacted); `dsp_fft` returns clear `requires linux_rt` error.
+  - `e171_mcp_host.py` (`linux_rt` `0525:a4a7`): `12` unified tools discovered; `MemFree: 17700 kB`, `MemAvailable: 16820 kB`; `dsp_fft` -> **`PEAK_BIN=17 EXPECT=17 MATCH=1 TOTAL_US=131988 PER_FFT_US=659`**.
+  - `--mode cobs` (`MCPC:` base64 pipe):
+    - `>64 B` frame (`wire_len=154`) `proto_crc16` -> **`0xfbdf`** (`isError: false`).
+    - `dsp_fft` -> **`PEAK_BIN=17 MATCH=1 PER_FFT_US=659`**.
+    - Corrupted CRC -> JSON-RPC **`-32700` `CrcMismatch { rx: 34263, calc: 41853 }`**.
+  - `proto_encode("abc")`: `len=7 chunks=1 hex=06616263514a00`.
+  - `py_eval("print(6*7)")`: `42`; `java_run("HelloE171")`: `JAVA_HELLO_E171_OK`, `42`, `E171_JVM_RET=0`.
+  - `unknown_tool("nope")`: `isError: true`; clean `REBOOT` -> `12d1:1436`.

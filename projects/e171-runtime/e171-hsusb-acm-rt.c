@@ -352,8 +352,8 @@ static int ci_handle_ep1_out(int *quit)
 		rc = run_cmd_bridge(pfx, bot_req, bot_req_len, 10000);
 		if (rc != 0) snprintf(s7_out, sizeof(s7_out), "ERR_PUT_TIMEOUT rc=%d\r\n", rc);
 		else snprintf(s7_out, sizeof(s7_out), "%s", sh_resp);
-	} else if (!strcmp(in, "BOT_RUN") || !strcmp(in, "RT_RUN") || !strcmp(in, "MCP_RUN")) {
-		const char *pfx = !strcmp(in, "RT_RUN") ? "RUN:" : (!strcmp(in, "MCP_RUN") ? "MCP:" : "BOT:");
+	} else if (!strcmp(in, "BOT_RUN") || !strcmp(in, "RT_RUN") || !strcmp(in, "MCP_RUN") || !strcmp(in, "MCPC_RUN")) {
+		const char *pfx = !strcmp(in, "RT_RUN") ? "RUN:" : (!strcmp(in, "MCP_RUN") ? "MCP:" : (!strcmp(in, "MCPC_RUN") ? "MCPC:" : "BOT:"));
 		int rc = run_cmd_bridge(pfx, bot_req, bot_req_len, 30000);
 		if (rc != 0) {
 			snprintf(s7_out, sizeof(s7_out), "ERR_RT_TIMEOUT rc=%d\r\n", rc);

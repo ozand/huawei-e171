@@ -117,6 +117,7 @@ fn call_tool(name: &str, args_obj: &str) -> Result<String, String> {
             }
             run_cmd("/runtimes/e171-jvm", &["/runtimes/jvm-lib/", &cls])
         }
+        "dsp_fft" => run_cmd("/runtimes/kissfft-q15", &[]),
         "sh_run" => {
             let cmd = extract_string_field(args_obj, "cmd")
                 .ok_or_else(|| "missing string arg 'cmd'".to_string())?;
@@ -134,6 +135,7 @@ const TOOLS_JSON: &str = concat!(
     r#"{"name":"proto_encode","description":"Encode payload with COBS+CRC16-CCITT framing via e171-sidecar-proto","inputSchema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},"#,
     r#"{"name":"py_eval","description":"Execute MicroPython snippet via /bin/micropython -c","inputSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}},"#,
     r#"{"name":"java_run","description":"Run a Java 8 class from /runtimes/jvm-lib/ via mini_jvm","inputSchema":{"type":"object","properties":{"class":{"type":"string"}},"required":["class"]}},"#,
+    r#"{"name":"dsp_fft","description":"Run ARMv5TE fixed-point Q15 256-pt kissfft benchmark (/runtimes/kissfft-q15)","inputSchema":{"type":"object","properties":{}}},"#,
     r#"{"name":"sh_run","description":"Run a BusyBox shell command via /mnt/bin/sh -c","inputSchema":{"type":"object","properties":{"cmd":{"type":"string"}},"required":["cmd"]}}"#,
     r#"]}"#
 );
@@ -288,6 +290,7 @@ mod tests {
         assert!(!tl.contains('\n'));
         assert!(tl.contains("\"proto_crc16\""));
         assert!(tl.contains("\"java_run\""));
+        assert!(tl.contains("\"dsp_fft\""));
         let rl = handle_request(r#"{"jsonrpc":"2.0","id":3,"method":"resources/list"}"#).unwrap();
         assert!(rl.contains("\"e171://state\""));
     }

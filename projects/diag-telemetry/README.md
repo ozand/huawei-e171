@@ -20,7 +20,13 @@ DIAG 0x7c    -> len=30, build "11.126.85.00.00"
 
 ```bash
 E171_USB=3-3.3.2 python3 projects/diag-telemetry/at_diag_probe.py
+E171_USB=3-3.3.2 python3 projects/diag-telemetry/diag_logger.py --count 3 --interval 1.0
 ```
+
+`diag_logger.py` ([`#25`](https://github.com/ozand/huawei-e171/issues/25)) reuses
+`at_diag_probe.py` to emit bounded PII-redacted JSONL lines (verified live
+`2026-12-28`, `task-3945`: `3/3` samples, `AT^HWVER="CD1E153M"`,
+`AT^SYSINFO:1,0,1,3,255,,3`, `DIAG 0x00`/`0x7c`). Optionally pass `--out <path>`.
 
 ## Pairing With Full Passive Radio Parsers
 

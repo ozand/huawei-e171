@@ -189,3 +189,9 @@ allowlisted read-only `MMIO` command in
 
 All `SBI` words in `0x80005340..0x8000537f` and `0x800053c0..0x800053ff` read `00000000`.
 No register semantics beyond the observed values are claimed for `SBI` `+0x0c`/`+0x30`.
+
+> **Update (`#26`, [`SBI_RTR6285_RE.md`](SBI_RTR6285_RE.md)):** Deeper Ghidra 12.1
+> decompilation proved `0x80005300` is actually **`MAOINT` / Always-On IRQ**
+> (`+0x30 INT_STATUS`), NOT the `SBI` transaction engine. The real `RTR6285`
+> controller (`bus_id=3`, `slave=0x0a`) is Modem **`SSBI` `ch=1` @ `0x900055a8`**
+> (mux/done `0x90005600..0x90005614`).

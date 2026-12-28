@@ -305,6 +305,13 @@ static void handle_cmd(int cfd, char *cmd, long clen, int sd_ok)
 		run_child(cfd, argv, envp, 0, 0, 0);
 		return;
 	}
+	if (starts_with(cmd, "MCPC:")) {
+		long blen = b64_decode(cmd + 5, clen - 5, g_b64, (long)sizeof(g_b64));
+		char *argv[] = { "/runtimes/e171-mcp", "--mode", "cobs", 0 };
+		if (blen < 0) { wr_s(cfd, "ERR_B64\r\n"); return; }
+		run_child(cfd, argv, envp, 0, g_b64, blen);
+		return;
+	}
 	if (starts_with(cmd, "MCP:")) {
 		char *argv[] = { "/runtimes/e171-mcp", 0 };
 		run_child(cfd, argv, envp, 0, cmd + 4, clen - 4);
