@@ -1,9 +1,11 @@
 //! Minimal static Rust binary for Huawei E171 (armv5te-unknown-linux-gnueabi).
 //! Uses the shared zero-dependency `#![no_std]` crate `e171-sidecar-proto`.
-use e171_sidecar_proto::{chunks64, cobs_decode, cobs_encode, crc16_ccitt, decode_frame, encode_frame};
+use e171_sidecar_proto::{
+    chunks64, cobs_decode, cobs_encode, crc16_ccitt, decode_frame, encode_frame, MAX_CHUNK,
+};
 use std::time::Instant;
 
-fn main() {
+fn run_probe(iters: usize) {
     let payload = br#"{"id":1,"op":"ping","zero":"\u0000"}"#;
     let crc = crc16_ccitt(payload);
 
@@ -13,7 +15,7 @@ fn main() {
     let mut dlen = 0usize;
 
     let t0 = Instant::now();
-    for _ in 0..1000 {
+    for _ in 0..iters {
         wlen = encode_frame(payload, &mut wire).expect("encode_frame failed");
         dlen = decode_frame(&wire[..wlen], &mut dec).expect("decode_frame failed");
     }
@@ -29,16 +31,44 @@ fn main() {
     let zok = &zdec[..zlen] == ztest;
 
     println!(
-        "RUST_ARMV5TE_OK arch={} crc16=0x{:04x} cobs_ok={} zero_ok={} iters=1000 total_us={} enc_len={} chunks={}",
-        std::env::consts::ARCH,
-        crc,
-        ok as u8,
-        zok as u8,
-        us,
-        elen,
-        n_chunks
+        "RUST_ARMV5TE_OK arch={} crc16=0x{:04x} cobs_ok={} zero_ok={} iters={} total_us={} enc_len={} chunks={}",
+        std::env::consts::ARCH, crc, ok as u8, zok as u8, iters, us, elen, n_chunks
     );
     if !ok || !zok {
         std::process::exit(1);
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(|s| s.as_str()) {
+        None | Some("probe") => run_probe(1000),
+        Some("bench") => {
+            let n = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1000);
+            run_probe(n);
+        }
+        Some("crc16") => {
+            let text = args[1..].join(" ");
+            println!("0x{:04x}", crc16_ccitt(text.as_bytes()));
+        }
+        Some("encode") => {
+            let text = args[1..].join(" ");
+            let mut wire = vec![0u8; text.len() + text.len() / 254 + 8];
+            let wlen = encode_frame(text.as_bytes(), &mut wire).expect("encode_frame");
+            let hex: String = wire[..wlen].iter().map(|b| format!("{:02x}", b)).collect();
+            println!("len={} chunks={} hex={}", wlen, chunks64(&wire[..wlen]).count(), hex);
+        }
+        Some("info") => {
+            println!(
+                "rust-armv5te arch={} ptr_bits={} max_chunk={} proto=e171-sidecar-proto/0.1.0",
+                std::env::consts::ARCH,
+                std::mem::size_of::<usize>() * 8,
+                MAX_CHUNK
+            );
+        }
+        Some(other) => {
+            eprintln!("usage: e171-rust-probe [probe|bench N|crc16 TEXT|encode TEXT|info] (got: {})", other);
+            std::process::exit(2);
+        }
     }
 }

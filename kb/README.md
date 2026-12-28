@@ -20,3 +20,4 @@ them versioned alongside the scripts and independent of the shared workspace KB
 | `E171-005` | [`ChipIdea tdi_4x HSUSB0 live CDC-ACM enumeration and DMA gotchas`](lessons/E171-005-chipidea-tdi4x-hsusb-live-cdc-acm.md) | — |
 | `E171-006` | [`Safe userspace CP14/Jazelle probe and no-sudo ext3 rootfs packaging`](lessons/E171-006-userspace-cp14-probe-and-nosudo-ext3-rootfs.md) | — |
 | `E171-007` | [`MSM6290 QCSBL has no OEMSBL fallback; clk ID 21 mask & integrated ULPI PHY`](lessons/E171-007-qcsbl-no-oemsbl-fallback-and-clk21-mask.md) | — |
+| `E171-008` | [`mini_jvm on ARMv5TE: unaligned field ldr rotation, java_debug=1 NULL deref, and sync GC`](lessons/E171-008-minijvm-armv5te-alignment-and-sync-gc.md) | — |

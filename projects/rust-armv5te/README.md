@@ -16,11 +16,11 @@ and ready for `ESP32` / `Cardputer ADV` via [`esp-rs`](https://github.com/esp-rs
 
 ## Verified Live Results (`task-3437`, `task-3451`, 2026-12-28)
 
-- Toolchain: `rustc 1.101.0` (`cargo 1.101.0`), build time **`3.75 s`**.
-- Binary: **`820 KiB`**, `ELF32 ARM`, `Tag_CPU_arch: v5TE`, **`There is no dynamic section`**.
-  - `SHA-256: 682ea3925a18513a5f30c495f89a86a98105bd34beb799a0bda5c29ae7e85065`
-- Live run on E171 (`zImage-rust` `2.2 MiB`, RAM-only, zero NAND writes):
-  - `RUST_ARMV5TE_OK arch=arm crc16=0xfbdf cobs_ok=1 zero_ok=1 iters=1000 total_us=34118 enc_len=8 chunks=1`
-  - **Throughput:** `34.1 µs` per full `encode_frame` + `decode_frame` (including `CRC16-CCITT` verification and zero-scratch streaming encode).
-  - Python cross-check (`sidecar_proto.py`): `py_crc16=0xfbdf match=True`, `wire_len=40`, `chunks=1`.
+- Toolchain: `rustc 1.101.0` (`cargo 1.101.0`), build time **`3.89 s`**.
+- Binary: **`828 KiB`** (with CLI subcommands `probe`, `bench [N]`, `crc16 <text>`, `encode <text>`, `info`), `ELF32 ARM`, `Tag_CPU_arch: v5TE`, **`There is no dynamic section`**.
+  - `SHA-256: 627cef810643162c143a9a0a5b529c5c89d372bd056427a68408c038a5acf17b`
+- Live run on E171 (`zImage-runtime` `2.7 MiB`, RAM-only, zero NAND writes, `task-3601` / `task-3745`):
+  - `info`: `rust-armv5te arch=arm ptr_bits=32 max_chunk=64 proto=e171-sidecar-proto/0.1.0`
+  - `crc16 abc`: `0x514a` (matches Python `sidecar_proto.py`).
+  - `bench 1000`: `RUST_ARMV5TE_OK arch=arm crc16=0xfbdf cobs_ok=1 zero_ok=1 iters=1000 total_us=59509 enc_len=8 chunks=1` (**`59.5 µs`** per full `encode_frame` + `decode_frame` roundtrip).
   - Clean `REBOOT` -> `12d1:1436`.

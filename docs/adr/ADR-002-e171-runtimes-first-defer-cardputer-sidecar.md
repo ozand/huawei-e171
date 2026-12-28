@@ -45,3 +45,8 @@ Non-goal: building ESP32 firmware or designing direct Cardputer-to-E171 hardware
 ## References
 - [e171-sidecar-proto](../../projects/cardputer-sidecar/e171-sidecar-proto/), [PROTOCOL.md](../../projects/cardputer-sidecar/PROTOCOL.md)
 - [KB E171-006](../../kb/lessons/E171-006-userspace-cp14-probe-and-nosudo-ext3-rootfs.md) (`JIDR=0x64100004`)
+
+## Addendum (2026-12-28)
+Implemented and verified live on Huawei E171 (RAM-only, `task-3601`, `task-3768`):
+- `#21` [`projects/e171-runtime/`](../../projects/e171-runtime/): single `zImage-runtime` (`2.7 MiB`, `SD=1`, `~19.2 MiB` free) + `e171ctl.py` + expanded `MicroPython v1.24.1` (`935 KiB`, `EXTRA_FEATURES`) + expanded `e171-rust-probe` (`828 KiB`, CLI).
+- `#20` [`projects/e171-java/`](../../projects/e171-java/): static `mini_jvm` (`885 KiB` + `480 KiB` trimmed `jvm-lib`, aligned fields, `java_debug=0`, sync GC) runs real `javac --release 8` `.class` (`HelloE171` `19 ms`, `E171Bench` `crc16=0xfbdf` `3,993 ms`, `E171_JVM_RET=0`). Hardware `Jazelle DBX` deferred.
