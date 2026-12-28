@@ -93,7 +93,7 @@ def open_wait(path, timeout=10.0):
         try:
             return D.open_raw(path)
         except OSError as exc:
-            if exc.errno not in (errno.EBUSY, errno.ENOENT, errno.EAGAIN):
+            if exc.errno not in (errno.EBUSY, errno.ENOENT, errno.EAGAIN, errno.EACCES):
                 raise
             last_err = exc
             time.sleep(0.2)

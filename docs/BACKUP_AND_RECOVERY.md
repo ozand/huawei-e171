@@ -2,29 +2,47 @@
 
 ## Mandatory Rule Before Any NAND Write
 
-> **Never** erase or write internal NAND until you hold a complete, double-read
+> **Never** erase or write internal NAND without a complete, double-read
 > verified read-only backup of the live device's own 128 MiB Hynix SLC NAND
-> (`ID=0x0015ada1`) stored **outside git** (e.g., `~/.cache/e171-backup/`,
-> `chmod 700`). Never commit raw NAND dumps, `EFS2`/NV, IMEI/RF calibration, or
-> stock firmware to git.
+> (`ID=0x0015ada1`) stored **outside git** (`~/.cache/e171-backup/`, `chmod 700`).
+> Never commit raw NAND dumps, `EFS2`/NV, IMEI/RF calibration, or stock firmware.
 
-## What Must Be Backed Up
+## Completed Full Read-Only Backup (Verified 2026-12-28, Issue `#13`)
 
-1. Full raw 128 MiB NAND image (`65,536 × 2,048 B` pages) + spare/OOB where readable.
-2. Live `MIBIB` partition table (`0xaa73ee55` `0x55ee73aa`).
-3. Boot chain partitions: `QCSBL`, `OEMSBL`, `AMSS`.
-4. Calibration & modem state: `EFS2` / NV / RF calibration (required to restore
-   working modem/cellular functionality or use the modem from Linux).
-5. `manifest.sha256` with double-read verification on critical boot/partition blocks.
+- **Tool:** [`scripts/backup/e171-nand-backup.c`](../scripts/backup/e171-nand-backup.c)
+  (zero write/erase opcodes; uses `OEMSBL`'s `CMD=1` read sequence on
+  `0x60000300 = page_idx << 9`, `VIC 0x80000488 & 2`),
+  [`scripts/backup/build_nand_backup.sh`](../scripts/backup/build_nand_backup.sh),
+  [`scripts/backup/dump_nand_host.py`](../scripts/backup/dump_nand_host.py).
+- **Host path (outside git):** `/home/ozand/.cache/e171-backup/` (`chmod 700`).
+- **Full image:** `e171_nand_128m.bin` (`134,217,728 B`, `728.7 KiB/s`, `fail=0`)
+  - `SHA-256`: `b0c02e05fdda68f40008b0bc2035d1c4f789cedac19f8e1209d4f6543a74b325`
+- **4 MiB double-read verification (`e171_boot_4m_verify.bin`):** **`match=True`**
+  - `SHA-256`: `0eb7f87eb3a9fc7fd04ded0f0f5fd5b0d49c4714ba6d4590ce28469225b4093b`
+- **Contiguity check:** `OEMSBL` entry @ `0x00282000`, next `2 KiB` page matches
+  reference `E173Update` `OEMSBL` @ `0x2000` (`65,536 / 65,536` bytes matched).
+- **All 10 partitions extracted** alongside `manifest.sha256`.
 
-## Status
+## Live `MIBIB v3` Partition Table (`CD1E153M`)
 
-- Read-only `NAND_READ_ID` verified on live E171: `0x0015ada1` (Hynix 1 Gbit / 128 MiB ×8 1.8V SLC, `0x60000320`, status `+0x308=0x00017020` Ready).
-- Full read-only backup script & live `MIBIB` decoding: tracked in [Issue #13](https://github.com/ozand/huawei-e171/issues/13).
-- Persistent NAND Linux boot (preserving `PBL`, `QCSBL`, `OEMSBL`, `EFS2`): tracked in [Issue #14](https://github.com/ozand/huawei-e171/issues/14).
+| # | Partition | Blocks (`128 KiB`) | Range | Size | Policy |
+|---|---|---|---|---|---|
+| 0 | `0:MIBIB` | `0..9` | `0x00000000..0x00140000` | `1,280 KiB` | **DO NOT TOUCH** |
+| 1 | `0:SIM_SECURE` | `10..15` | `0x00140000..0x00200000` | `768 KiB` | **DO NOT TOUCH** |
+| 2 | `0:QCSBL` | `16..19` | `0x00200000..0x00280000` | `512 KiB` | **DO NOT TOUCH** |
+| 3 | `0:OEMSBL1` | `20..25` | `0x00280000..0x00340000` | `768 KiB` | **DO NOT TOUCH** (`DMSS` recovery) |
+| 4 | `0:OEMSBL2` | `26..31` | `0x00340000..0x00400000` | `768 KiB` | **DO NOT TOUCH** (identical copy) |
+| 5 | `0:AMSS` | `32..165` | `0x00400000..0x014c0000` | `17,152 KiB` | Plain ARM ELF (`entry=0xf0000000`, `paddr=0x00100000`) |
+| 6 | `0:FOTA` | `166..167` | `0x014c0000..0x01500000` | `256 KiB` | Leave untouched |
+| 7 | `0:EFS2` | `168..219` | `0x01500000..0x01b80000` | `6,656 KiB` | **DO NOT TOUCH** (NV / RF / modem state) |
+| 8 | `0:MMC` | `220..1005` | `0x01b80000..0x07dc0000` | `100,608 KiB` | Internal virtual CD (`~100 MiB`) |
+| 9 | `0:OEMINFO` | `1006..1022` | `0x07dc0000..0x07fe0000` | `2,176 KiB` | **DO NOT TOUCH** (IMEI / board info) |
 
 ## Recovery Path
 
-While `PBL`, `QCSBL`, and `OEMSBL` remain untouched:
-- On normal reset/power-cycle, `OEMSBL` boots into `12d1:1436` (or `12d1:1001` DMSS if no valid OS image / triggered by `DIAG_DLOAD_F 0x3A`).
-- DMSS `12d1:1001` stays available for RAM boot and future recovery.
+- `PBL`, `QCSBL`, `OEMSBL1`, and `OEMSBL2` stay untouched.
+- `0:AMSS` can be restored from `partitions/05_AMSS.bin`
+  (`sha256: 54f7e0507ce470a83c55e47d114f97d50729de57bc630bb505d475efc0a7ed4f`).
+- `0:OEMSBL1` and `0:OEMSBL2` are identical
+  (`5c696f79f6c02d326cb8d8ec19b91ec62cd24ec239f937d503dfe7c69d36e142`).
+- Next step: persistent Linux ELF boot in `0:AMSS` ([Issue #14](https://github.com/ozand/huawei-e171/issues/14)).
