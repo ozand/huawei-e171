@@ -70,3 +70,28 @@ Resolved by decompiling `tramp_register_isr` (`0x004222ae`),
 Bottom line: `05_AMSS.bin` and `03_OEMSBL1.bin` never reference `0x80005380`
 explicitly; `0x80005300` alone is used by `maoint.c`, `sbi_44d8d8`/`938` (`+0x3c`),
 and `0x00e84*`.
+
+## Live Zero-Write `SSBI` / `TCXO` Snapshot (`task-4069`, 2026-12-29)
+
+Captured on live Huawei E171 (`3-3.3.2`, RAM-boot `zImage-runtime` `2.8 MiB`,
+zero MMIO writes, zero NAND writes, clean `REBOOT` → `12d1:1436`) via the
+expanded read-only `MMIO` allowlist in
+[`projects/e171-runtime/e171-hsusb-acm-rt.c`](../projects/e171-runtime/e171-hsusb-acm-rt.c)
+(negative control `0x80005100 1` → `ERR_MMIO_DENY 0x80005100 1`):
+
+| Region | Address | Live Words (hex, post-`OEMSBL`) | Observation |
+|---|---|---|---|
+| Modem `SSBI` `ch=0` (`PMIC`) | `0x90005580..0x900055a7` | `0 0 8015 0 0 0 14e5 0 2 0` | `+0x18=0x14e5`, `+0x20=0x2` (bit 0 = `0`, idle) |
+| Modem `SSBI` `ch=1` (`RTR6285`) | `0x900055a8..0x900055cf` | `0 0 8015 0 0 0 14e5 bf 2 0` | `+0x18=0x14e5`, `+0x1c=0xbf` (non-zero leftover/POR byte), `+0x20=0x2` (idle) |
+| Modem `SSBI` `ch=2` | `0x900055d0..0x900055f7` | `0 0 8015 0 0 0 14e5 0 2 0` | Same default template as `ch=0` |
+| Shared arbiter / mux | `0x90005600..0x9000561f` | All `00000000` (8 words) | **`0x90005604 = 0`** (`ch=1` is **NOT** in `SSBI` mode yet; bit `1` = `0`) |
+| App `SSBI` `ch=0` | `0x80005000..0x8000501f` | `8015 8015 0 0 40 2 0 2` | `+0x14=0x2` (idle), `+0x10=0x40` |
+| `TCXO` / PLL cfg | `0x900050e4..0x900050eb` | `00000000 00000000` | Clean readback; both `0` post-`OEMSBL` |
+
+**Result:** `OEMSBL` leaves all three Modem `SSBI` channels at the same idle
+template (`+0x08=0x8015`, `+0x18=0x14e5`, `+0x20=0x2`), **`0x90005604 = 0`**
+(not switched to `SSBI` mode), and `0x900050e4`/`0x900050e8 = 0`. Therefore,
+any future active `RTR6285` `reg 0x51` probe from Linux must first configure
+`0x90005604` (bit `1`), initialize `0x900055a8..0x900055b4` per `0x00978ce4`,
+and account for `TCXO`/RF power state (notice `ch=1` `+0x1c = 0xbf` is the
+only channel with a non-zero `RD_DATA` byte).

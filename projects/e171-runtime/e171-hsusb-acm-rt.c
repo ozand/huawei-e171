@@ -272,7 +272,10 @@ static int mmio_ro_allowed(u32 addr, u32 nwords)
 		return 0;
 	if (addr >= 0x80000000U && end <= 0x8000003fU) return 1; /* CLK_REGIME */
 	if (addr >= 0x90005000U && end <= 0x9000503fU) return 1; /* MDSP_CLK */
-	if (addr >= 0x80005300U && end <= 0x800053ffU) return 1; /* SBI */
+	if (addr >= 0x900050e4U && end <= 0x900050ebU) return 1; /* TCXO_PLL */
+	if (addr >= 0x80005000U && end <= 0x8000501fU) return 1; /* APP_SSBI0 */
+	if (addr >= 0x80005300U && end <= 0x800053ffU) return 1; /* MAOINT */
+	if (addr >= 0x90005580U && end <= 0x9000561fU) return 1; /* MODEM_SSBI */
 	if (addr >= 0x70c00000U && end <= 0x70c0000fU) return 1; /* QDSP4000_CTL */
 	if (addr >= 0x91c00000U && end <= 0x91c0000fU) return 1; /* MDSP_CTL */
 	return 0;
