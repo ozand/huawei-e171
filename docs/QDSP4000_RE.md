@@ -89,6 +89,7 @@ exact 57-entry `(virt, phys)` table at `seg0: 0xf0019944..0xf0019b10`
 
 *Open gap:* exact `VIC` (`0x80000400`) IRQ line numbers for `QDSP4000` and `MDSP`
 were not resolved statically in this bounded pass.
+*(Resolved in [`RF_PWR_VIC_RE.md`](RF_PWR_VIC_RE.md): `MDSP` = primary Bank 0 bit `15`; `QDSP4000` #0/#1 = secondary `bank2=1` bits `0`/`1`.)*
 
 ## Q3 — `QDSP4000` & `MDSP` Clock, Reset, Boot & Handshake (Ghidra 12.1)
 

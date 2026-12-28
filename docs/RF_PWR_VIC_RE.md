@@ -1,0 +1,72 @@
+# `RTR6285` Power/TCXO, `QDSP4000`/`MDSP` `VIC` IRQs, and `0x80005380` RE
+
+Strictly read-only offline analysis of `05_AMSS.bin` (plus `03_OEMSBL1.bin`
+check) via Python ELF/xref scanning, `arm-linux-gnueabi-objdump`, and Ghidra
+12.1 headless (`ARM:LE:32:v5t`, `-noanalysis`). No live modem, USB, NAND, or
+`/dev/sdb` were touched; temporary Ghidra DB `/home/ozand/tmp_ghidra_rf` was
+removed (text logs remain off-git in `ozx1nano:/home/ozand/.cache/e171-re/`).
+
+## Task 1 — `RTR6285` Power (`PMIC`/`VREG`) & `TCXO` / RF Clocks
+
+| Item | Address / Value | Status |
+|---|---|---|
+| `RTR6285` `SBI`/`SSBI` writes | `bus_id=3` (`0x900055a8`): `269` (`seg12`) + `193` (`seg10`) = `462` wr, `15` rd (`seg12`) | **Verified** |
+| `RTR6285` enable/disable helper | `0x0044350e`: `wr(3, 0x18, 1)` → wait `6` → `wr(3, 0x18, 1)`; off: `wr(3, 0x18, 0x81)` | **Verified** |
+| `RTR6285` mode reg-table writer | `0x00c1a4be`: writes `bus_id=3` table for modes `0x2b`/`0x2c`/`0x2f`/`0x30` | **Verified** |
+| `clk_regime_init` (`0x0022cdea`) | `0x80000000 = (x & 0x160000) + 0x7fe9ffff`; `0x80000004 = 0x3ffff`; `0x90005000 = 0xfffffff7`; `0x90005048 = 0x3b0` | **Verified** |
+| `TCXO`/PLL cfg (`0x0022e0a2`) | Gates `clk_id=0x0e`, delays `100`, writes `0x900050e4` & `0x900050e8` | **Verified** |
+| Active-low gates (`0x00e4d9ac`) | `clk_id=5` (`QDSP`): `0x80000000 &= 0x7ffffffe`; `clk_id=8` (`MDSP`): `0x90005000 &= 0xffff7fff`; `clk_id=10`: `0x90005000 &= 0xffffff7f` | **Verified** |
+| External PM helper (`pm_rt9968.c`) | `0x00bf4ef0` (init wrapper); `pm_vote_vreg_switch` / `pm_vote_vreg_request_vote` strings exist (`s11:0x00589063`/`0x005890af`) | **Verified** |
+| Exact `PMIC` `VREG_RF*` / `VREG_TCXO` reg/bit | Zero literal `movs r0, #8` (`PMIC` `bus_id=8`, `0x90005580`) calls found; `bus_id=8` is passed dynamically | **Not found** |
+
+**Comparison with live `OEMSBL` state (`task-3837`):**
+- `OEMSBL` already leaves `0x80000000 = 0x00000000` and `0x90005000 = 0x00000000`
+  (active-low gate bits cleared/ungated) and `0x8000000c = 0x00020000` (`HSUSB`
+  `clk ID 21` enabled).
+- **Safe check before active `RTR6285` `reg 0x51` read:** zero-write `ioremap` +
+  `readl` of `0x90005580..0x9000561f` (check `0x90005604 & 2` SSBI mux and
+  `0x900055c8 & 1 == 0` idle) and `0x900050e4`/`0x900050e8` (TCXO/PLL state).
+- **Do NOT touch:** `0x8000000c` bits `[17:15]` (live USB `HSUSB0`), nor
+  `0x900050e4`/`0x900050e8` blindly (active PLL dividers). Whether `PMIC`
+  already powers `RTR6285` after `OEMSBL` remains a **Hypothesis** until
+  `0x900055a8` responds (or `pm_vote_vreg_switch` callers are traced dynamically).
+
+## Task 2 — Exact `VIC` (`0x80000400`) IRQ Lines for `MDSP` & `QDSP4000`
+
+Resolved by decompiling `tramp_register_isr` (`0x004222ae`),
+`tramp_is_interrupt_pending` (`0x004222e2`), `hal_pic_v1` (`0x00bbd136`), and
+`hal_pic_enable_irq` (`0x0077ccf0`), then reading:
+- `tramp_irq_tbl` @ **`0x010133b0`** (stride `0x24 = 36 B`, byte `+1` = `hal_irq`)
+- `HAL_PIC_V1` primary bank table @ **`0x00f4a164`** (stride `0x38`, `51` IRQs)
+  - Bank 0 (`0x00f4a164`): `0x474`/`0x47c`, `0x430`/`0x438`, `0x400`/`0x408`, `0x458`/`0x428`
+  - Bank 1 (`0x00f4a19c`): `0x478`/`0x480`, `0x434`/`0x43c`, `0x404`/`0x40c`, `0x45c`/`0x42c`
+- Primary `v1[0..50]` @ **`0x00f4a1d4`** (stride `0x10`)
+- Secondary PIC `bank2` table @ **`0x00f4a504`** (stride `0x30`), `s2[0..27]` @ **`0x00f4a684`** (stride `0x0c`)
+
+| Core | Registration Site | `tramp` | `hal_irq` | PIC Entry | Bank / Bit / Mask | Regs (`en` / `stat` / `clr` per `0x00f4a164`/`0x00f4a534`) | Status |
+|---|---|---:|---:|---|---|---|---|
+| **`MDSP`** | `0x00351a0a` (ISR `0x003519fb`; polled `0x0035150e`/`634`/`6de`) | **`41`** | **`40`** | `v1[15]` | **Primary Bank 0, bit `15`** (`0x00008000`) | `0x80000430` / `0x80000400` / `0x80000408` | **Verified** |
+| **`QDSP4000` #0** | `0x004cb446` (ISR `0x004cb42d` → `qdsp_isr(0)`) | **`89`** | **`94`** | `s2[3]` | **Secondary `bank2=1`, bit `0`** (`0x00000001`) | `0x80000440` (RMW in `0x0077cd1a`) / `0x80000484` / `0x80000410` | **Verified** |
+| **`QDSP4000` #1** | `0x004cb44e` (ISR `0x004cb437` → `qdsp_isr(1)`) | **`90`** | **`95`** | `s2[4]` | **Secondary `bank2=1`, bit `1`** (`0x00000002`) | `0x80000440` (RMW in `0x0077cd1a`) / `0x80000484` / `0x80000410` | **Verified** |
+
+*Caveats / Hypotheses:*
+- Static `parent_idx` at `0x00f4a534 + 0x14` is `0` (`v1[0]`, Bank 0 bit `0`,
+  `0x00000001`), so `QDSP4000` secondary IRQs `94`/`95` likely cascade into
+  primary Bank 0 bit `0` — verify live (`.data` entry could be patched at runtime).
+- Note `hal_pic_enable_irq` (`0x0077cd36..0x0077cd4e`) picks `+0x08` vs `+0x0c`
+  from `b2` (`6 != 8` for `v1[15]`); confirm `0x80000430` vs `0x80000408` against
+  `HARDWARE.md` (which notes `0x434` in Bank 1) before writing any IRQ mask bit.
+
+## Task 3 — Role of `0x80005380` (`virt 0xfad05380`)
+
+| Check | Result | Status |
+|---|---|---|
+| Direct `0xfad05380` / `0x80005380` literal in `05_AMSS.bin` | `0` hits | **Verified negative** |
+| Direct `0x80005380` / `0x80005300` literal in `03_OEMSBL1.bin` | `0` hits | **Verified negative** |
+| `add/mov #0x80` offset arithmetic in `0x0044d8d0..990`, `0x007b1d20..2000`, `0x007b2220..2300`, `0x00d176fc..814` | `0` hits | **Verified negative** |
+| `0x00e84168` (`0x2180`, `movs r1, #0x80`) | Sets struct field `*(param_1 + 0x10) = 0x80` (not `base + 0x80`) | **Verified** |
+| Interpretation of live `task-3837` (`+0x00=0x1b`, `+0x30=0x3fffde09`, `+0x3c=4`, `+0x0c`: `0x0046a448` vs `0x0047d036`) | Hardware alias / second `0x80`-byte sub-window (e.g., dual-processor/mirrored `MAOINT` or non-decoded address line) | **Hypothesis** |
+
+Bottom line: `05_AMSS.bin` and `03_OEMSBL1.bin` never reference `0x80005380`
+explicitly; `0x80005300` alone is used by `maoint.c`, `sbi_44d8d8`/`938` (`+0x3c`),
+and `0x00e84*`.

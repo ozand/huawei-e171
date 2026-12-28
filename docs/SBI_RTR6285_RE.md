@@ -92,3 +92,8 @@ From `rtr6285_mdsp_buf` (`0x00eb872c`), reading `RTR6285` rev (`reg 0x51`) is
   confirming RF power rail / TCXO clock state (PMIC / `0x90005000`) and checking
   whether `0x900055a8` is already configured by `OEMSBL` should come **first**
   via the zero-write snapshot above.
+- **Follow-up RE ([`RF_PWR_VIC_RE.md`](RF_PWR_VIC_RE.md)):** `OEMSBL` already
+  leaves active-low gates `0x80000000=0` and `0x90005000=0` open; include
+  `0x900050e4`/`0x900050e8` in the zero-write snapshot (`PMIC` `VREG_RF*`
+  dynamic `bus_id=8` calls not resolved statically). `0x80005380` confirmed
+  zero refs in both `05_AMSS.bin` and `03_OEMSBL1.bin`.
