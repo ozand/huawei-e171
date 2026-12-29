@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Huawei E171 Linux — MSM6290 / CD1E153M</title>
+  <meta name="description" content="Mainline Linux 6.1.119, BusyBox, Rust MCP, MicroPython, Java 8 and ARMv5TE DSP running on a Huawei E171 3G USB dongle (Qualcomm MSM6290).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="pcb-grid" aria-hidden="true"></div>
+  <div class="scanline" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top" aria-label="Huawei E171 Linux">
+        <span class="led" aria-hidden="true"></span>
+        <span class="brand-text">E171<span class="accent">/LINUX</span></span>
+        <span class="brand-chip mono">MSM6290</span>
+      </a>
+      <nav class="nav" id="main-nav">
+        <a href="#overview" data-i18n="nav_overview">О проекте</a>
+        <a href="#architecture" data-i18n="nav_arch">Архитектура</a>
+        <a href="#projects" data-i18n="nav_projects">Проекты</a>
+        <a href="#re" data-i18n="nav_re">RE 0:AMSS</a>
+        <a href="#quickstart" data-i18n="nav_start">Запуск</a>
+      </nav>
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="ru" aria-pressed="true">RU</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <a class="gh-link mono" href="https://github.com/ozand/huawei-e171" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="hero-copy reveal">
+        <div class="status-pill mono">
+          <span class="led led-amber"></span>
+          <span data-i18n="hero_pill">CD1E153M VER A RF · RAM-BOOT VERIFIED</span>
+        </div>
+        <h1 data-i18n="hero_title">Linux 6.1.119<br>в 3G-модеме<br><span class="accent">Huawei E171</span></h1>
+        <p class="hero-lead" data-i18n="hero_lead"></p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#projects" data-i18n="hero_cta_projects">Что уже работает</a>
+          <a class="btn btn-ghost" href="#quickstart" data-i18n="hero_cta_start">Инструкция запуска</a>
+        </div>
+      </div>
+
+      <aside class="hero-spec reveal" aria-label="Silicon spec">
+        <div class="spec-header mono">
+          <span data-i18n="spec_header">ПАСПОРТ ПЛАТЫ · VERIFIED</span>
+          <span class="emerald">0525:a4a7</span>
+        </div>
+        <div class="spec-grid" id="spec-grid"></div>
+        <div class="spec-foot mono">
+          <span>MIDR 0x41069265</span>
+          <span>JIDR 0x64100004</span>
+          <span>TCM 0</span>
+        </div>
+      </aside>
+    </section>
+
+    <section id="overview" class="section wrap reveal">
+      <div class="section-head">
+        <span class="eyebrow mono" data-i18n="ov_eyebrow">01 / НАЗНАЧЕНИЕ</span>
+        <h2 data-i18n="ov_title"></h2>
+        <p class="section-sub" data-i18n="ov_sub"></p>
+      </div>
+      <div class="pillar-grid" id="pillar-grid"></div>
+    </section>
+
+    <section id="architecture" class="section wrap reveal">
+      <div class="section-head">
+        <span class="eyebrow mono" data-i18n="arch_eyebrow">02 / АРХИТЕКТУРА</span>
+        <h2 data-i18n="arch_title"></h2>
+        <p class="section-sub" data-i18n="arch_sub"></p>
+      </div>
+
+      <div class="mode-bar">
+        <div class="mode-tabs" role="tablist" aria-label="Operating mode">
+          <button type="button" class="mode-tab active" data-mode="linux" role="tab" aria-selected="true" data-i18n="mode_linux"></button>
+          <button type="button" class="mode-tab" data-mode="stock" role="tab" aria-selected="false" data-i18n="mode_stock"></button>
+        </div>
+        <span class="mode-badge mono" id="mode-badge">0525:a4a7 · /dev/ttyACM*</span>
+      </div>
+
+      <div class="arch-layout">
+        <div class="schematic-card" id="schematic-box"></div>
+        <div class="mode-detail" id="mode-detail"></div>
+      </div>
+
+      <div class="ram-panel">
+        <div class="ram-head">
+          <span class="mono accent" data-i18n="ram_title">SDRAM 32 MiB · 0x00000000..0x01ffffff</span>
+          <span class="mono muted" data-i18n="ram_hint"></span>
+        </div>
+        <div class="ram-bar" id="ram-bar" role="list"></div>
+        <div class="ram-info" id="ram-info"></div>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="section wrap reveal">
+      <div class="section-head">
+        <span class="eyebrow mono" data-i18n="bench_eyebrow">03 / ЗАМЕРЫ НА ЖЕЛЕЗЕ</span>
+        <h2 data-i18n="bench_title"></h2>
+      </div>
+      <div class="bench-grid" id="bench-grid"></div>
+    </section>
+
+    <section id="projects" class="section wrap reveal">
+      <div class="section-head row-head">
+        <div>
+          <span class="eyebrow mono" data-i18n="proj_eyebrow">04 / ПОРТФЕЛЬ МОДУЛЕЙ</span>
+          <h2 data-i18n="proj_title"></h2>
+        </div>
+        <div class="filter-bar" id="filter-bar" role="tablist"></div>
+      </div>
+      <div class="proj-grid" id="proj-grid"></div>
+    </section>
+
+    <section id="re" class="section wrap reveal">
+      <div class="section-head">
+        <span class="eyebrow mono" data-i18n="re_eyebrow">05 / РЕВЕРС-ИНЖИНИРИНГ 05_AMSS.bin</span>
+        <h2 data-i18n="re_title"></h2>
+        <p class="section-sub" data-i18n="re_sub"></p>
+      </div>
+      <div class="re-grid" id="re-grid"></div>
+    </section>
+
+    <section id="roadmap" class="section wrap reveal">
+      <div class="section-head">
+        <span class="eyebrow mono" data-i18n="rm_eyebrow">06 / ДОРОЖНАЯ КАРТА</span>
+        <h2 data-i18n="rm_title"></h2>
+      </div>
+      <ol class="timeline" id="timeline"></ol>
+    </section>
+
+    <section id="quickstart" class="section wrap reveal">
+      <div class="section-head">
+        <span class="eyebrow mono" data-i18n="qs_eyebrow">07 / БЕЗОПАСНОСТЬ И ЗАПУСК</span>
+        <h2 data-i18n="qs_title"></h2>
+      </div>
+      <div class="safety-box" id="safety-box"></div>
+      <div class="steps-grid" id="steps-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <span class="mono accent">E171/LINUX</span>
+        <span class="muted" data-i18n="foot_note"></span>
+      </div>
+      <div class="footer-links mono" id="footer-links"></div>
+    </div>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
