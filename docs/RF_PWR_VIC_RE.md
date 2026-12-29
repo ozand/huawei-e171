@@ -169,3 +169,18 @@ Raw Thumb (`05_AMSS.bin` `0x00978f9e..0x0097929c`) and ARM (`03_OEMSBL1.bin`
   `0x84004400..447`), plus instrumented single `rd(0x02)` (`App ch=0`) /
   `rd(0x51)` (`Modem ch=1`) logging `DONE` immediately after clear, poll count
   `k`, and **full 32-bit** `RD_DATA` with no trailing write.
+
+## Live `SSBI_INST` Instrumented Single-Read (`cht:dev:em`, 2026-12-29)
+
+Executed on `E171_USB=3-3.3.2` (RAM-only `zImage-runtime` `2.8 MiB`, zero NAND/`0:AMSS`/`0x8000000c`/`0x800000e4..e8` writes, clean `REBOOT` → `12d1:1436`; `Cardputer` `/dev/ttyACM1` untouched):
+- Zero-write RO snapshot:
+  - `0x80000000..1f`: `00000000 00000000 00000000 00020000 00000001 0000000a 00000000 00000000` (`0x80000004=0`, `0x80000010=1`)
+  - `0x90005000..1f`: `00000000 00000003 00000000 ...` (`0x90005004=3`)
+  - `0x90005048..57`: `00000000 00000155 0000faff 0000fc54` (`0x90005048=0`)
+  - `TLMM` `0x80000900..93f`: `01c00000 00000011 08018000 00000020 01c00000 00000000 08018000 00000000 00000000 00000000 00000000 00000000 00000000 cfc20180 0000005b 38018f00`, `0x80000940=00000067`
+  - `TLMM` `0x84004400..447`: `00000008 00000000 00000008 00000000 ...`, `0x84004440=00007fbf 00000f60`
+- Instrumented single reads (no trailing write):
+  - `INST0` (`App ch=0`, `PMIC reg 0x02`): `kr=0 k=1 r=00000000->01020000 b=2/2/2 d=0/0/1`
+  - `INST1` (`Modem ch=1`, `RTR6285 reg 0x51`): `kr=0 k=1 r=000000bf->01510000 b=0/0/2 d=0/0/8`
+- **Verified:** Stale/premature `DONE` is **falsified** (`d` cleanly went `0 -> 0 -> 0x01`/`0x08`). Both controllers execute `CMD`, latch exact `CMD[31:8]` (`01020000`, `01510000`) into `RD_DATA`, complete in `k=1` (~1–2 µs), and sample **`0x00`** on `[7:0]`.
+- **Next step (offline before any write):** Inspect `0x90005004` (`3` live), `0x80000010` (`1` vs `0x24`), and `0x90005048` (`0` vs `0x3b0`/`0x46`) in `05_AMSS.bin` to see if one of them gates the `SSBI` serial clock/mux or if `k=1` (~1–2 µs) reflects a timing/mode issue.
