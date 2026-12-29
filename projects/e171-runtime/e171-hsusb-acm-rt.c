@@ -271,6 +271,8 @@ static int mmio_ro_allowed(u32 addr, u32 nwords)
 	if (end < addr)
 		return 0;
 	if (addr >= 0x80000000U && end <= 0x8000003fU) return 1; /* CLK_REGIME */
+	if (addr >= 0x800000e4U && end <= 0x800000ebU) return 1; /* APP_PLL_E4_E8 */
+	if (addr >= 0x80000494U && end <= 0x80000497U) return 1; /* APP_SSBI_DONE */
 	if (addr >= 0x90005000U && end <= 0x9000503fU) return 1; /* MDSP_CLK */
 	if (addr >= 0x900050e4U && end <= 0x900050ebU) return 1; /* TCXO_PLL */
 	if (addr >= 0x80005000U && end <= 0x8000501fU) return 1; /* APP_SSBI0 */
@@ -319,6 +321,79 @@ static int ssbi1_wr(void __iomem *b, u8 reg, u8 val)
 	writel(0x08U, b + 0x8c);
 	writel(((u32)reg << 16) | (u32)val, b + 0x38);
 	return ssbi1_wait_done(b) ? -2 : 0;
+}
+
+static int app_ssbi0_rd(void __iomem *s, void __iomem *v, u8 reg, u8 *out)
+{
+	int k;
+	for (k = 0; k < 100 && (readl(s + 0x14) & 1U); k++) udelay(1);
+	if (k == 100) return -1;
+	writel(0x0fU, v + 0x20); /* 0x80000420 clear done */
+	writel(((u32)reg << 16) | 0x01000000U, s + 0x08); /* 0x80005008 CMD */
+	for (k = 0; k < 100 && !(readl(v + 0x94) & 0x0fU); k++) udelay(1);
+	if (k == 100) return -2;
+	*out = (u8)readl(s + 0x10); /* 0x80005010 RD_DATA */
+	return 0;
+}
+
+static void run_diag28(u32 do_init, char *out, int out_sz)
+{
+	void __iomem *s = ioremap(0x80005000UL, 0x20);
+	void __iomem *v = ioremap(0x80000400UL, 0xa0);
+	void __iomem *b = ioremap(0x90005580UL, 0xa0);
+	u8 p01 = 0, p02 = 0, p2b = 0;
+	u8 a94 = 0, a00 = 0, a0e = 0, b94 = 0, b00 = 0, b0e = 0, b30 = 0, b78 = 0, b51 = 0;
+	int rp1, rp2, rp2b, ra94, ra00, ra0e, w18a, w18b, wff, rb94, rb00, rb0e, rb30, rb78, rb51;
+	u32 s_00, s_04, s_08, s_0c, s_18, s_600, s_604;
+	if (!s || !v || !b) {
+		if (s) iounmap(s);
+		if (v) iounmap(v);
+		if (b) iounmap(b);
+		snprintf(out, out_sz, "ERR_IOREMAP_D28\r\n");
+		return;
+	}
+	/* 1. PMIC on App SSBI ch=0 @ 0x80005000 (read-only) */
+	if (do_init) {
+		writel(1U, s + 0x04);
+		writel(0x00008015U, s + 0x00);
+		writel(0x0fU, v + 0x50);
+	}
+	rp2 = app_ssbi0_rd(s, v, 0x02, &p02);
+	rp1 = app_ssbi0_rd(s, v, 0x01, &p01);
+	rp2b = app_ssbi0_rd(s, v, 0x2b, &p2b);
+
+	/* 2. RTR6285 on Modem SSBI ch=1 @ 0x900055a8 */
+	s_00 = readl(b + 0x28); s_04 = readl(b + 0x2c); s_08 = readl(b + 0x30);
+	s_0c = readl(b + 0x34); s_18 = readl(b + 0x40);
+	s_600 = readl(b + 0x80); s_604 = readl(b + 0x84);
+	writel(1U, b + 0x28); writel(1U, b + 0x2c); writel(1U, b + 0x34);
+	writel(0x00008015U, b + 0x30); writel(0x000014e5U, b + 0x40);
+	writel(0U, b + 0x80); writel(s_604 | 0x02U, b + 0x84);
+
+	ra94 = ssbi1_rd(b, 0x94, &a94);
+	ra00 = ssbi1_rd(b, 0x00, &a00);
+	ra0e = ssbi1_rd(b, 0x0e, &a0e);
+	w18a = ssbi1_wr(b, 0x18, 0x01); udelay(6);
+	w18b = ssbi1_wr(b, 0x18, 0x01);
+	wff  = ssbi1_wr(b, 0xff, 0x00);
+	rb94 = ssbi1_rd(b, 0x94, &b94);
+	rb00 = ssbi1_rd(b, 0x00, &b00);
+	rb0e = ssbi1_rd(b, 0x0e, &b0e);
+	rb30 = ssbi1_rd(b, 0x30, &b30);
+	rb78 = ssbi1_rd(b, 0x78, &b78);
+	rb51 = ssbi1_rd(b, 0x51, &b51);
+
+	writel(s_604, b + 0x84); writel(s_600, b + 0x80); writel(s_18, b + 0x40);
+	writel(s_0c, b + 0x34); writel(s_08, b + 0x30);
+	writel(s_04, b + 0x2c); writel(s_00, b + 0x28);
+	iounmap(b); iounmap(v); iounmap(s);
+	snprintf(out, out_sz,
+		 "D28 i=%u PMIC(02=%d:%02x,01=%d:%02x,2b=%d:%02x) "
+		 "PRE(94=%d:%02x,00=%d:%02x,0e=%d:%02x) "
+		 "W(%d,%d,%d) POST(94=%d:%02x,00=%d:%02x,0e=%d:%02x,30=%d:%02x,78=%d:%02x,51=%d:%02x)\r\n",
+		 do_init, rp2, p02, rp1, p01, rp2b, p2b,
+		 ra94, a94, ra00, a00, ra0e, a0e,
+		 w18a, w18b, wff, rb94, b94, rb00, b00, rb0e, b0e, rb30, b30, rb78, b78, rb51, b51);
 }
 
 static void run_rtr_probe(u32 mode, char *out, int out_sz)
@@ -524,6 +599,12 @@ static int ci_handle_ep1_out(int *quit)
 				}
 			}
 		}
+	} else if (!strncmp(in, "DIAG28 ", 7)) {
+		u32 di = 0;
+		if (parse_u32(in + 7, &di) || di > 1)
+			snprintf(s7_out, sizeof(s7_out), "ERR_D28\r\n");
+		else
+			run_diag28(di, s7_out, sizeof(s7_out));
 	} else if (!strncmp(in, "RTR_PROBE ", 10)) {
 		u32 mode = 0;
 		if (parse_u32(in + 10, &mode) || mode > 3)

@@ -14,7 +14,7 @@ removed (text logs remain off-git in `ozx1nano:/home/ozand/.cache/e171-re/`).
 | `RTR6285` enable/disable helper | `0x0044350e`: `wr(3, 0x18, 1)` → wait `6` → `wr(3, 0x18, 1)`; off: `wr(3, 0x18, 0x81)` | **Verified** |
 | `RTR6285` mode reg-table writer | `0x00c1a4be`: writes `bus_id=3` table for modes `0x2b`/`0x2c`/`0x2f`/`0x30` | **Verified** |
 | `clk_regime_init` (`0x0022cdea`) | `0x80000000 = (x & 0x160000) + 0x7fe9ffff`; `0x80000004 = 0x3ffff`; `0x90005000 = 0xfffffff7`; `0x90005048 = 0x3b0` | **Verified** |
-| `TCXO`/PLL cfg (`0x0022e0a2`) | Gates `clk_id=0x0e`, delays `100`, writes `0x900050e4` & `0x900050e8` | **Verified** |
+| `TCXO`/PLL cfg (`0x0022e0a2`) | Gates `clk_id=0x0e`, delays `100`, writes **`0x800000e4`** (`0x0019ffbf`) & **`0x800000e8`** (`0xffd80114`) — *corrected from `0x900050e4/e8` (`0` refs)* | **Verified** |
 | Active-low gates (`0x00e4d9ac`) | `clk_id=5` (`QDSP`): `0x80000000 &= 0x7ffffffe`; `clk_id=8` (`MDSP`): `0x90005000 &= 0xffff7fff`; `clk_id=10`: `0x90005000 &= 0xffffff7f` | **Verified** |
 | External PM helper (`pm_rt9968.c`) | `0x00bf4ef0` (init wrapper); `pm_vote_vreg_switch` / `pm_vote_vreg_request_vote` strings exist (`s11:0x00589063`/`0x005890af`) | **Verified** |
 | Exact `PMIC` `VREG_RF*` / `VREG_TCXO` reg/bit | Zero literal `movs r0, #8` (`PMIC` `bus_id=8`, `0x90005580`) calls found; `bus_id=8` is passed dynamically | **Not found** |
@@ -131,3 +131,19 @@ returned cleanly to stock `12d1:1436`.
   (`0x900050e4`/`0x900050e8=0`), or it needs an explicit RF enable write (e.g.
   `wr(3, 0x18, 1)` from `0x0044350e`). Do **not** blindly toggle PMIC/PLL regs
   without mapping them first.
+
+## `#28` `PMIC` Control Test & `RTR6285` Wake Probe (`task-4196`, 2026-12-29)
+
+Offline RE (`05_AMSS.bin`, `cht:dev:em`) produced **two critical corrections**:
+1. **`PMIC` is on `App SSBI ch=0 @ 0x80005000` (`bus_id=1`, `slave=0x38`, `ctrl=6`, `mode=0`)**, **NOT** `Modem SSBI ch=0 @ 0x90005580` (`bus_id=8`, `0` static callers). Read-only ID register is **`reg 0x02`** (`(val >> 4)` in `1..11`; `reg 0x01 & 0x3f == 0x38`). `pm_rt9968.c` (`0x00bf4ef0`) is a separate Richtek GPIO PMIC.
+2. **`0x0022e0a2` writes `0x800000e4`/`0x800000e8`** (App `CLK_REGIME`, saved to `0x00f4ade4=0x0019ffbf`, `0x00f4ade8=0xffd80114`), **NOT** `0x900050e4`/`0x900050e8` (`0` refs in `05_AMSS.bin`).
+3. **`RTR6285` alive check (`0x0044350e` → `0x004435d6..0x00443618`):** `wr(3, 0x18, 1)` → `6 us` → `wr(3, 0x18, 1)` → `wr(3, 0xff, 0)` → `rd(3, 0x94)` checking `(val & 0x3f) == 0x0a`.
+
+Live RAM-only run (`DIAG28 0/1`, `3-3.3.2`, zero NAND writes, clean `REBOOT` → `12d1:1436`):
+- Zero-write snapshot: `0x800000e4 = 00000000`, `0x800000e8 = 00000000`, `0x80000494 = 00000000`.
+- `D28 i=0`: `PMIC(02=0:00,01=0:00,2b=0:00) PRE(94=0:00,00=0:00,0e=0:00) W(0,0,0) POST(94=0:00,00=0:00,0e=0:00,30=0:00,78=0:00,51=0:00)`.
+- `D28 i=1` (with `App SSBI ch=0` `mode=0` init: `0x80005004=1`, `0x80005000=0x8015`, `0x80000450=0x0f`): identical — every transaction returned `rc=0` (`DONE` fired!), **every byte read `0x00`**.
+
+**Revised Conclusion (falsifies "RTR6285 unpowered alone"):**
+- **Verified:** **BOTH** `App SSBI ch=0` (`PMIC`, which **must** be powered on since SoC/SDRAM/USB are live!) **and** `Modem SSBI ch=1` (`RTR6285`) complete `DONE` handshakes (`rc=0`) and return **`0x00`** on every register tested.
+- **Hypothesis (next check only if pursuing SSBI under Linux):** common cause across *both* controllers — e.g. `CMD` read-opcode/timing/data-bit shift in `0x00979174`, `GPIO`/TLMM pin-mux or `SSBI` bus clock unrouted post-`OEMSBL` (clocking 8 low bits), or `0x800000e4`/`0x800000e8` (`0` post-`OEMSBL`) needed for peripheral/RF bus access. Do **not** blindly write PLL/PMIC regs before verifying offline.
