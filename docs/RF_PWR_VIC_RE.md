@@ -147,3 +147,25 @@ Live RAM-only run (`DIAG28 0/1`, `3-3.3.2`, zero NAND writes, clean `REBOOT` →
 **Revised Conclusion (falsifies "RTR6285 unpowered alone"):**
 - **Verified:** **BOTH** `App SSBI ch=0` (`PMIC`, which **must** be powered on since SoC/SDRAM/USB are live!) **and** `Modem SSBI ch=1` (`RTR6285`) complete `DONE` handshakes (`rc=0`) and return **`0x00`** on every register tested.
 - **Hypothesis (next check only if pursuing SSBI under Linux):** common cause across *both* controllers — e.g. `CMD` read-opcode/timing/data-bit shift in `0x00979174`, `GPIO`/TLMM pin-mux or `SSBI` bus clock unrouted post-`OEMSBL` (clocking 8 low bits), or `0x800000e4`/`0x800000e8` (`0` post-`OEMSBL`) needed for peripheral/RF bus access. Do **not** blindly write PLL/PMIC regs before verifying offline.
+
+## Offline Verification of `0x00` Root Cause (`05_AMSS.bin` + `03_OEMSBL1.bin`, 2026-12-29)
+
+Raw Thumb (`05_AMSS.bin` `0x00978f9e..0x0097929c`) and ARM (`03_OEMSBL1.bin`
+`0x0002f088..0x0002f780`) disassembly (`cht:dev:em`) confirmed:
+- **Ruled out:** `CMD` encoding (`((reg << 16) & 0xff0000) | 0x01000000`),
+  `RD_DATA` offset/lane (`u8` from `[7:0]` at `0x900055c4` / `0x80005010`),
+  `BUSY` offset, `cfg=0x8015`, `timing=0x14e5`, and `clear -> CMD -> DONE`
+  order are **100% identical** in both `05_AMSS.bin` and `03_OEMSBL1.bin`.
+- **`03_OEMSBL1.bin`:** embeds the exact `SSBI` driver for `0x80005000` (App
+  `ch=0`), `0x80000420/450/494`, `0x90005588..a0` (Modem `ch=0`), and
+  `0x9000560c/610/614`, with **`0`** refs to `0x900055a8` (Modem `ch=1`).
+- **`TLMM` banks (`0x00f4a7f0`, `0x35128`):** `0x80000900..0x80000940` and
+  `0x84004400..0x84004447`; neither `sbi_*` nor `OEMSBL1` `0x2f088..0x2f780`
+  touches them (specific `SSBI` pin numbers not found statically).
+- **`0x800000e4/e8`:** only `0x0022e0a2` references them (not `SSBI`);
+  `clk_hw_enable` also uses `0x80000004` and `0x90005004`.
+- **Next cheapest RAM test (no blind writes):** RO snapshot of
+  `0x80000004`/`0x90005004`/`0x90005048..57` + `TLMM` (`0x80000900..943`,
+  `0x84004400..447`), plus instrumented single `rd(0x02)` (`App ch=0`) /
+  `rd(0x51)` (`Modem ch=1`) logging `DONE` immediately after clear, poll count
+  `k`, and **full 32-bit** `RD_DATA` with no trailing write.
