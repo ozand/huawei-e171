@@ -14,3 +14,5 @@
 *.pcap*
 *.pem
 *.key
+__pycache__/
+*.pyc

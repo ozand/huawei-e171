@@ -28,6 +28,22 @@ Reuses [`../cardputer-sidecar/e171-sidecar-proto/`](../cardputer-sidecar/e171-si
 - **Host adapter:** [`e171_mcp_host.py`](e171_mcp_host.py) unifies `12d1:1436` (`e171_state`, `modem_probe` raw), `12d1:1001` (`e171_boot_linux`), and `0525:a4a7` (`e171_reboot_modem` + transparent forwarding of all 8 device tools and resources).
 - **Live `--mode cobs` test:** [`test_mcp_cobs_ram.py`](test_mcp_cobs_ram.py).
 
+## MCP Client Config Example (stdio over SSH)
+
+```json
+{
+  "mcpServers": {
+    "huawei-e171": {
+      "command": "ssh",
+      "args": [
+        "-o", "BatchMode=yes", "ozx1nano",
+        "E171_USB=3-3.3.2 python3 /home/ozand/.cache/e171-stage2/work/e171-mcp/e171_mcp_host.py"
+      ]
+    }
+  }
+}
+```
+
 ## Verified Live Results (`task-3887`, `task-3892`, `task-3945`, `task-3951`, `task-3957`)
 
 - `cargo test`: **`3/3` pass** (`0.00 s`).

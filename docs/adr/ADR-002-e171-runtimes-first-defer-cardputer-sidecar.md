@@ -50,3 +50,8 @@ Non-goal: building ESP32 firmware or designing direct Cardputer-to-E171 hardware
 Implemented and verified live on Huawei E171 (RAM-only, `task-3601`, `task-3768`):
 - `#21` [`projects/e171-runtime/`](../../projects/e171-runtime/): single `zImage-runtime` (`2.7 MiB`, `SD=1`, `~19.2 MiB` free) + `e171ctl.py` + expanded `MicroPython v1.24.1` (`935 KiB`, `EXTRA_FEATURES`) + expanded `e171-rust-probe` (`828 KiB`, CLI).
 - `#20` [`projects/e171-java/`](../../projects/e171-java/): static `mini_jvm` (`885 KiB` + `480 KiB` trimmed `jvm-lib`, aligned fields, `java_debug=0`, sync GC) runs real `javac --release 8` `.class` (`HelloE171` `19 ms`, `E171Bench` `crc16=0xfbdf` `3,993 ms`, `E171_JVM_RET=0`). Hardware `Jazelle DBX` deferred.
+
+## Addendum (2026-12-29)
+Deferred item [`#19`](https://github.com/ozand/huawei-e171/issues/19) is now **completed and verified on real hardware** (closed):
+- Dedicated private repo [`ozand/e171-cardputer-sidecar`](https://github.com/ozand/e171-cardputer-sidecar) (`main` @ `7bfd01b`, local `t:\Code\esp32\e171-cardputer-sidecar\`) reuses `e171-sidecar-proto` verbatim (`#![no_std]`, zero heap, zero duplicated COBS/CRC16).
+- Flashed `92,704 B` `esp-hal 1.3.0` (`UsbSerialJtag`) firmware to real Cardputer ADV (`esp32s3 v0.2`, MAC `3c:0f:02:e9:6e:d8`), passing `8/8` standalone self-tests and live 3-way roundtrip (`PING`, `153 B` `CRC -> 0xfbdf`, `FFT -> PEAK_BIN=17`, bad-CRC reject `-32700`, clean recovery & `REBOOT -> 12d1:1436`).
