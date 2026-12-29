@@ -95,3 +95,39 @@ any future active `RTR6285` `reg 0x51` probe from Linux must first configure
 `0x90005604` (bit `1`), initialize `0x900055a8..0x900055b4` per `0x00978ce4`,
 and account for `TCXO`/RF power state (notice `ch=1` `+0x1c = 0xbf` is the
 only channel with a non-zero `RD_DATA` byte).
+
+## Live `RTR_PROBE` via Modem `SSBI ch=1` (`#27`, `task-4145`, 2026-12-29)
+
+Implemented an explicit, bounded `RTR_PROBE <0..3>` command in
+[`projects/e171-runtime/e171-hsusb-acm-rt.c`](../projects/e171-runtime/e171-hsusb-acm-rt.c)
+(strictly RAM-only, zero NAND/`HSUSB0`/`TCXO`/`0x80000450` writes, full save &
+restore of `0x900055a8..0x900055c0` and `0x90005600..0x90005604`) following the
+exact cached Ghidra sequence for `0x00978ce4` / `0x00979038` / `0x00979174` /
+`0x00eb872c` (`ch=1`, `slave=0x0a`, `mode=0` so `slave` field in `+0x08` is not
+required, `done_bit=0x08`).
+
+| Mode | Action | Live Output (`3-3.3.2`) |
+|---|---|---|
+| `m=0` | `0x90005604 |= 0x02`, pure read `0x51`/`0xfc`/`0x4f` | `mux0=00000000 r51=0:00 rfc=0:00 r4f=0:00 busy=00000002 done=00000008` |
+| `m=2` | Full `ch=1` init (`+0x00/04/0c=1`, `0x8015`, `0x14e5`, `0x600=0`, `0x604|=2`), pure read | `mux0=00000000 r51=0:00 rfc=0:00 r4f=0:00 busy=00000002 done=00000008` |
+| `m=1` | After `m=2` restored `+0x00/04/0c=0`; `0x604|=2` + `0xfc`/`0x4f` seq | `r51=-2:00 rfc=-2:00 r4f=-2:00 seq=-2,-2,-2:00,-2,-2 busy=00000020 done=00000000` |
+| `m=3` | Full `ch=1` init + `0x00eb872c` (`0xfc|=4`, `25 us`, `0x4f=0x52`, `66 us`, rd `0x51`, restore) | `r51=0:00 rfc=0:00 r4f=0:00 seq=0,0,0:00,0,0 busy=00000002 done=00000008` |
+
+Post-probe readback confirmed `0x90005604` restored to `00000000`,
+`0x90005614` latched `00000008` (`ch=1` done), `0x900055c4` updated from `0xbf`
+to `00fc0000` (echoing the final `0xfc=0` restore command), and `REBOOT`
+returned cleanly to stock `12d1:1436`.
+
+**Verified vs Hypothesis:**
+- **Verified:** Modem `SSBI ch=1` (`0x900055a8`) completes read/write
+  transactions cleanly (`done=0x08`, `busy=0x02`) once initialized with
+  `+0x00/04/0c=1` + `0x90005604 |= 0x02`. When `m=2` restored `+0x00/04/0c` to
+  `0`, `m=1` timed out (`-2`, `busy=0x20`), and `m=3` immediately recovered the
+  controller back to `0`/`0x08`.
+- **Verified:** All `RTR6285` reads (`0x51`, `0xfc`, `0x4f`, including after
+  `0xfc|=4` + `0x4f=0x52`) returned `0x00`.
+- **Hypothesis (unproven):** `RTR6285` RF IC returns `0x00` either because its
+  `PMIC`/`VREG_RF*` rail is off post-`OEMSBL`, its `TCXO`/clock is disabled
+  (`0x900050e4`/`0x900050e8=0`), or it needs an explicit RF enable write (e.g.
+  `wr(3, 0x18, 1)` from `0x0044350e`). Do **not** blindly toggle PMIC/PLL regs
+  without mapping them first.

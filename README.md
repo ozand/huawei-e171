@@ -24,8 +24,9 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - Tested **only** on **`CD1E153M VER A RF`** (`MSM6290`, FW `11.126.85.01.143`).
   Other Huawei E171 PCB revisions may differ — verify `AT^HWVER="CD1E153M"` and
   exact sysfs USB path before running anything.
-- **Never write or erase internal NAND** before completing and verifying a full
-  read-only 128 MiB NAND backup (see [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md),
+- **Never write or erase internal NAND** before verifying the full read-only
+  128 MiB NAND backup (`#13` completed outside git; see
+  [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md),
   [Issue #13](https://github.com/ozand/huawei-e171/issues/13)).
 - All RAM-boot guides keep `PBL`, `QCSBL`, `OEMSBL`, `EFS2`/NV, and `DMSS`
   (`12d1:1001`) recovery untouched.
@@ -45,6 +46,9 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - [x] Full read-only 128 MiB NAND backup & live `MIBIB` analysis (`#13`, `SHA-256: b0c02e05...25` outside git).
 - [x] `0:AMSS` feasibility checked & closed as **dual-mode Variant A** (`#14`, keep stock `0:AMSS` for `AT`/`DIAG`, RAM-boot Linux).
 - [x] `projects/` portfolio (`#15` `tinybot`, `#16` `kissfft-dsp`, `#17` `diag-telemetry`, `#18` `cardputer-sidecar`).
+- [x] E171 runtimes & launcher (`ADR-002`: `#20` `e171-java` `mini_jvm` Java 8, `#21` `e171-runtime` unified `zImage-runtime` with `MicroPython v1.24.1` and static `Rust`; `#19` Cardputer ADV deferred).
+- [x] On-device Rust MCP server & host/DIAG tooling (`ADR-003`: `#23` `e171-mcp`, `#24` `e171_mcp_host.py` / `dsp_fft` / `COBS` live test, `#25` raw local `diag_logger.py` `7ce7dda`).
+- [x] `05_AMSS.bin` offline RE & RO MMIO snapshots (`#22` [`docs/QDSP4000_RE.md`](docs/QDSP4000_RE.md), `#26` [`docs/SBI_RTR6285_RE.md`](docs/SBI_RTR6285_RE.md), [`docs/RF_PWR_VIC_RE.md`](docs/RF_PWR_VIC_RE.md) + live zero-write `SSBI`/`TCXO` snapshot `task-4069`, `21addc8`).
 
 ## Repository Map
 
@@ -53,14 +57,17 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - [`docs/HARDWARE.md`](docs/HARDWARE.md) — verified `MSM6290` / `CD1E153M` MMIO & RAM map.
 - [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md) — mandatory NAND backup & recovery rules.
 - [`docs/IDEAS.md`](docs/IDEAS.md) — roadmap ideas, links (`ARMv5TE` DSP, `CDC ACM`, `AT`/`DIAG`), and NAND vs RAM-boot trade-offs.
-- [`docs/adr/INDEX.md`](docs/adr/INDEX.md) — Architecture Decision Records (`ADR-001` dual-mode RAM-boot, `ADR-002` E171 runtimes first).
-- [`projects/README.md`](projects/README.md) — runnable projects (`tinybot`, `kissfft-dsp`, `diag-telemetry`, `cardputer-sidecar`, `rust-armv5te`).
+- [`docs/adr/INDEX.md`](docs/adr/INDEX.md) — Architecture Decision Records (`ADR-001` dual-mode RAM-boot, `ADR-002` E171 runtimes first, `ADR-003` on-device Rust MCP server).
+- [`projects/README.md`](projects/README.md) — runnable projects (`tinybot`, `kissfft-dsp`, `diag-telemetry`, `cardputer-sidecar`, `rust-armv5te`, `e171-runtime`, `e171-java`, `e171-mcp`).
 - [`scripts/README.md`](scripts/README.md) — index of build, boot, rootfs, USB, and test scripts.
-- [`kb/README.md`](kb/README.md) — project OKF lessons (`E171-001`..`E171-006`).
+- [`kb/README.md`](kb/README.md) — project OKF lessons (`E171-001`..`E171-008`).
 - [`skills/embedded-linux-bringup/SKILL.md`](skills/embedded-linux-bringup/SKILL.md) — reusable bring-up skill.
 
 ### Research & Provenance
 - [`docs/RESEARCH.md`](docs/RESEARCH.md) — full chronological engineering log & measurements.
+- [`docs/QDSP4000_RE.md`](docs/QDSP4000_RE.md) — `05_AMSS.bin` `QDSP4000`/`MDSP`/`RTR6285` static RE & live RO MMIO snapshot (`#22`).
+- [`docs/SBI_RTR6285_RE.md`](docs/SBI_RTR6285_RE.md) — `SBI`/`SSBI` register map (`0x80005300` = `MAOINT`, `RTR6285` = Modem `SSBI` `ch=1 @ 0x900055a8`, `#26`).
+- [`docs/RF_PWR_VIC_RE.md`](docs/RF_PWR_VIC_RE.md) — `RTR6285` power/`TCXO`, `VIC` IRQs, `0x80005380` & live zero-write `SSBI`/`TCXO` snapshot (`task-4069`).
 - [`TODO.md`](TODO.md) — original staged acceptance plan and outcomes.
 - [`.research/embedded-boot-methods/BRIEF.md`](.research/embedded-boot-methods/BRIEF.md) — comparative embedded boot research.
 - [`context/sources/README.md`](context/sources/README.md) — source registry (raw binaries live outside git).

@@ -281,6 +281,99 @@ static int mmio_ro_allowed(u32 addr, u32 nwords)
 	return 0;
 }
 
+static int ssbi1_wait_rdy(void __iomem *b)
+{
+	int k;
+	for (k = 0; k < 100; k++) {
+		if (!(readl(b + 0x48) & 1U)) return 0; /* 0x900055c8 BUSY */
+		udelay(1);
+	}
+	return 1;
+}
+
+static int ssbi1_wait_done(void __iomem *b)
+{
+	int k;
+	for (k = 0; k < 100; k++) {
+		if ((readl(b + 0x94) & 0x08U) == 0x08U) return 0; /* 0x90005614 */
+		udelay(1);
+	}
+	return 1;
+}
+
+static int ssbi1_rd(void __iomem *b, u8 reg, u8 *out)
+{
+	if (ssbi1_wait_rdy(b)) return -1;
+	writel(0x08U, b + 0x90); /* 0x90005610 */
+	writel(0x08U, b + 0x8c); /* 0x9000560c */
+	writel(((u32)reg << 16) | 0x01000000U, b + 0x38); /* 0x900055b8 */
+	if (ssbi1_wait_done(b)) return -2;
+	*out = (u8)readl(b + 0x44); /* 0x900055c4 */
+	return 0;
+}
+
+static int ssbi1_wr(void __iomem *b, u8 reg, u8 val)
+{
+	if (ssbi1_wait_rdy(b)) return -1;
+	writel(0x08U, b + 0x90);
+	writel(0x08U, b + 0x8c);
+	writel(((u32)reg << 16) | (u32)val, b + 0x38);
+	return ssbi1_wait_done(b) ? -2 : 0;
+}
+
+static void run_rtr_probe(u32 mode, char *out, int out_sz)
+{
+	void __iomem *b = ioremap(0x90005580UL, 0xa0);
+	u32 s_00, s_04, s_08, s_0c, s_18, s_600, s_604;
+	u8 v51 = 0, vfc = 0, v4f = 0, v51b = 0;
+	int r51, rfc, r4f, w1 = 0, w2 = 0, r51b = 0, w3 = 0, w4 = 0;
+	u32 st_done, st_busy;
+	if (!b) { snprintf(out, out_sz, "ERR_IOREMAP_SSBI\r\n"); return; }
+
+	s_00 = readl(b + 0x28); s_04 = readl(b + 0x2c); s_08 = readl(b + 0x30);
+	s_0c = readl(b + 0x34); s_18 = readl(b + 0x40);
+	s_600 = readl(b + 0x80); s_604 = readl(b + 0x84);
+
+	if (mode >= 2) {
+		writel(1U, b + 0x28); writel(1U, b + 0x2c); writel(1U, b + 0x34);
+		writel(0x00018001U, b + 0x30);
+		writel(0x00008015U, b + 0x30);
+		writel(0x000014e5U, b + 0x40);
+		writel(0U, b + 0x80);
+	}
+	writel(s_604 | 0x02U, b + 0x84); /* enable ch=1 SSBI mux */
+
+	r51 = ssbi1_rd(b, 0x51, &v51);
+	rfc = ssbi1_rd(b, 0xfc, &vfc);
+	r4f = ssbi1_rd(b, 0x4f, &v4f);
+	if (mode == 1 || mode == 3) {
+		u8 fc_orig = rfc ? 0 : vfc;
+		u8 f4_orig = r4f ? 0 : v4f;
+		w1 = ssbi1_wr(b, 0xfc, fc_orig | 0x04U);
+		udelay(25);
+		w2 = ssbi1_wr(b, 0x4f, 0x52U);
+		udelay(66);
+		r51b = ssbi1_rd(b, 0x51, &v51b);
+		w3 = ssbi1_wr(b, 0x4f, f4_orig);
+		w4 = ssbi1_wr(b, 0xfc, fc_orig);
+	}
+	st_busy = readl(b + 0x48);
+	st_done = readl(b + 0x94);
+
+	writel(s_604, b + 0x84);
+	if (mode >= 2) {
+		writel(s_600, b + 0x80); writel(s_18, b + 0x40);
+		writel(s_0c, b + 0x34); writel(s_08, b + 0x30);
+		writel(s_04, b + 0x2c); writel(s_00, b + 0x28);
+	}
+	iounmap(b);
+	snprintf(out, out_sz,
+		 "RTR m=%u mux0=%08x r51=%d:%02x rfc=%d:%02x r4f=%d:%02x "
+		 "seq=%d,%d,%d:%02x,%d,%d busy=%08x done=%08x\r\n",
+		 mode, s_604, r51, v51, rfc, vfc, r4f, v4f,
+		 w1, w2, r51b, v51b, w3, w4, st_busy, st_done);
+}
+
 static int parse_hex_u32(const char *s, u32 *out, const char **rest)
 {
 	u32 v = 0;
@@ -431,6 +524,12 @@ static int ci_handle_ep1_out(int *quit)
 				}
 			}
 		}
+	} else if (!strncmp(in, "RTR_PROBE ", 10)) {
+		u32 mode = 0;
+		if (parse_u32(in + 10, &mode) || mode > 3)
+			snprintf(s7_out, sizeof(s7_out), "ERR_RTR_MODE\r\n");
+		else
+			run_rtr_probe(mode, s7_out, sizeof(s7_out));
 	} else if (!strcmp(in, "REBOOT") || !strcmp(in, "QUIT")) {
 		snprintf(s7_out, sizeof(s7_out), "BYE_WDT_RESET\r\n");
 		*quit = 1;
