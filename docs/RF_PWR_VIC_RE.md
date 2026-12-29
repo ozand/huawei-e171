@@ -184,3 +184,11 @@ Executed on `E171_USB=3-3.3.2` (RAM-only `zImage-runtime` `2.8 MiB`, zero NAND/`
   - `INST1` (`Modem ch=1`, `RTR6285 reg 0x51`): `kr=0 k=1 r=000000bf->01510000 b=0/0/2 d=0/0/8`
 - **Verified:** Stale/premature `DONE` is **falsified** (`d` cleanly went `0 -> 0 -> 0x01`/`0x08`). Both controllers execute `CMD`, latch exact `CMD[31:8]` (`01020000`, `01510000`) into `RD_DATA`, complete in `k=1` (~1–2 µs), and sample **`0x00`** on `[7:0]`.
 - **Next step (offline before any write):** Inspect `0x90005004` (`3` live), `0x80000010` (`1` vs `0x24`), and `0x90005048` (`0` vs `0x3b0`/`0x46`) in `05_AMSS.bin` to see if one of them gates the `SSBI` serial clock/mux or if `k=1` (~1–2 µs) reflects a timing/mode issue.
+
+## Clock / Timing Offline Follow-Up (`cht:dev:em`, 2026-12-29)
+
+- **`0x90005004` (`live=0x03`):** 2-bit active-low gate register in `clk_hw_enable` (`0x00e4d9ac`: `case 0x18` clears bit 1 + `0x90005000 &= ~0x400`, `case 0x23` clears bit 1, `case 0x24` clears bit 0). Exact peripheral names not found (no clock-name table in `05_AMSS.bin`).
+- **`0x80000010` (`live=0x01`):** written only by `clk_regime_init` (`0x24`); no proven link to `App SSBI`.
+- **`0x90005048..54`:** `0x9000504c..54` (`0x155, 0xfaff, 0xfc54`) matches `05_AMSS.bin` table `0x00b37784` verbatim (looks like M/N divider tuple); only `0x90005048` differs (`live=0` vs `0x3d6`).
+- **`k=1` (~1–2 µs) & `0x14e5`:** `0x000014e5` is the only `SSBI` timing constant in `05_AMSS.bin`. At `19.2 MHz` TCXO, a ~25–30-bit frame takes ~`2.6–6 µs` (and `udelay(1)` on `ARM926EJ-S` can overshoot `1 µs`), so `k=1` is not necessarily anomalous.
+- **Decision point:** at most one reversible test clearing `0x90005004` (`0x03 -> 0x01 -> 0x00 -> restore 0x03`) with `SSBI_INST 1`; do not blindly write `0x80000010` or `0x90005048`. If `0x90005004` still yields `0x00`, fix the research boundary under `ADR-001` (stock `0:AMSS` already owns `PMIC`/`RTR6285`/radio).
