@@ -1,0 +1,25 @@
+{"intent": "sys_status", "text": "status"}
+{"intent": "sys_status", "text": "статус системы"}
+{"intent": "sys_status", "text": "покажи память и аптайм"}
+{"intent": "sys_status", "text": "сколько свободной ram"}
+{"intent": "sys_status", "text": "free memory info"}
+{"intent": "dsp_fft", "text": "run fft 256"}
+{"intent": "dsp_fft", "text": "запусти спектр kissfft"}
+{"intent": "dsp_fft", "text": "посчитай бпф сигнала"}
+{"intent": "dsp_fft", "text": "спектральный анализ"}
+{"intent": "dsp_fft", "text": "fft benchmark q15"}
+{"intent": "diag_cell", "text": "уровень сигнала rssi"}
+{"intent": "diag_cell", "text": "покажи вышку и cell id"}
+{"intent": "diag_cell", "text": "диагностика модема csq"}
+{"intent": "diag_cell", "text": "cell tower telemetry"}
+{"intent": "diag_cell", "text": "signal quality"}
+{"intent": "fs_list", "text": "список файлов на sd"}
+{"intent": "fs_list", "text": "что лежит в /tmp"}
+{"intent": "fs_list", "text": "list directory microsd"}
+{"intent": "fs_list", "text": "покажи содержимое папки"}
+{"intent": "fs_list", "text": "ls /mnt"}
+{"intent": "reboot_stock", "text": "перезагрузи модем"}
+{"intent": "reboot_stock", "text": "верни в штатный режим"}
+{"intent": "reboot_stock", "text": "reboot to amss"}
+{"intent": "reboot_stock", "text": "сброс wdt"}
+{"intent": "reboot_stock", "text": "restart device"}

@@ -46,9 +46,10 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - [x] Full read-only 128 MiB NAND backup & live `MIBIB` analysis (`#13`, `SHA-256: b0c02e05...25` outside git).
 - [x] `0:AMSS` feasibility checked & closed as **dual-mode Variant A** (`#14`, keep stock `0:AMSS` for `AT`/`DIAG`, RAM-boot Linux).
 - [x] `projects/` portfolio (`#15` `tinybot`, `#16` `kissfft-dsp`, `#17` `diag-telemetry`, `#18` `cardputer-sidecar`).
-- [x] E171 runtimes & launcher (`ADR-002`: `#20` `e171-java` `mini_jvm` Java 8, `#21` `e171-runtime` unified `zImage-runtime` with `MicroPython v1.24.1` and static `Rust`; `#19` Cardputer ADV deferred).
+- [x] E171 runtimes, launcher & sidecar (`ADR-002`: `#20` `e171-java` `mini_jvm` Java 8, `#21` `e171-runtime` unified `zImage-runtime`, `#19` live `Cardputer ADV` ↔ `E171` roundtrip `31756ee`).
 - [x] On-device Rust MCP server & host/DIAG tooling (`ADR-003`: `#23` `e171-mcp`, `#24` `e171_mcp_host.py` / `dsp_fft` / `COBS` live test, `#25` raw local `diag_logger.py` `7ce7dda`).
-- [x] `05_AMSS.bin` offline RE & RO MMIO snapshots (`#22` [`docs/QDSP4000_RE.md`](docs/QDSP4000_RE.md), `#26` [`docs/SBI_RTR6285_RE.md`](docs/SBI_RTR6285_RE.md), [`docs/RF_PWR_VIC_RE.md`](docs/RF_PWR_VIC_RE.md) + live zero-write `SSBI`/`TCXO` snapshot `task-4069`, `21addc8`).
+- [x] Zero-`float` `ARMv5TE` ML/inference (`e171-cmd-router` **`37 µs/req`**, `e171-moe-llm` `BitNet 1.58-bit` **`57.2 ms/tok`** `tiny` / **`173.2 ms/tok`** `15m`, live `PARITY_OK`).
+- [x] `05_AMSS.bin` offline RE & `SSBI` research boundary (`#22` [`docs/QDSP4000_RE.md`](docs/QDSP4000_RE.md), `#26` [`docs/SBI_RTR6285_RE.md`](docs/SBI_RTR6285_RE.md), `#27`–`#28` [`docs/RF_PWR_VIC_RE.md`](docs/RF_PWR_VIC_RE.md), `cf04db0`).
 
 ## Repository Map
 
@@ -58,7 +59,7 @@ on a **Huawei E171** 3G USB dongle (`CD1E153M VER A RF`, Qualcomm `MSM6290`,
 - [`docs/BACKUP_AND_RECOVERY.md`](docs/BACKUP_AND_RECOVERY.md) — mandatory NAND backup & recovery rules.
 - [`docs/IDEAS.md`](docs/IDEAS.md) — roadmap ideas, links (`ARMv5TE` DSP, `CDC ACM`, `AT`/`DIAG`), and NAND vs RAM-boot trade-offs.
 - [`docs/adr/INDEX.md`](docs/adr/INDEX.md) — Architecture Decision Records (`ADR-001` dual-mode RAM-boot, `ADR-002` E171 runtimes first, `ADR-003` on-device Rust MCP server).
-- [`projects/README.md`](projects/README.md) — runnable projects (`tinybot`, `kissfft-dsp`, `diag-telemetry`, `cardputer-sidecar`, `rust-armv5te`, `e171-runtime`, `e171-java`, `e171-mcp`).
+- [`projects/README.md`](projects/README.md) — runnable projects (`tinybot`, `kissfft-dsp`, `diag-telemetry`, `cardputer-sidecar`, `rust-armv5te`, `e171-runtime`, `e171-java`, `e171-mcp`, `e171-cmd-router`, `e171-moe-llm`).
 - [`scripts/README.md`](scripts/README.md) — index of build, boot, rootfs, USB, and test scripts.
 - [`kb/README.md`](kb/README.md) — project OKF lessons (`E171-001`..`E171-008`).
 - [`skills/embedded-linux-bringup/SKILL.md`](skills/embedded-linux-bringup/SKILL.md) — reusable bring-up skill.

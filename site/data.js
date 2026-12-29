@@ -183,6 +183,8 @@ Object.assign(window.E171_DATA, {
     { label: { ru: "Rust COBS/CRC16 (e171-sidecar-proto)", en: "Rust COBS/CRC16 (e171-sidecar-proto)" }, val: "34–60 µs", pct: 84, meta: { ru: "820–828 KiB static · round-trip на E171", en: "820–828 KiB static · round-trip on E171" } },
     { label: { ru: "e171-java (mini_jvm, Java 8)", en: "e171-java (mini_jvm, Java 8)" }, val: "19 ms", pct: 80, meta: { ru: "HelloE171 · E171Bench crc16=0xfbdf 3,993 ms · #20", en: "HelloE171 · E171Bench crc16=0xfbdf 3,993 ms · #20" } },
     { label: { ru: "e171-mcp (Rust JSON-RPC 2.0)", en: "e171-mcp (Rust JSON-RPC 2.0)" }, val: "896 KiB", pct: 70, meta: { ru: "0 внешних зависимостей · 12 tools · #23/#24", en: "0 external deps · 12 tools · #23/#24" } },
+    { label: { ru: "e171-cmd-router (char n-gram Q15)", en: "e171-cmd-router (char n-gram Q15)" }, val: "37 µs", pct: 95, meta: { ru: "495 KiB static + 40.2 KiB · 28/28 parity max_diff=0", en: "495 KiB static + 40.2 KiB · 28/28 parity max_diff=0" } },
+    { label: { ru: "e171-moe-llm (BitNet 1.58-bit)", en: "e171-moe-llm (BitNet 1.58-bit)" }, val: "57–173 ms", pct: 78, meta: { ru: "tiny 17.5 tok/s · 6m 8.6 tok/s · 15m 5.8 tok/s", en: "tiny 17.5 tok/s · 6m 8.6 tok/s · 15m 5.8 tok/s" } },
   ]
 });
 
@@ -216,10 +218,18 @@ Object.assign(window.E171_DATA, {
       status: { ru: "Stock 0:AMSS", en: "Stock 0:AMSS" },
       ru: "Работает без перепрошивки на штатном 12d1:1436 (/dev/ttyUSB*): at_diag_probe.py и diag_logger.py для сырого локального сбора AT/DIAG в JSONL.",
       en: "Runs on stock 12d1:1436 (/dev/ttyUSB*) without flashing: at_diag_probe.py and diag_logger.py capturing raw local AT/DIAG records into JSONL." },
-    { name: "cardputer-sidecar", cat: "sidecar", tag: "re", issue: "#18 #19", path: "projects/cardputer-sidecar/",
-      status: { ru: "Proto OK", en: "Proto OK" },
-      ru: "Спецификация протокола COBS + CRC16-CCITT (безопасен для чанков 64 B), Python-кодек (3/3) и no_std Rust-крейт e171-sidecar-proto (3/3). Железная интеграция Cardputer ADV (#19) отложена.",
-      en: "64 B chunk-safe COBS + CRC16-CCITT wire spec, Python codec (3/3), and no_std Rust crate e171-sidecar-proto (3/3). Physical Cardputer ADV (#19) wiring is deferred." },
+    { name: "cardputer-sidecar", cat: "sidecar", tag: "live", issue: "#18 #19", path: "projects/cardputer-sidecar/",
+      status: { ru: "Verified live", en: "Verified live" },
+      ru: "Спецификация COBS + CRC16-CCITT (64 B), Python-кодек (3/3), no_std Rust-крейт e171-sidecar-proto (3/3) и живой 3-way roundtrip Cardputer ADV (ESP32-S3) ↔ E171 (#19, 0xfbdf, PEAK_BIN=17).",
+      en: "64 B chunk-safe COBS + CRC16-CCITT spec, Python codec (3/3), no_std Rust crate e171-sidecar-proto (3/3), and live 3-way Cardputer ADV (ESP32-S3) ↔ E171 roundtrip (#19, 0xfbdf, PEAK_BIN=17)." },
+    { name: "e171-cmd-router", cat: "linux", tag: "live", issue: "ML/Q15", path: "projects/e171-cmd-router/",
+      status: { ru: "37 µs/req", en: "37 µs/req" },
+      ru: "Классификатор команд RU/EN на char n-gram (3..5) без float (495 KiB static + 40.2 KiB модель). Точный паритет Python↔C (28/28, max_diff=0) и 37 мкс/запрос на живом ARM926EJ-S.",
+      en: "Zero-float RU/EN char n-gram (3..5) command router (495 KiB static + 40.2 KiB model). Exact Python-to-C parity (28/28, max_diff=0) and 37 us/request live on ARM926EJ-S." },
+    { name: "e171-moe-llm", cat: "linux", tag: "live", issue: "BitNet/MoE", path: "projects/e171-moe-llm/",
+      status: { ru: "17.5 tok/s", en: "17.5 tok/s" },
+      ru: "Целочисленный движок Sparse MoE + GQA + BitNet b1.58 / INT8 с внешними эмбеддингами на microSD (511 KiB static, без float/libm). На E171: tiny 57.2 ms/tok, 6m 116.5 ms/tok, 15m 173.2 ms/tok.",
+      en: "Zero-float Sparse MoE + GQA + BitNet b1.58 / INT8 engine with external microSD embeddings (511 KiB static, no libm). Live on E171: tiny 57.2 ms/tok, 6m 116.5 ms/tok, 15m 173.2 ms/tok." },
   ]
 });
 
@@ -241,7 +251,8 @@ Object.assign(window.E171_DATA, {
     { stage: "#13–#14", wip: false, title: { ru: "Бэкап NAND и Dual-Mode", en: "NAND backup & Dual-Mode" }, desc: { ru: "Полный RO-дамп 128 MiB NAND и решение ADR-001: оставить штатный 0:AMSS, Linux грузить в RAM.", en: "Full 128 MiB RO NAND backup and ADR-001: keep stock 0:AMSS, RAM-boot Linux." } },
     { stage: "#15–#21", wip: false, title: { ru: "Портфель проектов и рантаймы", en: "Projects & runtimes" }, desc: { ru: "tinybot, kissfft-dsp, diag-telemetry, cardputer-sidecar, e171-runtime (MicroPython/Rust), e171-java (Java 8).", en: "tinybot, kissfft-dsp, diag-telemetry, cardputer-sidecar, e171-runtime (MicroPython/Rust), e171-java (Java 8)." } },
     { stage: "#22–#26", wip: false, title: { ru: "MCP-сервер и RE 05_AMSS.bin", en: "MCP server & 05_AMSS.bin RE" }, desc: { ru: "Rust MCP JSON-RPC 2.0 (ADR-003), host-мост, dsp_fft, raw DIAG logger, QDSP4000/SBI/RTR6285 RE.", en: "Rust MCP JSON-RPC 2.0 (ADR-003), host bridge, dsp_fft, raw DIAG logger, QDSP4000/SBI/RTR6285 RE." } },
-    { stage: "#27–#28+", wip: true, title: { ru: "SSBI / PMIC / RF и #19 Sidecar", en: "SSBI / PMIC / RF & #19 Sidecar" }, desc: { ru: "Поиск общей причины нулевых чтений SSBI на ch=0 и ch=1 (pin-mux/clock/0x800000e4..e8); Cardputer ADV (#19) в бэклоге.", en: "Tracing common root cause of 0x00 SSBI reads on ch=0 and ch=1 (pin-mux/clock/0x800000e4..e8); Cardputer ADV (#19) deferred." } },
+    { stage: "#27–#28", wip: false, title: { ru: "Граница SSBI/RF и #19 Sidecar", en: "SSBI/RF boundary & #19 Sidecar" }, desc: { ru: "Живой roundtrip Cardputer ADV ↔ E171 (#19) выполнен; тесты RTR_PROBE/DIAG28/SSBI_INST/CLK04_TEST (cf04db0) закрыли безопасную границу SSBI под Linux (радио остаётся в 0:AMSS).", en: "Live Cardputer ADV ↔ E171 roundtrip (#19) complete; RTR_PROBE/DIAG28/SSBI_INST/CLK04_TEST (cf04db0) fixed the safe Linux SSBI boundary (radio stays on 0:AMSS)." } },
+    { stage: "AI/ML", wip: false, title: { ru: "Zero-float Router & BitNet MoE", en: "Zero-float Router & BitNet MoE" }, desc: { ru: "e171-cmd-router (37 мкс/запрос) и e171-moe-llm (BitNet 1.58-bit, 5.8–17.5 tok/s) проверены вживую на ARM926EJ-S.", en: "e171-cmd-router (37 us/req) and e171-moe-llm (BitNet 1.58-bit, 5.8–17.5 tok/s) verified live on ARM926EJ-S." } },
   ],
   safety: {
     ru: [
