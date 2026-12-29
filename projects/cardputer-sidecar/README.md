@@ -24,6 +24,5 @@ Verified (`2026-12-28`, `task-3437`):
 
 ## Integration Path
 
-1. Prototype over host bridge (`ozx1nano` forwarding Cardputer USB/UART ↔ E171 `/dev/ttyACM*`).
-2. Reuse `e171-hsusb-acm-s7.c` chunked framing (already verified live with `tinybot` in `#15`).
-3. Optional later step: direct hardware UART / USB Host connection on Cardputer ADV.
+1. **Completed (`#19`, `task-4282`, 2026-12-29):** live 3-way roundtrip via host bridge (`ozx1nano`) between **Cardputer ADV** (`ESP32-S3`, MAC `3c:0f:02:e9:6e:d8`, `esp-hal 1.3.0`, `92,704 B` `#![no_std]` firmware in `t:\Code\esp32\e171-cardputer-sidecar\esp32s3-fw\`) and **Huawei E171** (`e171-mcp --mode cobs`): `PING` (`44 B -> 40 B -> ACK:PING_OK`), `CRC` (`153 B -> 99 B -> ACK:CRC_0XFBDF`), `FFT` (`93 B -> 183 B -> ACK:FFT_BIN17`), bad-CRC rejection on both sides (`ERR:CRC`, `ERR:TRUNC`, `ERR:OVF` / `-32700`), clean recovery and `REBOOT -> 12d1:1436`.
+2. Optional later step: direct hardware UART / USB Host connection on Cardputer ADV (plus display/keyboard UI).
