@@ -192,3 +192,13 @@ Executed on `E171_USB=3-3.3.2` (RAM-only `zImage-runtime` `2.8 MiB`, zero NAND/`
 - **`0x90005048..54`:** `0x9000504c..54` (`0x155, 0xfaff, 0xfc54`) matches `05_AMSS.bin` table `0x00b37784` verbatim (looks like M/N divider tuple); only `0x90005048` differs (`live=0` vs `0x3d6`).
 - **`k=1` (~1–2 µs) & `0x14e5`:** `0x000014e5` is the only `SSBI` timing constant in `05_AMSS.bin`. At `19.2 MHz` TCXO, a ~25–30-bit frame takes ~`2.6–6 µs` (and `udelay(1)` on `ARM926EJ-S` can overshoot `1 µs`), so `k=1` is not necessarily anomalous.
 - **Decision point:** at most one reversible test clearing `0x90005004` (`0x03 -> 0x01 -> 0x00 -> restore 0x03`) with `SSBI_INST 1`; do not blindly write `0x80000010` or `0x90005048`. If `0x90005004` still yields `0x00`, fix the research boundary under `ADR-001` (stock `0:AMSS` already owns `PMIC`/`RTR6285`/radio).
+
+## Final Reversible `0x90005004` Test & Research Boundary (`task-4364`, 2026-12-29)
+
+Executed `CLK04_TEST 1` and `CLK04_TEST 0` on live `E171_USB=3-3.3.2` (RAM-only `zImage-runtime` `2.8 MiB`, zero NAND/`0x80000010`/`0x90005048`/`0x8000000c`/`0x800000e4..e8` writes, `Cardputer` `/dev/ttyACM1` untouched, clean `REBOOT` → `12d1:1436`):
+- `PRE:  MMIO 0x90005004: 00000003`
+- `CLK04 orig=00000003 wr=00000001 rb=00000001 rest=00000003 INST1 kr=0 k=1 r=000000bf->01510000 b=0/0/2 d=0/0/8`
+- `CLK04 orig=00000003 wr=00000000 rb=00000000 rest=00000003 INST1 kr=0 k=1 r=01510000->01510000 b=0/0/2 d=8/0/8`
+- `POST: MMIO 0x90005004: 00000003`
+
+**Research boundary fixed (`ADR-001`):** Clearing either or both bits of `0x90005004` still returns **`0x00`** on `[7:0]` (with clean `DONE` handshake and immediate `0x03` restore). Every safe, firmware-grounded hypothesis for `SSBI` under Linux has been tested and falsified without blind writes; further progress requires external `MSM6290`/TLMM documentation. Stock `0:AMSS` continues to own `PMIC`/`RTR6285`/radio cleanly under `ADR-001` dual-mode.

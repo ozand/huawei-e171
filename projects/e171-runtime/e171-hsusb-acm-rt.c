@@ -391,6 +391,24 @@ static void run_ssbi_inst(u32 which, char *out, int out_sz)
 	}
 }
 
+static void run_clk04_test(u32 val, char *out, int out_sz)
+{
+	void __iomem *c = ioremap(0x90005000UL, 0x10);
+	u32 orig, applied, restored;
+	char sub[160];
+	if (!c) { snprintf(out, out_sz, "ERR_IOREMAP_CLK04\r\n"); return; }
+	orig = readl(c + 0x04);
+	writel(val & 3U, c + 0x04);
+	udelay(10);
+	applied = readl(c + 0x04);
+	run_ssbi_inst(1, sub, sizeof(sub));
+	writel(orig, c + 0x04);
+	restored = readl(c + 0x04);
+	iounmap(c);
+	snprintf(out, out_sz, "CLK04 orig=%08x wr=%08x rb=%08x rest=%08x %s",
+		 orig, val & 3U, applied, restored, sub);
+}
+
 static void run_diag28(u32 do_init, char *out, int out_sz)
 {
 	void __iomem *s = ioremap(0x80005000UL, 0x20);
@@ -654,6 +672,12 @@ static int ci_handle_ep1_out(int *quit)
 				}
 			}
 		}
+	} else if (!strncmp(in, "CLK04_TEST ", 11)) {
+		u32 cv = 0;
+		if (parse_u32(in + 11, &cv) || cv > 3)
+			snprintf(s7_out, sizeof(s7_out), "ERR_CLK04\r\n");
+		else
+			run_clk04_test(cv, s7_out, sizeof(s7_out));
 	} else if (!strncmp(in, "SSBI_INST ", 10)) {
 		u32 wi = 0;
 		if (parse_u32(in + 10, &wi) || wi > 1)
