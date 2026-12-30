@@ -9,62 +9,75 @@
 <body>
 <div id="top">
   <div class="grp"><span class="dot" id="ld"></span><b>Huawei E171 OS</b><span class="mut" id="hostip">e171.local</span><span class="badge" id="cap-badge">…</span><span class="badge" id="sse-badge">poll</span></div>
-  <div class="grp"><button class="btn" style="padding:1px 7px" onclick="E171WM.openPalette()">⌘K</button><button class="btn" style="padding:1px 7px" onclick="logout()">Lock</button><span id="clock"></span></div>
+  <div class="grp"><button class="btn sm" onclick="E171WM.openPalette()">⌘K</button><button class="btn sm" onclick="logout()">Lock</button><span id="clock"></span></div>
 </div>
 <div id="dock">
   <button title="System Monitor" onclick="E171WM.show('status')">📊</button>
   <button title="Terminal" onclick="E171WM.show('term')">💻</button>
-  <button title="File Commander" onclick="E171WM.show('files')">📁</button>
+  <button title="File Commander" onclick="E171WM.show('files');loadFiles()">📁</button>
   <button title="DSP / FFT Lab" onclick="E171WM.show('dsp')">📈</button>
   <button title="Runtimes" onclick="E171WM.show('rt')">⚡</button>
-  <button title="Log Viewer" onclick="E171WM.show('logs')">📜</button>
-  <button title="AI Copilot" onclick="E171WM.show('ai')">🤖</button>
+  <button title="MCP Explorer (12 tools)" onclick="E171WM.show('mcp');loadMcpTools()">🧰</button>
+  <button title="Log Viewer" onclick="E171WM.show('logs');refreshDiag()">📜</button>
+  <button title="AI Copilot" onclick="E171WM.show('ai');checkAiWarn()">🤖</button>
   <button title="SD Apps" onclick="E171WM.show('apps');loadApps()">🧩</button>
   <button title="Reboot to 12d1:1436" onclick="rebootModem()" style="margin-top:auto">⏻</button>
 </div>
 <div id="desk">
-  <div class="win" id="w-status" data-win="status" data-title="Monitor" style="left:12px;top:12px;width:330px;height:320px">
+  <div class="win" id="w-status" data-win="status" data-title="Monitor" style="left:8px;top:8px;width:300px;height:360px">
     <div class="wh"><span>System Monitor</span><div class="wbtns"><button onclick="E171WM.min('status')">_</button><button onclick="E171WM.max('status')">□</button><button onclick="E171WM.hide('status')">×</button></div></div>
-    <div class="wb"><div class="kv" id="st">Loading…</div><div class="mut" style="margin-top:6px">CPU % / RAM Free / usb0 RX+TX KiB/s</div><canvas class="sp" id="sp-cpu" width="290" height="56"></canvas><canvas class="sp" id="sp-net" width="290" height="56"></canvas></div>
+    <div class="wb"><div class="kv" id="st">Loading…</div><div class="sp-wrap"><span>CPU % (excl. ncm)</span><span id="cpu-lbl">—</span></div><canvas class="sp" id="sp-cpu" width="276" height="52"></canvas><div class="sp-wrap"><span>usb0 RX+TX KiB/s</span><span id="net-lbl">—</span></div><canvas class="sp" id="sp-net" width="276" height="52"></canvas><div class="procs" id="procs"></div></div>
   </div>
-  <div class="win" id="w-term" data-win="term" data-title="Terminal" style="left:354px;top:12px;width:470px;height:280px">
+  <div class="win" id="w-term" data-win="term" data-title="Terminal" style="left:316px;top:8px;width:360px;height:310px">
     <div class="wh"><span>Terminal / Exec</span><div class="wbtns"><button onclick="E171WM.min('term')">_</button><button onclick="E171WM.max('term')">□</button><button onclick="E171WM.hide('term')">×</button></div></div>
-    <div class="wb"><div class="row"><input id="cmd" value="uname -a" onkeydown="termKey(event)"><button class="btn pri" onclick="runCmd(false)">Run</button><button class="btn" onclick="runCmd(true)">Async</button><button class="btn" onclick="document.getElementById('tout').textContent=''">Clear</button></div><pre id="tout">Ready (ArrowUp/ArrowDown for history).</pre></div>
+    <div class="wb">
+      <div class="row"><button class="btn sm" onclick="presetCmd('uname -a')">uname</button><button class="btn sm" onclick="presetCmd('free')">free</button><button class="btn sm" onclick="presetCmd('df -h')">df</button><button class="btn sm" onclick="presetCmd('ps')">ps</button><button class="btn sm" onclick="presetCmd('sleep 2; echo ok',true)">async 2s</button></div>
+      <div class="row"><input id="cmd" value="uname -a" onkeydown="termKey(event)"><button class="btn pri sm" onclick="runCmd(false)">Run</button><button class="btn sm" onclick="runCmd(true)">Async</button><button class="btn sm" onclick="copyOut('tout')">Copy</button><button class="btn sm" onclick="document.getElementById('tout').textContent=''">Clr</button></div>
+      <div class="mut">Direct: /bin/, /runtimes/, /tmp/; others via chroot /mnt /bin/sh.</div>
+      <pre id="tout">Ready (ArrowUp/ArrowDown for saved history).</pre>
+    </div>
   </div>
-  <div class="win" id="w-files" data-win="files" data-title="Files" style="left:12px;top:344px;width:330px;height:280px">
+  <div class="win" id="w-files" data-win="files" data-title="Files" style="left:8px;top:376px;width:300px;height:315px">
     <div class="wh"><span>File Commander v2</span><div class="wbtns"><button onclick="E171WM.min('files')">_</button><button onclick="E171WM.max('files')">□</button><button onclick="E171WM.hide('files')">×</button></div></div>
     <div class="wb">
-      <div class="row"><input id="fpath" value="/tmp" onkeydown="if(event.key==='Enter')loadFiles()"><button class="btn" onclick="loadFiles()">Go</button><button class="btn" onclick="mkDirPrompt()">+Dir</button></div>
-      <div class="row"><button class="btn" onclick="go('/')">/</button><button class="btn" onclick="go('/tmp')">/tmp</button><button class="btn" onclick="go('/runtimes')">/runtimes</button><button class="btn" onclick="go('/mnt')">/mnt</button></div>
-      <div class="drop" id="drop">Drop file to upload to /tmp/ <span id="up-prog"></span></div>
+      <div class="row"><button class="btn sm" onclick="goUp()">..</button><input id="fpath" value="/tmp" onkeydown="if(event.key==='Enter')loadFiles()"><button class="btn sm" onclick="loadFiles()">↻</button><button class="btn sm" onclick="toggleSort()" id="sort-btn">Name</button><button class="btn sm" onclick="mkDirPrompt()">+Dir</button></div>
+      <div class="crumbs" id="fcrumb"></div>
+      <div class="row"><button class="btn sm" onclick="go('/')">/</button><button class="btn sm" onclick="go('/tmp')">/tmp</button><button class="btn sm" onclick="go('/runtimes')">/runtimes</button><button class="btn sm" onclick="go('/mnt')">/mnt</button><button class="btn sm pri" onclick="document.getElementById('fup').click()">Upload</button><input id="fup" type="file" style="display:none" onchange="if(this.files[0])uploadFileObj(this.files[0]);this.value=''"></div>
+      <div class="drop" id="drop">Drop file to upload → /tmp/ <span id="up-prog"></span></div>
       <ul class="fl" id="fl"></ul>
     </div>
   </div>
-  <div class="win" id="w-dsp" data-win="dsp" data-title="DSP Lab" style="left:354px;top:304px;width:470px;height:250px">
+
+  <div class="win" id="w-dsp" data-win="dsp" data-title="DSP Lab" style="left:316px;top:326px;width:360px;height:365px">
     <div class="wh"><span>DSP / FFT Lab (ARMv5TE Q15)</span><div class="wbtns"><button onclick="E171WM.min('dsp')">_</button><button onclick="E171WM.max('dsp')">□</button><button onclick="E171WM.hide('dsp')">×</button></div></div>
-    <div class="wb"><div class="row"><button class="btn pri" onclick="runDsp()">Run kissfft-q15</button><span id="dsp-info" class="mut">No run yet</span></div><canvas class="fft" id="fft-cv" width="440" height="130"></canvas></div>
+    <div class="wb"><div class="row"><button class="btn pri sm" onclick="runDsp()">Run kissfft-q15</button><button class="btn sm" onclick="runAnomaly()">e171-anomaly</button><span id="dsp-info" class="mut">No run yet</span></div><div class="mut">Synthetic peak envelope (device reports PEAK_BIN &amp; µs/FFT)</div><canvas class="fft" id="fft-cv" width="336" height="115"></canvas><div class="sp-wrap"><span>Timing history (µs/FFT)</span><span id="fft-t-lbl">—</span></div><canvas class="sp" id="fft-times" width="336" height="44"></canvas><pre id="anom-out" style="max-height:80px"></pre></div>
   </div>
-  <div class="win" id="w-rt" data-win="rt" data-title="Runtimes" style="left:836px;top:12px;width:320px;height:210px">
+  <div class="win" id="w-rt" data-win="rt" data-title="Runtimes" style="left:684px;top:8px;width:276px;height:260px">
     <div class="wh"><span>Runtimes Console</span><div class="wbtns"><button onclick="E171WM.min('rt')">_</button><button onclick="E171WM.max('rt')">□</button><button onclick="E171WM.hide('rt')">×</button></div></div>
-    <div class="wb"><div class="row"><button class="btn pri" onclick="quick('/runtimes/e171-rust-probe info')">Rust</button><button class="btn" onclick="quick('/bin/micropython -c print(6*7)')">MicroPython</button><button class="btn" onclick="quick('/runtimes/e171-router')">Router</button></div><pre id="rout">Click a runtime button.</pre></div>
+    <div class="wb"><div class="row"><input id="rt-arg" placeholder="args / query / py code"></div><div class="row"><button class="btn pri sm" onclick="quick('/runtimes/e171-rust-probe info')">Rust</button><button class="btn sm" onclick="runPyArg()">MicroPython</button><button class="btn sm" onclick="runRouterArg()">Router</button><button class="btn sm" onclick="runAnomalyRt()">Anomaly</button><button class="btn sm" onclick="E171WM.show('mcp');loadMcpTools()">MCP list</button></div><pre id="rout">Click a runtime button.</pre></div>
   </div>
-  <div class="win" id="w-logs" data-win="logs" data-title="Logs" style="left:836px;top:234px;width:320px;height:230px;display:none">
-    <div class="wh"><span>Log Viewer (/dev/e171log)</span><div class="wbtns"><button onclick="E171WM.min('logs')">_</button><button onclick="E171WM.max('logs')">□</button><button onclick="E171WM.hide('logs')">×</button></div></div>
-    <div class="wb"><div class="row"><input id="lfilt" placeholder="Filter…" oninput="renderLogs()"><button class="btn" onclick="refreshDiag()">↻</button><button class="btn" onclick="dlLogs()">⬇</button></div><pre id="lout"></pre></div>
+  <div class="win" id="w-mcp" data-win="mcp" data-title="MCP" style="left:684px;top:276px;width:276px;height:415px">
+    <div class="wh"><span>MCP Explorer (12 tools)</span><div class="wbtns"><button onclick="E171WM.min('mcp')">_</button><button onclick="E171WM.max('mcp')">□</button><button onclick="E171WM.hide('mcp')">×</button></div></div>
+    <div class="wb"><div class="row"><select id="mcp-sel" style="flex:1" onchange="onMcpSel()"></select><button class="btn sm" onclick="loadMcpTools()">↻</button></div><div class="mut" id="mcp-desc">Load tools from /api/mcp</div><textarea id="mcp-args" rows="3" placeholder='{"text":"abc"}'>{}</textarea><div class="row" style="margin-top:4px"><button class="btn pri sm" onclick="callMcpTool()">Call tool</button><span class="mut" id="mcp-ms"></span></div><pre id="mcp-out" style="max-height:190px"></pre></div>
   </div>
-  <div class="win" id="w-ai" data-win="ai" data-title="AI Copilot" style="left:836px;top:476px;width:320px;height:220px;display:none">
+  <div class="win" id="w-logs" data-win="logs" data-title="Logs" style="left:316px;top:140px;width:440px;height:290px;display:none">
+    <div class="wh"><span id="log-title">Log Viewer</span><div class="wbtns"><button onclick="E171WM.min('logs')">_</button><button onclick="E171WM.max('logs')">□</button><button onclick="E171WM.hide('logs')">×</button></div></div>
+    <div class="wb"><div class="row"><input id="lfilt" placeholder="Filter…" oninput="renderLogs()"><span class="mut" id="log-cnt">0/0</span><button class="btn sm" id="log-pause" onclick="toggleLogPause()">Pause</button><button class="btn sm" id="log-auto" onclick="toggleLogAuto()">Auto</button><button class="btn sm" onclick="refreshDiag()">↻</button><button class="btn sm" onclick="dlLogs()">⬇</button></div><pre id="lout"></pre></div>
+  </div>
+  <div class="win" id="w-ai" data-win="ai" data-title="AI Copilot" style="left:360px;top:180px;width:360px;height:310px;display:none">
     <div class="wh"><span>AI Copilot (Browser-Side)</span><div class="wbtns"><button onclick="E171WM.min('ai')">_</button><button onclick="E171WM.max('ai')">□</button><button onclick="E171WM.hide('ai')">×</button></div></div>
-    <div class="wb"><div class="mut">Disabled by default. Calls your endpoint directly (0 MiB on E171).</div><div class="row" style="margin-top:4px"><input id="ai-url" placeholder="http://127.0.0.1:11434/v1/chat/completions"></div><div class="row"><input id="ai-model" placeholder="model (e.g. qwen2.5:3b)"><button class="btn" onclick="saveAi()">Save</button></div><div class="row"><input id="ai-q" placeholder="Ask about E171…"><button class="btn pri" onclick="askAi()">Ask</button></div><pre id="ai-out"></pre></div>
+    <div class="wb"><div class="mut">Disabled by default. Calls your endpoint directly (0 MiB on E171).</div><div id="ai-warn" class="warn-box" style="display:none">Mixed content: HTTPS page calling HTTP endpoint may be blocked by browser.</div><div class="row" style="margin-top:4px"><input id="ai-url" placeholder="http://127.0.0.1:11434/v1/chat/completions" oninput="checkAiWarn()"></div><div class="row"><input id="ai-model" placeholder="model (e.g. qwen2.5:3b)"><input id="ai-key" type="password" placeholder="API key (local only)"><button class="btn sm" onclick="saveAi()">Save</button></div><label class="mut"><input type="checkbox" id="ai-mcp" style="min-width:0;width:auto"> Offer E171 MCP tools (asks approval before each call)</label><div class="row" style="margin-top:4px"><input id="ai-q" placeholder="Ask about E171…"><button class="btn pri sm" onclick="askAi()">Ask</button></div><pre id="ai-out" style="max-height:110px"></pre></div>
   </div>
-  <div class="win" id="w-apps" data-win="apps" data-title="SD Apps" style="left:160px;top:120px;width:420px;height:300px;display:none">
+  <div class="win" id="w-apps" data-win="apps" data-title="SD Apps" style="left:160px;top:90px;width:460px;height:360px;display:none">
     <div class="wh"><span>microSD Apps (/mnt/apps/)</span><div class="wbtns"><button onclick="E171WM.min('apps')">_</button><button onclick="E171WM.max('apps')">□</button><button onclick="E171WM.hide('apps')">×</button></div></div>
-    <div class="wb"><div class="row" id="apps-list">Loading…</div><iframe id="app-frame" sandbox="allow-scripts allow-same-origin" style="width:100%;height:210px;border:1px solid var(--bd);border-radius:6px;background:#fff"></iframe></div>
+    <div class="wb"><div class="row" id="apps-list">Loading…</div><div class="row" style="justify-content:space-between"><span class="mut" id="app-desc">Select an app from microSD</span><a id="app-open" class="mut" target="_blank" rel="noopener" style="display:none;color:#ff9b71">Open in tab ↗</a></div><iframe id="app-frame" sandbox="allow-scripts allow-same-origin"></iframe></div>
   </div>
 </div>
 <div id="taskbar"></div><div id="toasts"></div>
-<div class="modal" id="auth"><div class="box" style="text-align:center"><h3 style="margin:0 0 8px">Huawei E171 PIN</h3><p class="mut" style="margin:0 0 10px">Enter device PIN to unlock console APIs</p><input id="pin" type="password" placeholder="PIN" onkeydown="if(event.key==='Enter')login()" style="width:100%;margin-bottom:8px;text-align:center"><button class="btn pri" style="width:100%" onclick="login()">Unlock</button><div id="aerr" style="color:var(--err);font-size:12px;margin-top:8px"></div></div></div>
+<div class="modal" id="auth"><div class="box" style="text-align:center"><h3 style="margin:0 0 8px">Huawei E171 PIN</h3><p class="mut" style="margin:0 0 10px">Enter device PIN to unlock console APIs</p><input id="pin" type="password" placeholder="PIN" onkeydown="if(event.key==='Enter')login()" style="width:100%;margin-bottom:8px;text-align:center"><button id="btn-unlock" class="btn pri" style="width:100%" onclick="login()">Unlock</button><div id="aerr" style="color:var(--err);font-size:12px;margin-top:8px"></div></div></div>
 <div class="modal" id="palette"><div class="box"><input id="pal-in" placeholder="Type a command…" oninput="E171WM.filterPal()" onkeydown="E171WM.palKey(event)" style="width:100%"><ul id="pal-list"></ul></div></div>
-<div class="modal" id="prev"><div class="box" style="width:520px"><div class="row" style="justify-content:space-between"><b id="prev-t">Preview</b><button class="btn" onclick="document.getElementById('prev').style.display='none'">Close</button></div><pre id="prev-b" style="max-height:360px"></pre></div></div>
+<div class="modal" id="prev"><div class="box" style="width:540px"><div class="row" style="justify-content:space-between"><b id="prev-t">Preview</b><div><span class="mut" id="prev-note"></span> <button class="btn sm" onclick="dlPreview()">⬇</button> <button class="btn sm pri" id="prev-save" style="display:none" onclick="savePreview()">Save</button> <button class="btn sm" onclick="document.getElementById('prev').style.display='none'">Close</button></div></div><textarea id="prev-b" rows="16" readonly></textarea></div></div>
+<div id="reboot-ov"><div>⏻ Rebooting Huawei E171 back to 12d1:1436…</div><div class="mut">Polling stopped. Re-run RAM boot when ready to reconnect.</div></div>
 <script src="/boot-fetch.js"></script><script src="/wm.js"></script><script src="/app.js"></script>
 </body>
 </html>

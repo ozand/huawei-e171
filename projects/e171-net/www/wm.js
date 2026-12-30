@@ -1,7 +1,7 @@
 // Lightweight offline window manager, taskbar, Ctrl+K palette, toasts (#43).
 (function (root) {
-  const LS_KEY = 'e171_wm_v3';
-  let z = 10, defaults = {}, actions = [], palIdx = 0;
+  const LS_KEY = 'e171_wm_v4';
+  let z = 10, defaults = {}, actions = [], palIdx = 0, activeId = '';
 
   function toast(msg, kind = 'info', ms = 3200) {
     const c = document.getElementById('toasts');
@@ -34,6 +34,7 @@
       const b = document.createElement('button');
       b.textContent = w.dataset.title || w.dataset.win;
       if (w.dataset.min === '1') b.classList.add('min');
+      if (w.dataset.win === activeId && w.dataset.min !== '1' && w.style.display !== 'none') b.classList.add('act');
       b.onclick = () => {
         if (w.dataset.min === '1' || w.style.display === 'none') showWin(w.dataset.win);
         else focusWin(w);
@@ -50,7 +51,22 @@
     tb.appendChild(rb);
   }
 
-  function focusWin(w) { w.style.zIndex = ++z; }
+  function focusWin(w) {
+    w.style.zIndex = ++z;
+    activeId = w.dataset.win || '';
+    renderTaskbar();
+  }
+  function clampBox(w) {
+    const desk = document.getElementById('desk');
+    if (!desk || w.classList.contains('max')) return;
+    const dw = desk.clientWidth || 960, dh = desk.clientHeight || 680;
+    const ww = Math.min(Math.max(240, w.offsetWidth), dw);
+    const hh = Math.min(Math.max(140, w.offsetHeight), dh);
+    const lx = Math.max(0, Math.min(w.offsetLeft, Math.max(0, dw - ww)));
+    const ty = Math.max(0, Math.min(w.offsetTop, Math.max(0, dh - hh)));
+    w.style.width = ww + 'px'; w.style.height = hh + 'px';
+    w.style.left = lx + 'px'; w.style.top = ty + 'px';
+  }
   function showWin(id) {
     const w = document.getElementById('w-' + id);
     if (!w) return;
@@ -133,26 +149,60 @@
       const h = w.querySelector('.wh');
       if (h) h.onmousedown = e => {
         if (e.target.tagName === 'BUTTON' || w.classList.contains('max')) return;
+        e.preventDefault();
+        document.body.classList.add('dragging');
         const ox = e.clientX - w.offsetLeft, oy = e.clientY - w.offsetTop;
-        const mv = ev => { w.style.left = Math.max(0, ev.clientX - ox) + 'px'; w.style.top = Math.max(0, ev.clientY - oy) + 'px'; };
-        const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); saveLayout(); };
+        const mv = ev => {
+          const desk = document.getElementById('desk');
+          const dw = desk ? desk.clientWidth : 960, dh = desk ? desk.clientHeight : 680;
+          const mx = Math.max(0, dw - w.offsetWidth), my = Math.max(0, dh - w.offsetHeight);
+          w.style.left = Math.max(0, Math.min(ev.clientX - ox, mx)) + 'px';
+          w.style.top = Math.max(0, Math.min(ev.clientY - oy, my)) + 'px';
+        };
+        const up = () => {
+          document.body.classList.remove('dragging');
+          document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); saveLayout();
+        };
         document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
       };
       const rz = document.createElement('div');
       rz.className = 'rz';
       rz.onmousedown = e => {
-        e.stopPropagation();
+        if (w.classList.contains('max')) return;
+        e.stopPropagation(); e.preventDefault();
+        document.body.classList.add('dragging');
         const sx = e.clientX, sy = e.clientY, sw = w.offsetWidth, sh = w.offsetHeight;
-        const mv = ev => { w.style.width = Math.max(240, sw + ev.clientX - sx) + 'px'; w.style.height = Math.max(140, sh + ev.clientY - sy) + 'px'; };
-        const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); saveLayout(); };
+        const mv = ev => {
+          const desk = document.getElementById('desk');
+          const maxW = desk ? Math.max(240, desk.clientWidth - w.offsetLeft) : 1200;
+          const maxH = desk ? Math.max(140, desk.clientHeight - w.offsetTop) : 900;
+          w.style.width = Math.max(240, Math.min(sw + ev.clientX - sx, maxW)) + 'px';
+          w.style.height = Math.max(140, Math.min(sh + ev.clientY - sy, maxH)) + 'px';
+        };
+        const up = () => {
+          document.body.classList.remove('dragging');
+          document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); saveLayout();
+        };
         document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
       };
       w.appendChild(rz);
+      if (w.style.display !== 'none') clampBox(w);
     });
     document.addEventListener('keydown', e => {
+      const auth = document.getElementById('auth');
+      if (e.key === 'Escape') {
+        const pv = document.getElementById('prev');
+        if (pv && pv.style.display === 'flex') pv.style.display = 'none';
+        closePalette();
+        return;
+      }
+      if (auth && auth.style.display === 'flex') return;
       if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.code === 'Space')) {
         e.preventDefault(); openPalette();
       }
+    });
+    window.addEventListener('resize', () => {
+      document.querySelectorAll('.win[data-win]').forEach(w => { if (w.style.display !== 'none') clampBox(w); });
     });
     document.getElementById('palette').addEventListener('click', e => { if (e.target.id === 'palette') closePalette(); });
     renderTaskbar();

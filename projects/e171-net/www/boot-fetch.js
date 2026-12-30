@@ -51,13 +51,19 @@
   }
 
   function getCapInfo(loc, secureFlag) {
+    loc = loc || (root && root.location) || {};
     const secure = secureFlag !== undefined ? !!secureFlag : !!(root && root.isSecureContext);
-    const origin = (loc && loc.origin) || (root && root.location && root.location.origin) || '';
+    const origin = loc.origin || '';
+    const proto = loc.protocol || '';
+    const isHttps = proto === 'https:' || origin.startsWith('https://');
+    let label = 'HTTP (insecure)';
+    if (isHttps) label = 'HTTPS';
+    else if (secure) label = 'HTTP (localhost)';
     return {
-      secure, origin,
-      label: secure ? 'HTTPS Secure Context' : 'HTTP Local (no WebGPU/SW)',
-      hint: secure ? 'Clipboard, Crypto, and local AI APIs enabled.' :
-        'Open via Tailscale HTTPS or allow origin in chrome://flags/#unsafely-treat-insecure-origin-as-secure'
+      secure, isHttps, origin, label,
+      hint: isHttps ? 'HTTPS Secure Context — Clipboard, Crypto, and local AI APIs enabled.' :
+        secure ? 'Plain HTTP on localhost/loopback — browser treats it as Secure Context (likely SSH tunnel).' :
+        'Plain HTTP non-localhost — WebGPU/SW/Clipboard restricted. Use Tailscale HTTPS or chrome://flags/#unsafely-treat-insecure-origin-as-secure'
     };
   }
 

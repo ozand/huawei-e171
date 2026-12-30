@@ -39,7 +39,14 @@ test('loadState classifies found, absent, and unreachable', async () => {
   assert.equal((await mk(async () => ({ ok: false, status: 404, headers: { get: () => null } }))('/x', { tries: 1 })).state, 'unreachable');
 });
 
-test('getCapInfo distinguishes HTTPS vs HTTP', () => {
-  assert.equal(getCapInfo({ origin: 'https://x.ts.net:8443' }, true).secure, true);
-  assert.equal(getCapInfo({ origin: 'http://e171.local' }, false).secure, false);
+test('getCapInfo distinguishes HTTPS, HTTP localhost, and HTTP insecure', () => {
+  const h = getCapInfo({ origin: 'https://x.ts.net:8443', protocol: 'https:' }, true);
+  assert.equal(h.label, 'HTTPS');
+  assert.equal(h.isHttps, true);
+  const lh = getCapInfo({ origin: 'http://127.0.0.1:18080', protocol: 'http:' }, true);
+  assert.equal(lh.label, 'HTTP (localhost)');
+  assert.equal(lh.isHttps, false);
+  const inc = getCapInfo({ origin: 'http://e171.local', protocol: 'http:' }, false);
+  assert.equal(inc.label, 'HTTP (insecure)');
+  assert.equal(inc.secure, false);
 });
