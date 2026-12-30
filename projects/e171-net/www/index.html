@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Huawei E171 OS — Direct USB-ECM</title>
+<style>
+:root{--bar:#1c141d;--dock:rgba(28,20,29,.88);--win:#222029;--hdr:#332d3b;--bd:#4c4357;--fg:#f2eef5;--mut:#aca3b5;--acc:#e95420;--ok:#38b44a;--err:#df382c}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--fg);background:radial-gradient(circle at 20% 20%,#77216f,#3c1638 45%,#1d1120 100%)}
+#top{height:28px;background:var(--bar);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px;border-bottom:1px solid #000}
+#top .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+#dock{position:fixed;left:0;top:28px;bottom:0;width:62px;background:var(--dock);border-right:1px solid #000;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0;z-index:20}
+#dock button{width:44px;height:44px;border-radius:10px;border:1px solid var(--bd);background:#2d2635;color:var(--fg);font-size:19px;cursor:pointer;position:relative}
+#dock button:hover{background:#40354b;border-color:var(--acc)}
+#desk{position:fixed;left:62px;top:28px;right:0;bottom:0}
+.win{position:absolute;background:var(--win);border:1px solid var(--bd);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;min-width:260px;min-height:150px}
+.wh{height:32px;background:var(--hdr);display:flex;align-items:center;justify-content:space-between;padding:0 10px;cursor:move;user-select:none;font-weight:600;border-bottom:1px solid #000}
+.wh button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px;padding:0 4px}.wh button:hover{color:#fff}
+.wb{padding:10px;overflow:auto;flex:1}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.kv div:nth-child(odd){color:var(--mut)}
+pre{margin:8px 0 0;background:#141219;border:1px solid var(--bd);border-radius:6px;padding:8px;font:12px/1.38 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+input,button.btn{background:#17141d;border:1px solid var(--bd);color:var(--fg);border-radius:6px;padding:6px 8px;font:inherit}
+input{flex:1;min-width:140px}button.btn{background:#3a3145;cursor:pointer}button.btn:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.dng{background:#7b2220;border-color:var(--err);color:#fff}
+.fl{list-style:none;margin:0;padding:0;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.fl li{display:flex;justify-content:space-between;padding:4px 6px;border-bottom:1px solid #2e2936;cursor:pointer}
+.fl li:hover{background:#2d2638}.tag{color:var(--mut);font-size:11px}
+</style>
+</head>
+<body>
+<div id="top">
+  <div><span class="dot" id="ld"></span><b>Huawei E171 OS</b> · USB CDC-ECM (<span id="hostip">usb0</span>)</div>
+  <div id="clock"></div>
+</div>
+<div id="dock">
+  <button title="System Status" onclick="show('status')">📊</button>
+  <button title="Terminal / Exec" onclick="show('term')">💻</button>
+  <button title="Files (microSD / tmp)" onclick="show('files')">📁</button>
+  <button title="Runtimes &amp; DSP" onclick="show('rt')">⚡</button>
+  <button title="Reboot to 12d1:1436" onclick="rebootModem()" style="margin-top:auto">⏻</button>
+</div>
+<div id="desk">
+  <div class="win" id="w-status" style="left:18px;top:18px;width:360px;height:255px">
+    <div class="wh"><span>System Status</span><button onclick="hide('status')">×</button></div>
+    <div class="wb"><div class="kv" id="st">Loading…</div><div class="row" style="margin-top:10px"><button class="btn" onclick="refreshStatus()">Refresh</button></div></div>
+  </div>
+  <div class="win" id="w-term" style="left:398px;top:18px;width:520px;height:320px">
+    <div class="wh"><span>Terminal / Exec</span><button onclick="hide('term')">×</button></div>
+    <div class="wb">
+      <div class="row"><input id="cmd" value="uname -a; df -h" onkeydown="if(event.key==='Enter')runCmd()"><button class="btn pri" onclick="runCmd()">Run</button></div>
+      <pre id="tout">Direct HTTP execution on Huawei E171 (Linux 6.1.119)</pre>
+    </div>
+  </div>
+  <div class="win" id="w-files" style="left:18px;top:292px;width:360px;height:285px">
+    <div class="wh"><span>Files</span><button onclick="hide('files')">×</button></div>
+    <div class="wb">
+      <div class="row">
+        <input id="fpath" value="/runtimes" onkeydown="if(event.key==='Enter')loadFiles()">
+        <button class="btn" onclick="loadFiles()">Go</button>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="go('/')">/</button>
+        <button class="btn" onclick="go('/runtimes')">/runtimes</button>
+        <button class="btn" onclick="go('/tmp')">/tmp</button>
+        <button class="btn" onclick="go('/mnt')">/mnt</button>
+      </div>
+      <ul class="fl" id="fl"></ul>
+    </div>
+  </div>
+  <div class="win" id="w-rt" style="left:398px;top:358px;width:520px;height:219px">
+    <div class="wh"><span>On-Device Runtimes &amp; ARMv5TE DSP</span><button onclick="hide('rt')">×</button></div>
+    <div class="wb">
+      <div class="row">
+        <button class="btn pri" onclick="quick('/runtimes/kissfft-q15')">DSP FFT (Q15)</button>
+        <button class="btn" onclick="quick('/runtimes/e171-rust-probe info')">Rust Probe</button>
+        <button class="btn" onclick="quick('/bin/micropython -c print(6*7)')">MicroPython</button>
+        <button class="btn dng" onclick="rebootModem()">Reboot Modem</button>
+      </div>
+      <pre id="rout">Click a runtime button to execute directly on ARM926EJ-S.</pre>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let z=10;
+document.querySelectorAll('.win').forEach(w=>{
+  w.onmousedown=()=>w.style.zIndex=++z;
+  const h=w.querySelector('.wh');
+  h.onmousedown=e=>{
+    if(e.target.tagName==='BUTTON')return;
+    w.style.zIndex=++z;
+    const ox=e.clientX-w.offsetLeft,oy=e.clientY-w.offsetTop;
+    const mv=ev=>{w.style.left=Math.max(0,ev.clientX-ox)+'px';w.style.top=Math.max(0,ev.clientY-oy)+'px'};
+    const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up)};
+    document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+  };
+});
+function show(id){const w=$('w-'+id);w.style.display='flex';w.style.zIndex=++z}
+function hide(id){$('w-'+id).style.display='none'}
+function go(p){$('fpath').value=p;loadFiles()}
+async function refreshStatus(){
+  try{
+    const r=await fetch('/api/status');const s=await r.json();
+    $('ld').style.background='#38b44a';
+    $('st').innerHTML=`<div>Kernel</div><div>${s.kernel} (${s.arch})</div><div>Uptime</div><div>${s.uptime_s} s (load ${s.load})</div><div>RAM Free</div><div>${s.mem_free_kb} / ${s.mem_total_kb} KiB</div><div>RAM Avail</div><div>${s.mem_avail_kb} KiB</div><div>microSD</div><div>${s.sd_ok?'mounted (/mnt ro)':'absent'}</div><div>Alignment</div><div>${s.alignment}</div><div>usb0 RX</div><div>${s.usb0.rx_bytes} B (${s.usb0.rx_pkts} pkts)</div><div>usb0 TX</div><div>${s.usb0.tx_bytes} B (${s.usb0.tx_pkts} pkts)</div>`;
+  }catch(e){$('ld').style.background='#df382c'}
+}
+async function runCmd(){
+  const c=$('cmd').value;$('tout').textContent='Running…';
+  const r=await fetch('/api/exec',{method:'POST',body:c});
+  const j=await r.json();
+  $('tout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`;
+}
+async function quick(c){
+  $('rout').textContent='Running '+c+'…';
+  const r=await fetch('/api/exec',{method:'POST',body:c});
+  const j=await r.json();
+  $('rout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`;
+}
+async function loadFiles(){
+  const p=$('fpath').value||'/';
+  const r=await fetch('/api/files?path='+encodeURIComponent(p));
+  const j=await r.json();const ul=$('fl');ul.innerHTML='';
+  if(!j.entries){ul.innerHTML=`<li>${j.error||'error'}</li>`;return}
+  j.entries.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name)).forEach(e=>{
+    const li=document.createElement('li');
+    const np=(p==='/'?'':p)+'/'+e.name;
+    li.innerHTML=`<span>${e.dir?'📁':'📄'} ${e.name}</span><span class="tag">${e.dir?'dir':e.size+' B'}</span>`;
+    li.onclick=()=>{if(e.dir)go(np);else window.open('/api/file?path='+encodeURIComponent(np),'_blank')};
+    ul.appendChild(li);
+  });
+}
+async function rebootModem(){
+  if(!confirm('Reboot Huawei E171 back to stock modem mode (12d1:1436)?'))return;
+  await fetch('/api/reboot',{method:'POST'});
+  $('tout').textContent='Rebooting back to 12d1:1436…';
+}
+setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
+$('hostip').textContent=location.host||'169.254.7.2';
+refreshStatus();loadFiles();setInterval(refreshStatus,5000);
+</script>
+</body>
+</html>
