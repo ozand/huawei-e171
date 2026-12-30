@@ -838,6 +838,42 @@ static int run_bench(const char *mode_s, const char *preset, int iters) {
     return 0;
 }
 
+/* Lowercase ASCII + UTF-8 Cyrillic words (skipping tokens containing "::" like SE::Google). */
+static void lowercase_utf8_prompt(char *dst, const char *src, size_t cap) {
+    size_t j = 0;
+    const unsigned char *p = (const unsigned char *)src;
+    while (*p && j + 1 < cap) {
+        if (*p == ' ' || *p == '\t') {
+            dst[j++] = (char)*p++;
+            continue;
+        }
+        const unsigned char *tok_start = p;
+        int has_ns = 0;
+        while (*p && *p != ' ' && *p != '\t') {
+            if (p[0] == ':' && p[1] == ':') has_ns = 1;
+            p++;
+        }
+        for (const unsigned char *q = tok_start; q < p && j + 1 < cap; ) {
+            if (!has_ns && q[0] >= 'A' && q[0] <= 'Z') {
+                dst[j++] = (char)(q[0] + 32);
+                q++;
+            } else if (!has_ns && q + 1 < p && q[0] == 0xD0 && q[1] == 0x81 && j + 2 < cap) {
+                dst[j++] = (char)0xD1; dst[j++] = (char)0x91; /* Ё -> ё */
+                q += 2;
+            } else if (!has_ns && q + 1 < p && q[0] == 0xD0 && q[1] >= 0x90 && q[1] <= 0x9F && j + 2 < cap) {
+                dst[j++] = (char)0xD0; dst[j++] = (char)(q[1] + 0x20); /* А..П -> а..п */
+                q += 2;
+            } else if (!has_ns && q + 1 < p && q[0] == 0xD0 && q[1] >= 0xA0 && q[1] <= 0xAF && j + 2 < cap) {
+                dst[j++] = (char)0xD1; dst[j++] = (char)(q[1] - 0x20); /* Р..Я -> р..я */
+                q += 2;
+            } else {
+                dst[j++] = (char)*q++;
+            }
+        }
+    }
+    dst[j] = '\0';
+}
+
 static int run_gen(const char *model_path, const char *emb_s, const char *tok_path,
                    const char *prompt, int max_new) {
     const char *emb_path = strcmp(emb_s, "-") == 0 ? NULL : emb_s;
@@ -853,8 +889,10 @@ static int run_gen(const char *model_path, const char *emb_s, const char *tok_pa
     if (alloc_state(&m, &s) != 0) {
         etok_free(&tok); free_model(&m); fprintf(stderr, "OOM\n"); return 1;
     }
+    char lowered[256];
+    lowercase_utf8_prompt(lowered, prompt, sizeof(lowered));
     char wrapped[272];
-    snprintf(wrapped, sizeof(wrapped), "U: %s\nA: ", prompt);
+    snprintf(wrapped, sizeof(wrapped), "U: %s\nA: ", lowered);
     uint32_t ids[256];
     ids[0] = ETOK_BOS;
     int n_prompt = 1 + etok_encode(&tok, wrapped, ids + 1, 250);

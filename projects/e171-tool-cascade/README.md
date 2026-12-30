@@ -47,3 +47,10 @@ End-to-end `E171 (MCPC_RUN COBS)` → `cascade_bridge.py` (`slot_extract.py`) �
   - `presets.list` requires `data.kind` ∈ `{"parser","task","config"}` (and `data.parser` when `kind="parser"`).
   - `files.list` requires `data.root` ∈ `{"queries","results"}`.
 - Added both rules in `slot_extract.py` and removed both actions from `NO_ARG_ACTIONS` in `cascade_bridge.py`; re-verified `presets.list` (all 3 kinds), `files.list` (both roots), and `tasks.get` (`success=True`).
+- Full read-only contract audit across A-Parser `1.2.4012` caught and fixed four more field names in `slot_extract.py` (unit-tested; `tasks.getBatch` also verified live):
+  - `tasks.getBatch`: requires `data.taskIds: [int, ...]` (not `taskId`).
+  - `files.readResult` / `files.writeQuery`: require `data.path` (not `data.file`).
+  - `presets.get`: requires `data.kind` ∈ `{"parser","task","config"}` + `data.preset` string.
+  - `parserTest.getState`: requires `data.uid` string.
+  - Confirmed `200 OK` no-arg: `server.ping`, `server.info`, `config.get`, `templates.getTools`, `tasks.list`, `tasks.listLogged`, `parsers.list`, `parsers.getAccounts`, `proxies.list`, `proxies.listCheckers`, `scheduler.list`.
+  - Confirmed `200 OK` `taskId`: `tasks.get`, `tasks.getConfig`, `tasks.getLogs`, `tasks.getResults`, `tasks.getResultsLink`.

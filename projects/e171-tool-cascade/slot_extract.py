@@ -93,6 +93,25 @@ def merge_slots(action: str, text: str, base_payload: dict | None = None) -> dic
     elif action == "scheduler.delete":
         if "int_id" in slots:
             data["scheduleId"] = slots["int_id"]
+    elif action == "tasks.getBatch":
+        ids = [int(x) for x in INT_RE.findall(text)]
+        if ids:
+            data["taskIds"] = ids
+    elif action == "parserTest.getState":
+        um = re.search(r"\b([A-Za-z0-9_-]{8,})\b", text)
+        if um and "::" not in um.group(1):
+            data.setdefault("uid", um.group(1))
+    elif action == "presets.get":
+        low = text.lower()
+        if "parser" in slots:
+            data.setdefault("kind", "parser")
+            data.setdefault("parser", slots["parser"])
+        elif "конфиг" in low or "config" in low:
+            data.setdefault("kind", "config")
+        else:
+            data.setdefault("kind", "task")
+        if "query" in slots:
+            data.setdefault("preset", slots["query"])
     elif action == "presets.list":
         low = text.lower()
         if "parser" in slots:
@@ -110,7 +129,7 @@ def merge_slots(action: str, text: str, base_payload: dict | None = None) -> dic
             data.setdefault("root", "results")
     elif action in ("files.readResult", "files.writeQuery"):
         if "file" in slots:
-            data["file"] = slots["file"]
+            data["path"] = slots["file"]
 
     out = {"action": action}
     if data:
