@@ -1,11 +1,13 @@
 ---
 name: embedded-linux-bringup
 description: >
-  Run disciplined, staged, RAM-only bring-up of custom code and Linux kernels on
-  legacy or undocumented embedded hardware (USB modems, ARM9/ARMv5/ARMv7 SoCs,
-  serial/DMSS/bootloader targets). Use when booting a custom kernel or bare-metal
-  marker, debugging stalled interrupts or decompression, probing unknown MMIO
-  peripherals (VIC, timers, SDCC/PL180), or recovering flaky USB/serial targets.
+  Run disciplined, staged, RAM-only bring-up and offline firmware reverse
+  engineering of custom code and Linux kernels on legacy or undocumented
+  embedded hardware (USB modems, ARM9/ARMv5/ARMv7 SoCs, serial/DMSS/bootloader
+  targets). Use when booting a custom kernel or bare-metal marker, debugging
+  stalled interrupts, decompression, or zero-returning buses (SBI/SSBI/PMIC/RF),
+  reverse-engineering OEMSBL/QCSBL/AMSS dumps in Ghidra/objdump, probing unknown
+  MMIO peripherals, or recovering flaky USB/serial targets.
 ---
 
 # embedded-linux-bringup
@@ -99,8 +101,18 @@ or static board descriptions with code execution on the target.
   retrying `mread`) in one runner module with optional CLI flags; avoid
   duplicating one-shot inline `python3 -c` snippets over SSH.
 - Avoid `podman -v /tmp:...:Z` on SELinux hosts (use a `$HOME/.cache/...` work
-  dir instead), and write local `.py` files instead of PowerShell `python -c`
-  f-strings with escaped quotes.
+  dir instead). On Windows PowerShell over SSH, pipe base64-encoded scripts
+  (`base64 -d | python3`) instead of nested quotes in `python3 -c`.
+- **Ghidra headless quirks:** never place the Ghidra project directory under a
+  dot-prefixed path (e.g., `.cache/`); use a non-dot temp dir like
+  `~/tmp_ghidra_*`, save text logs off-git, and delete the temp DB afterward.
+- **USB framing limits:** verify exact handler prefixes (`RUN <cmd>` vs
+  `RUN:<cmd>`) and `EP1 OUT` packet size (e.g., `64 B`); route longer commands
+  through the chunked buffer (`BUF_CLR`/`BUF_APP`/`RT_RUN`) instead of
+  rebuilding the kernel.
+- **Verify `05_AMSS`/ELF offsets:** always map literals with real ELF segment
+  `va_to_off` (never guessed base deltas) and scan both `BL` (`0xf800`) and
+  `BLX` (`0xe800`) Thumb veneers.
 - Build `ext3` rootfs images without `sudo` or loop mounts using
   `mke2fs -t ext3 -d <tree> -F <img>` inside the build container; always pass
   the target USB sysfs path explicitly (never trust a stale script default).
@@ -114,3 +126,50 @@ or static board descriptions with code execution on the target.
   (`zImage`, `.dtb`, `.bin`, `.o`).
 - Label every claim accurately (`verified`, `measured`, `reported`, `hypothesis`)
   and do not close hardware stages when a physical prerequisite is missing.
+- When multiple sessions share a repo, check `git status --short` before
+  editing, stage files by explicit path, and never revert or overwrite another
+  session's uncommitted work.
+
+## 7. Offline firmware RE ladder (missing datasheets or `0x00` bus reads)
+
+Before declaring an undocumented peripheral or bus blocked, walk this cheapest-first
+ladder (stopping as soon as the evidence decides the question):
+
+1. **Full pass on small bootloaders first** (`QCSBL`, `OEMSBL`) — they are far
+   smaller than `AMSS`. Trace callers *before* the bus driver to capture exact
+   `TLMM`/`GPIO`, clock, and `PMIC` setup.
+2. **Verify raw instruction bytes** (Thumb vs ARM) for `CMD` opcode, register
+   shift, `RD_DATA` byte lane (`[7:0]` vs `[23:16]`), `BUSY`/`DONE` offsets, and
+   `clear -> CMD -> DONE` order. Run an **instrumented single-read probe** with
+   no trailing write: log `DONE` *immediately* after clear, poll count `k`, and
+   the **full 32-bit `RD_DATA`** to separate stale/premature `DONE` from genuine
+   `0x00` sampling.
+3. **Trace full init sequences & diff MMIO writes** — finish decompiling
+   `clk_regime_init`, `TLMM` init, and `sbi_init -> pm_sbi_init` (or run
+   Unicorn emulation with MMIO write-logging hooks), then diff every
+   `(addr, mask, value)` write against a live RO MMIO snapshot.
+4. **Live stock-FW snapshot (`DIAG` memory peek)** — when allowed, read the
+   exact same `CLK_REGIME`/`TLMM`/bus registers while stock firmware is running
+   and compare word-for-word against the Linux snapshot.
+5. **Cross-SoC open-source reference** — check related Qualcomm/ARM trees (`lk`,
+   older `msm-2.6.x` `ssbi.c`/headers) to hypothesize bit meanings (e.g., `BUSY`
+   status bits or `CFG` fields); verify every bit against target disassembly
+   and never treat cross-SoC names as proof.
+6. **Fix the boundary honestly** — if all safe firmware-grounded hypotheses
+   fail, stop blind register pokes. Keep radio/power on stock firmware if
+   dual-mode covers the goal, or note that confirming physical signal transitions
+   requires a logic analyzer/oscilloscope on the test pad.
+
+## 8. Autonomous execution (WSJF / KISS / HADI — do not stall)
+
+- Complete authorized, reversible, read-only, offline, and host-check steps
+  **end-to-end without pausing to ask "should I continue?"**.
+- Prioritize tasks and hypotheses by **WSJF** (highest information gain per
+  unit effort first). Drop low-value detours (**YAGNI / KISS / DRY**).
+- On any unexpected failure or error, run a compact **HADI loop** (Hypothesis ->
+  smallest safe Action -> Data -> Insight) and check project `kb/lessons/`
+  before retrying.
+- Pause and ask **only** at hard boundaries: irreversible actions outside the
+  explicitly authorized target, missing credentials/hardware access, ambiguous
+  user intent, or explicit policy gates (e.g., `git push` when prohibited
+  without explicit request).
