@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "e171_moe_format.h"
+#include "e171_tok.h"
 
 #include <fcntl.h>
 #include <stdint.h>
@@ -12,6 +13,7 @@
 /* ---- Fixed-point primitives (zero float, zero libm) ---- */
 
 static int8_t BITNET_LUT[256][4];
+static int8_t BITNET5_LUT[256][5];
 
 static void init_bitnet_lut(void) {
     static const int8_t map[4] = {0, 1, 0, -1};
@@ -20,6 +22,12 @@ static void init_bitnet_lut(void) {
         BITNET_LUT[b][1] = map[(b >> 2) & 3];
         BITNET_LUT[b][2] = map[(b >> 4) & 3];
         BITNET_LUT[b][3] = map[(b >> 6) & 3];
+        if (b < 243) {
+            int v = b;
+            for (int k = 0; k < 5; k++) { BITNET5_LUT[b][k] = (int8_t)((v % 3) - 1); v /= 3; }
+        } else {
+            for (int k = 0; k < 5; k++) BITNET5_LUT[b][k] = 0;
+        }
     }
 }
 
@@ -124,6 +132,33 @@ static void build_tmac_lut_4(int16_t *lut, int32_t x0, int32_t x1, int32_t x2, i
             }
         }
     }
+}
+
+/* Base-3: 5 trits/byte (3^5 = 243 <= 256), digit d = w + 1 -> {-x, 0, +x} */
+static void build_tmac_lut_5(int16_t *lut, int32_t x0, int32_t x1, int32_t x2,
+                             int32_t x3, int32_t x4) {
+    int32_t v0[3] = {-x0, 0, x0};
+    int32_t v1[3] = {-x1, 0, x1};
+    int32_t v2[3] = {-x2, 0, x2};
+    int32_t v3[3] = {-x3, 0, x3};
+    int32_t v4[3] = {-x4, 0, x4};
+    int idx = 0;
+    for (int e = 0; e < 3; e++) {
+        int32_t s4 = v4[e];
+        for (int d = 0; d < 3; d++) {
+            int32_t s34 = s4 + v3[d];
+            for (int c = 0; c < 3; c++) {
+                int32_t s234 = s34 + v2[c];
+                for (int b = 0; b < 3; b++) {
+                    int32_t s1234 = s234 + v1[b];
+                    lut[idx++] = (int16_t)(s1234 + v0[0]);
+                    lut[idx++] = (int16_t)(s1234 + v0[1]);
+                    lut[idx++] = (int16_t)(s1234 + v0[2]);
+                }
+            }
+        }
+    }
+    for (; idx < 256; idx++) lut[idx] = 0;
 }
 
 /* ---- Structures ---- */
@@ -386,7 +421,65 @@ static void matmul_bitnet_tmac(int32_t *out, const int8_t *xq, int32_t xs, const
     }
 }
 
+static void matmul_bitnet_t5_tmac(int32_t *out, const int8_t *xq, int32_t xs, const LinearW *l) {
+    uint32_t n_groups = (l->in_dim + 4u) / 5u;
+    uint32_t aligned = (((uintptr_t)l->data & 3u) == 0u) && ((l->stride_bytes & 3u) == 0u);
+    for (uint32_t g0 = 0; g0 < n_groups; g0 += TMAC_TILE_GROUPS) {
+        uint32_t ng = n_groups - g0;
+        if (ng > TMAC_TILE_GROUPS) ng = TMAC_TILE_GROUPS;
+        for (uint32_t k = 0; k < ng; k++) {
+            uint32_t base = (g0 + k) * 5u;
+            int32_t x0 = (base + 0 < l->in_dim) ? xq[base + 0] : 0;
+            int32_t x1 = (base + 1 < l->in_dim) ? xq[base + 1] : 0;
+            int32_t x2 = (base + 2 < l->in_dim) ? xq[base + 2] : 0;
+            int32_t x3 = (base + 3 < l->in_dim) ? xq[base + 3] : 0;
+            int32_t x4 = (base + 4 < l->in_dim) ? xq[base + 4] : 0;
+            build_tmac_lut_5(TMAC_LUT[k], x0, x1, x2, x3, x4);
+        }
+        int first_tile = (g0 == 0);
+        for (uint32_t r = 0; r < l->out_dim; r++) {
+            const uint8_t *wrow = l->data + (size_t)r * l->stride_bytes + g0;
+            int32_t acc = first_tile ? 0 : out[r];
+            uint32_t k = 0;
+            if (aligned) {
+                const uint32_t *w32 = (const uint32_t *)wrow;
+                for (; k + 3u < ng; k += 4u) {
+                    uint32_t w4 = w32[k >> 2];
+                    acc += TMAC_LUT[k + 0][w4 & 0xFFu]
+                         + TMAC_LUT[k + 1][(w4 >> 8) & 0xFFu]
+                         + TMAC_LUT[k + 2][(w4 >> 16) & 0xFFu]
+                         + TMAC_LUT[k + 3][w4 >> 24];
+                }
+            }
+            for (; k < ng; k++) acc += TMAC_LUT[k][wrow[k]];
+            out[r] = acc;
+        }
+    }
+    for (uint32_t r = 0; r < l->out_dim; r++) {
+        out[r] = mul_q16_pair(out[r], l->row_scale_q16[r], xs);
+    }
+}
+
 static void matmul_per_row(int32_t *out, const int8_t *xq, int32_t xs, const LinearW *l) {
+    if (l->mode == EMOE_MODE_BITNET_T5) {
+        if (l->out_dim >= 16u && l->in_dim >= 10u) {
+            matmul_bitnet_t5_tmac(out, xq, xs, l);
+            return;
+        }
+        for (uint32_t r = 0; r < l->out_dim; r++) {
+            int32_t acc = 0;
+            const uint8_t *wrow = l->data + (size_t)r * l->stride_bytes;
+            uint32_t n_groups = (l->in_dim + 4u) / 5u;
+            uint32_t idx = 0;
+            for (uint32_t g = 0; g < n_groups; g++, idx += 5u) {
+                const int8_t *w = BITNET5_LUT[wrow[g]];
+                for (uint32_t k = 0; k < 5u && idx + k < l->in_dim; k++)
+                    acc += w[k] * xq[idx + k];
+            }
+            out[r] = mul_q16_pair(acc, l->row_scale_q16[r], xs);
+        }
+        return;
+    }
     if (l->mode == EMOE_MODE_BITNET) {
         if (l->out_dim >= 16u && l->in_dim >= 8u) {
             matmul_bitnet_tmac(out, xq, xs, l);
@@ -619,19 +712,29 @@ static long read_mem_kb(const char *key) {
     return val;
 }
 
+static uint32_t linear_stride_bytes(uint32_t in_d, uint32_t mode) {
+    if (mode == EMOE_MODE_BITNET_T5) return (((in_d + 4u) / 5u) + 3u) & ~3u;
+    if (mode == EMOE_MODE_BITNET)    return ((in_d + 15u) & ~15u) >> 2;
+    return (in_d + 3u) & ~3u;
+}
+
 static size_t synth_linear_bytes(uint32_t in_d, uint32_t out_d, uint32_t mode) {
-    uint32_t st = (mode == EMOE_MODE_BITNET) ? (((in_d + 15u) & ~15u) >> 2) : ((in_d + 3u) & ~3u);
+    uint32_t st = linear_stride_bytes(in_d, mode);
     return (size_t)out_d * 4u + (size_t)out_d * st;
 }
 
 static void init_synth_linear(uint8_t **p, uint32_t in_d, uint32_t out_d, uint32_t mode, LinearW *l) {
-    uint32_t st = (mode == EMOE_MODE_BITNET) ? (((in_d + 15u) & ~15u) >> 2) : ((in_d + 3u) & ~3u);
+    uint32_t st = linear_stride_bytes(in_d, mode);
     l->in_dim = in_d; l->out_dim = out_d; l->mode = mode; l->stride_bytes = st;
     int32_t *sc = (int32_t *)(*p); *p += (size_t)out_d * 4u;
     uint8_t *db = *p; *p += (size_t)out_d * st;
     for (uint32_t r = 0; r < out_d; r++) sc[r] = 1024 + (int32_t)(r & 255u);
     /* Non-zero deterministic pattern forces physical page commit */
-    for (size_t i = 0; i < (size_t)out_d * st; i++) db[i] = (uint8_t)((mode == EMOE_MODE_BITNET) ? 0x51u : (uint8_t)((i * 37u + 13u) & 0x7Fu));
+    for (size_t i = 0; i < (size_t)out_d * st; i++) {
+        if (mode == EMOE_MODE_BITNET_T5) db[i] = (uint8_t)(i % 243u);
+        else if (mode == EMOE_MODE_BITNET) db[i] = 0x51u;
+        else db[i] = (uint8_t)((i * 37u + 13u) & 0x7Fu);
+    }
     l->row_scale_q16 = sc;
     l->data = db;
 }
@@ -662,7 +765,9 @@ static int run_sd_bench(const char *path, uint32_t row_bytes, int iters) {
 }
 
 static int run_bench(const char *mode_s, const char *preset, int iters) {
-    uint32_t mode = (strcmp(mode_s, "bitnet") == 0) ? EMOE_MODE_BITNET : EMOE_MODE_INT8;
+    uint32_t mode = EMOE_MODE_INT8;
+    if (strcmp(mode_s, "bitnet5") == 0) mode = EMOE_MODE_BITNET_T5;
+    else if (strcmp(mode_s, "bitnet") == 0) mode = EMOE_MODE_BITNET;
     uint32_t d = 192, hd = 192, nl = 4, nh = 6, nkvh = 2, ne = 4, vs = 2048;
     if (strcmp(preset, "6m") == 0) { d = 256; hd = 384; nl = 4; nh = 8; nkvh = 2; ne = 4; vs = 4096; }
     else if (strcmp(preset, "15m") == 0) { d = 256; hd = 512; nl = 6; nh = 8; nkvh = 2; ne = 6; vs = 4096; }
@@ -733,7 +838,64 @@ static int run_bench(const char *mode_s, const char *preset, int iters) {
     return 0;
 }
 
+static int run_gen(const char *model_path, const char *emb_s, const char *tok_path,
+                   const char *prompt, int max_new) {
+    const char *emb_path = strcmp(emb_s, "-") == 0 ? NULL : emb_s;
+    MoeModel m;
+    if (load_model(model_path, emb_path, &m) != 0) {
+        fprintf(stderr, "Failed to load model %s\n", model_path); return 1;
+    }
+    Etok tok;
+    if (etok_load(tok_path, &tok) != 0) {
+        free_model(&m); fprintf(stderr, "Failed to load tok %s\n", tok_path); return 1;
+    }
+    RunState s;
+    if (alloc_state(&m, &s) != 0) {
+        etok_free(&tok); free_model(&m); fprintf(stderr, "OOM\n"); return 1;
+    }
+    char wrapped[256];
+    snprintf(wrapped, sizeof(wrapped), "U: %s\nA: ", prompt);
+    uint32_t ids[256];
+    ids[0] = ETOK_BOS;
+    int n_prompt = 1 + etok_encode(&tok, wrapped, ids + 1, 250);
+    if (n_prompt >= (int)m.cfg.max_seq_len) n_prompt = (int)m.cfg.max_seq_len - 1;
+
+    uint64_t t0 = now_us();
+    for (int i = 0; i < n_prompt; i++) {
+        forward_token(&m, &s, ids[i], (uint32_t)i, NULL);
+    }
+    uint64_t prefill_us = now_us() - t0;
+
+    uint8_t out_bytes[512];
+    int out_pos = 0, gen_toks = 0;
+    uint32_t pos = (uint32_t)n_prompt;
+    uint64_t t1 = now_us();
+    for (int step = 0; step < max_new && pos < m.cfg.max_seq_len; step++) {
+        uint32_t best = 0;
+        for (uint32_t v = 1; v < m.cfg.vocab_size; v++)
+            if (s.logits[v] > s.logits[best]) best = v;
+        if (best == ETOK_EOS || best == ETOK_PAD) break;
+        out_pos = etok_decode_one(&tok, best, out_bytes, out_pos, (int)sizeof(out_bytes) - 1);
+        gen_toks++;
+        if (step + 1 < max_new && pos + 1 < m.cfg.max_seq_len) {
+            forward_token(&m, &s, best, pos++, NULL);
+        }
+    }
+    uint64_t decode_us = now_us() - t1;
+    out_bytes[out_pos] = 0;
+    uint64_t per_tok = gen_toks > 0 ? (decode_us / (uint64_t)gen_toks) : 0;
+    printf("GEN=%s|PROMPT_TOKS=%d|TOKS=%d|PREFILL_US=%llu|DECODE_US=%llu|PER_TOK_US=%llu|MEM_FREE_KB=%ld\n",
+           (const char *)out_bytes, n_prompt, gen_toks,
+           (unsigned long long)prefill_us, (unsigned long long)decode_us,
+           (unsigned long long)per_tok, read_mem_kb("MemFree:"));
+    free_state(&s); etok_free(&tok); free_model(&m);
+    return 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 7 && strcmp(argv[1], "--gen") == 0) {
+        return run_gen(argv[2], argv[3], argv[4], argv[5], atoi(argv[6]));
+    }
     if (argc == 5 && strcmp(argv[1], "--bench") == 0) {
         return run_bench(argv[2], argv[3], atoi(argv[4]));
     }

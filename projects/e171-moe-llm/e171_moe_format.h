@@ -6,8 +6,9 @@
 #define EMOE_MAGIC   0x454D4F45u /* "EMOE" */
 #define EMOE_VERSION 1u
 
-#define EMOE_MODE_INT8   0u
-#define EMOE_MODE_BITNET 1u /* 2-bit ternary: 00->0, 01->+1, 11->-1 */
+#define EMOE_MODE_INT8      0u
+#define EMOE_MODE_BITNET    1u /* 2-bit ternary: 4 trits/byte (00->0, 01->+1, 11->-1) */
+#define EMOE_MODE_BITNET_T5 2u /* base-3 ternary: 5 trits/byte (1.6 b/w, d=w+1) */
 
 /* Fixed 64-byte header (16 x uint32_t, little-endian) */
 typedef struct {

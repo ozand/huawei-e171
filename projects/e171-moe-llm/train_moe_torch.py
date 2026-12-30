@@ -15,7 +15,8 @@ EMOE_MAGIC = 0x454D4F45
 EEMB_MAGIC = 0x45454D42
 VERSION = 1
 MODE_INT8 = 0
-MODE_BITNET = 1
+MODE_BITNET = 1     # 2-bit: 4 trits/byte
+MODE_BITNET_T5 = 2  # base-3: 5 trits/byte (1.6 b/w)
 
 
 def float_to_q16(val: float) -> int:
@@ -33,19 +34,26 @@ class RMSNorm(nn.Module):
 
 
 class QuantLinear(nn.Linear):
-    """Supports both INT8 QAT and BitNet b1.58 ternary QAT (per-row alpha)."""
-    def __init__(self, in_features: int, out_features: int, mode: int = MODE_INT8):
+    """Supports INT8 QAT and BitNet b1.58 ternary QAT (AbsMedian per arXiv:2407.09527)."""
+    def __init__(self, in_features: int, out_features: int, mode: int = MODE_INT8,
+                 scale_mode: str = "median"):
         super().__init__(in_features, out_features, bias=False)
         self.mode = mode
+        self.scale_mode = scale_mode
         self.quant_ratio = 1.0
+
+    def _ternary_alpha(self, w: torch.Tensor) -> torch.Tensor:
+        if self.scale_mode == "median":
+            return w.abs().median(dim=-1, keepdim=True).values.clamp_(min=1e-5)
+        return w.abs().mean(dim=-1, keepdim=True).clamp_(min=1e-5)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if self.quant_ratio <= 0.0:
             return F.linear(x, self.weight)
         xs = 127.0 / x.abs().amax(dim=-1, keepdim=True).clamp_(min=1e-5)
         xq = (x * xs).round().clamp_(-127, 127) / xs
-        if self.mode == MODE_BITNET:
-            alpha = self.weight.abs().mean(dim=-1, keepdim=True).clamp_(min=1e-5)
+        if self.mode in (MODE_BITNET, MODE_BITNET_T5):
+            alpha = self._ternary_alpha(self.weight)
             wq = (self.weight / alpha).round().clamp_(-1, 1) * alpha
         else:
             ws = 127.0 / self.weight.abs().amax(dim=-1, keepdim=True).clamp_(min=1e-5)
@@ -151,14 +159,20 @@ def _pack_linear(mod: QuantLinear) -> bytes:
     w = mod.weight.detach().float().cpu()
     out_d, in_d = w.shape
     mode = mod.mode
-    stride = (((in_d + 15) & ~15) // 4) if mode == MODE_BITNET else ((in_d + 3) & ~3)
+    if mode == MODE_BITNET_T5:
+        stride = (((in_d + 4) // 5) + 3) & ~3
+    elif mode == MODE_BITNET:
+        stride = ((in_d + 15) & ~15) // 4
+    else:
+        stride = (in_d + 3) & ~3
     buf = bytearray(struct.pack("<4I", in_d, out_d, mode, stride))
     scales = []
     rows = []
     for r in range(out_d):
         row = w[r]
-        if mode == MODE_BITNET:
-            sc = max(float(row.abs().mean().item()), 1e-8)
+        if mode in (MODE_BITNET, MODE_BITNET_T5):
+            raw_sc = row.abs().median().item() if mod.scale_mode == "median" else row.abs().mean().item()
+            sc = max(float(raw_sc), 1e-8)
             q = (row / sc).round().clamp(-1, 1).to(torch.int8).tolist()
         else:
             sc = max(float(row.abs().max().item()) / 127.0, 1e-8)
@@ -168,7 +182,18 @@ def _pack_linear(mod: QuantLinear) -> bytes:
     buf += struct.pack(f"<{out_d}i", *scales)
     for q in rows:
         rb = bytearray(stride)
-        if mode == MODE_BITNET:
+        if mode == MODE_BITNET_T5:
+            n_groups = (in_d + 4) // 5
+            for g in range(n_groups):
+                b = 0
+                mult = 1
+                for k in range(5):
+                    idx = g * 5 + k
+                    d = (q[idx] + 1) if idx < in_d else 1
+                    b += d * mult
+                    mult *= 3
+                rb[g] = b
+        elif mode == MODE_BITNET:
             for i, v in enumerate(q):
                 rb[i // 4] |= (3 if v == -1 else (1 if v == 1 else 0)) << ((i % 4) * 2)
         else:

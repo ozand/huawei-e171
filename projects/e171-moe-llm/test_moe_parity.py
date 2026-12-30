@@ -12,6 +12,7 @@ EEMB_MAGIC = 0x45454D42
 VERSION = 1
 MODE_INT8 = 0
 MODE_BITNET = 1
+MODE_BITNET_T5 = 2
 
 
 def clamp_i32(v: int) -> int:
@@ -77,7 +78,9 @@ def softmax_q16(xs: list[int]) -> list[int]:
 
 def pack_linear(in_dim: int, out_dim: int, mode: int, rows, row_scales):
     buf = bytearray()
-    if mode == MODE_BITNET:
+    if mode == MODE_BITNET_T5:
+        stride = (((in_dim + 4) // 5) + 3) & ~3
+    elif mode == MODE_BITNET:
         stride = ((in_dim + 15) & ~15) // 4
     else:
         stride = (in_dim + 3) & ~3
@@ -85,7 +88,17 @@ def pack_linear(in_dim: int, out_dim: int, mode: int, rows, row_scales):
     buf += struct.pack(f"<{out_dim}i", *row_scales)
     for r in rows:
         row_b = bytearray(stride)
-        if mode == MODE_BITNET:
+        if mode == MODE_BITNET_T5:
+            n_groups = (in_dim + 4) // 5
+            for g in range(n_groups):
+                b, mult = 0, 1
+                for k in range(5):
+                    idx = g * 5 + k
+                    d = (r[idx] + 1) if idx < in_dim else 1
+                    b += d * mult
+                    mult *= 3
+                row_b[g] = b
+        elif mode == MODE_BITNET:
             for i, w in enumerate(r):
                 enc = 3 if w == -1 else (1 if w == 1 else 0)
                 row_b[i // 4] |= enc << ((i % 4) * 2)
@@ -113,7 +126,7 @@ def make_rand_model(rng: random.Random, mode: int, ext_emb: int, tied: int,
         return (rng.randint(20000, 70000), [rng.randint(-40, 40) for _ in range(dim)])
     def rand_lin(in_d, out_d, m):
         sc = [rng.randint(200, 8000) for _ in range(out_d)]
-        if m == MODE_BITNET:
+        if m in (MODE_BITNET, MODE_BITNET_T5):
             rows = [[rng.choice([-1, 0, 1]) for _ in range(in_d)] for _ in range(out_d)]
         else:
             rows = [[rng.randint(-40, 40) for _ in range(in_d)] for _ in range(out_d)]
@@ -304,3 +317,8 @@ if __name__ == "__main__":
              dim=70, hdim=73, n_layers=2, loops=1, n_h=2, n_kvh=1, n_exp=3, vocab=20, max_seq=8)
     run_case(sys.argv[1], "int8_tied_packed_wide", MODE_INT8, 0, 1, 777,
              dim=70, hdim=73, n_layers=2, loops=1, n_h=2, n_kvh=1, n_exp=3, vocab=20, max_seq=8)
+    # Base-3 (5 trits/byte) small fallback + multi-tile (>80 in_dim) odd dims
+    run_case(sys.argv[1], "bitnet_t5_small", MODE_BITNET_T5, 0, 1, 55,
+             dim=14, hdim=13, n_layers=2, loops=2, n_h=2, n_kvh=1, n_exp=3, vocab=12, max_seq=8)
+    run_case(sys.argv[1], "bitnet_t5_multitile", MODE_BITNET_T5, 1, 0, 909,
+             dim=86, hdim=83, n_layers=2, loops=1, n_h=2, n_kvh=1, n_exp=3, vocab=20, max_seq=8)
