@@ -32,8 +32,17 @@ button.dng{background:#7b2220;border-color:var(--err);color:#fff}
 </head>
 <body>
 <div id="top">
-  <div><span class="dot" id="ld"></span><b>Huawei E171 OS</b> · USB CDC-ECM (<span id="hostip">usb0</span>)</div>
-  <div id="clock"></div>
+  <div><span class="dot" id="ld"></span><b>Huawei E171 OS</b> · USB CDC-NCM (<span id="hostip">e171.local</span>)</div>
+  <div><button class="btn" style="padding:2px 8px;margin-right:10px" onclick="logout()">Lock</button><span id="clock"></span></div>
+</div>
+<div id="auth" style="display:none;position:fixed;inset:0;background:rgba(18,12,20,.92);z-index:999;align-items:center;justify-content:center">
+  <div class="win" style="position:relative;width:300px;height:auto;padding:18px;text-align:center">
+    <h3 style="margin:0 0 8px">Huawei E171 PIN</h3>
+    <p style="margin:0 0 12px;color:var(--mut);font-size:12px">Enter device PIN to unlock console APIs</p>
+    <input id="pin" type="password" placeholder="PIN" onkeydown="if(event.key==='Enter')login()" style="width:100%;margin-bottom:10px;text-align:center">
+    <button class="btn pri" style="width:100%" onclick="login()">Unlock</button>
+    <div id="aerr" style="color:var(--err);font-size:12px;margin-top:8px"></div>
+  </div>
 </div>
 <div id="dock">
   <button title="System Status" onclick="show('status')">📊</button>
@@ -101,28 +110,36 @@ document.querySelectorAll('.win').forEach(w=>{
 function show(id){const w=$('w-'+id);w.style.display='flex';w.style.zIndex=++z}
 function hide(id){$('w-'+id).style.display='none'}
 function go(p){$('fpath').value=p;loadFiles()}
+async function api(url,opts){
+  const r=await fetch(url,opts);
+  if(r.status===401){$('auth').style.display='flex';throw new Error('auth')}
+  return r;
+}
+async function login(){
+  $('aerr').textContent='';
+  const r=await fetch('/api/login',{method:'POST',body:$('pin').value});
+  if(r.ok){$('pin').value='';$('auth').style.display='none';refreshStatus();loadFiles()}
+  else{$('aerr').textContent=r.status===429?'Too many tries (15 s)':'Wrong PIN'}
+}
+async function logout(){await fetch('/api/logout',{method:'POST'});$('auth').style.display='flex'}
 async function refreshStatus(){
   try{
-    const r=await fetch('/api/status');const s=await r.json();
+    const r=await api('/api/status');const s=await r.json();
     $('ld').style.background='#38b44a';
     $('st').innerHTML=`<div>Kernel</div><div>${s.kernel} (${s.arch})</div><div>Uptime</div><div>${s.uptime_s} s (load ${s.load})</div><div>RAM Free</div><div>${s.mem_free_kb} / ${s.mem_total_kb} KiB</div><div>RAM Avail</div><div>${s.mem_avail_kb} KiB</div><div>microSD</div><div>${s.sd_ok?'mounted (/mnt ro)':'absent'}</div><div>Alignment</div><div>${s.alignment}</div><div>usb0 RX</div><div>${s.usb0.rx_bytes} B (${s.usb0.rx_pkts} pkts)</div><div>usb0 TX</div><div>${s.usb0.tx_bytes} B (${s.usb0.tx_pkts} pkts)</div>`;
   }catch(e){$('ld').style.background='#df382c'}
 }
 async function runCmd(){
   const c=$('cmd').value;$('tout').textContent='Running…';
-  const r=await fetch('/api/exec',{method:'POST',body:c});
-  const j=await r.json();
-  $('tout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`;
+  try{const r=await api('/api/exec',{method:'POST',body:c});const j=await r.json();$('tout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`}catch(e){}
 }
 async function quick(c){
   $('rout').textContent='Running '+c+'…';
-  const r=await fetch('/api/exec',{method:'POST',body:c});
-  const j=await r.json();
-  $('rout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`;
+  try{const r=await api('/api/exec',{method:'POST',body:c});const j=await r.json();$('rout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`}catch(e){}
 }
 async function loadFiles(){
   const p=$('fpath').value||'/';
-  const r=await fetch('/api/files?path='+encodeURIComponent(p));
+  let r;try{r=await api('/api/files?path='+encodeURIComponent(p))}catch(e){return}
   const j=await r.json();const ul=$('fl');ul.innerHTML='';
   if(!j.entries){ul.innerHTML=`<li>${j.error||'error'}</li>`;return}
   j.entries.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name)).forEach(e=>{
@@ -135,12 +152,13 @@ async function loadFiles(){
 }
 async function rebootModem(){
   if(!confirm('Reboot Huawei E171 back to stock modem mode (12d1:1436)?'))return;
-  await fetch('/api/reboot',{method:'POST'});
+  await api('/api/reboot',{method:'POST'});
   $('tout').textContent='Rebooting back to 12d1:1436…';
 }
 setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
-$('hostip').textContent=location.host||'169.254.7.2';
-refreshStatus();loadFiles();setInterval(refreshStatus,5000);
+$('hostip').textContent=location.host||'e171.local';
+fetch('/api/auth/state').then(r=>r.json()).then(a=>{if(a.authed){refreshStatus();loadFiles()}else $('auth').style.display='flex'});
+setInterval(()=>{if($('auth').style.display!=='flex')refreshStatus()},5000);
 </script>
 </body>
 </html>

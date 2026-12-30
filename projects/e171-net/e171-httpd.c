@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * e171-httpd: lightweight static HTTP/1.1 + micro-DHCPv4 server for Huawei E171.
+ * e171-httpd: lightweight static HTTP/1.1 + mDNS (e171.local) server for Huawei E171.
  * Runs directly inside Linux 6.1.119 on usb0 (169.254.7.2/16 link-local):
- *   - Zero-sudo plug-and-play with NetworkManager default link-local profile
+ *   - mDNS responder: e171.local -> 169.254.7.2 (UDP 224.0.0.251:5353)
+ *   - PIN / session-token auth (Cookie, Bearer, or X-E171-Pin; 401 without auth)
  *   - Offline desktop-style Web UI served from /www/index.html
- *   - REST JSON API: /api/status, /api/files, /api/file, /api/upload, /api/exec, /api/reboot
+ *   - REST JSON API: /api/auth/state, /api/login, /api/logout, /api/status,
+ *     /api/files, /api/file, /api/upload, /api/exec, /api/reboot
  */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -20,14 +24,21 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define REQ_BUF_MAX  65536
 #define OUT_BUF_MAX  32768
+#define E171_IP_BE   0x0207fea9U /* 169.254.7.2 */
 
 static int g_keep_sent = 0;
+static char g_pin[32];
+static char g_sid[33];
+static int g_auth_fails = 0;
+static time_t g_auth_lock_until = 0;
 
 static void ctl_net(const char *msg)
 {
@@ -39,14 +50,14 @@ static void ctl_net(const char *msg)
 	}
 }
 
-static void send_resp(int cfd, const char *status, const char *ctype,
-		      const void *body, size_t blen)
+static void send_resp_hdr(int cfd, const char *status, const char *ctype,
+			  const char *extra_hdr, const void *body, size_t blen)
 {
-	char hdr[320];
+	char hdr[512];
 	int hn = snprintf(hdr, sizeof(hdr),
 		"HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n"
-		"Connection: close\r\nCache-Control: no-store\r\n\r\n",
-		status, ctype, blen);
+		"%sConnection: close\r\nCache-Control: no-store\r\n\r\n",
+		status, ctype, blen, extra_hdr ? extra_hdr : "");
 	ssize_t r;
 	size_t off = 0;
 	if (hn > 0) { r = write(cfd, hdr, (size_t)hn); (void)r; }
@@ -55,6 +66,182 @@ static void send_resp(int cfd, const char *status, const char *ctype,
 		if (r <= 0) break;
 		off += (size_t)r;
 	}
+}
+
+static void send_resp(int cfd, const char *status, const char *ctype,
+		      const void *body, size_t blen)
+{
+	send_resp_hdr(cfd, status, ctype, NULL, body, blen);
+}
+
+static int ct_eq(const char *a, const char *b)
+{
+	size_t la = strlen(a), lb = strlen(b), i;
+	unsigned char diff = (unsigned char)(la != lb);
+	size_t n = la < lb ? la : lb;
+	for (i = 0; i < n; i++) diff |= (unsigned char)(a[i] ^ b[i]);
+	return diff == 0 && la > 0;
+}
+
+static void rand_hex(char *out, size_t bytes)
+{
+	static const char hx[] = "0123456789abcdef";
+	unsigned char raw[16];
+	size_t i;
+	int fd = open("/dev/urandom", O_RDONLY);
+	memset(raw, 0, sizeof(raw));
+	if (bytes > sizeof(raw)) bytes = sizeof(raw);
+	if (fd >= 0) { ssize_t r = read(fd, raw, bytes); (void)r; close(fd); }
+	else {
+		unsigned int s = (unsigned int)time(NULL) ^ (unsigned int)getpid();
+		for (i = 0; i < bytes; i++) raw[i] = (unsigned char)((s = s * 1103515245U + 12345U) >> 16);
+	}
+	for (i = 0; i < bytes; i++) {
+		out[i * 2] = hx[raw[i] >> 4];
+		out[i * 2 + 1] = hx[raw[i] & 0xf];
+	}
+	out[bytes * 2] = '\0';
+}
+
+static void auth_init(void)
+{
+	const char *sources[] = { "/etc/e171.pin", "/tmp/e171.pin", NULL };
+	int i;
+	for (i = 0; sources[i]; i++) {
+		int fd = open(sources[i], O_RDONLY);
+		if (fd >= 0) {
+			ssize_t n = read(fd, g_pin, sizeof(g_pin) - 1);
+			close(fd);
+			if (n > 0) {
+				g_pin[n] = '\0';
+				while (n > 0 && (g_pin[n - 1] == '\n' || g_pin[n - 1] == '\r' || g_pin[n - 1] == ' '))
+					g_pin[--n] = '\0';
+				if (g_pin[0]) return;
+			}
+		}
+	}
+	{
+		const char *ep = getenv("E171_PIN");
+		if (ep && ep[0]) { strncpy(g_pin, ep, sizeof(g_pin) - 1); return; }
+	}
+	{
+		unsigned char r[4] = { 0, 0, 0, 0 };
+		unsigned int v;
+		int fd = open("/dev/urandom", O_RDONLY);
+		if (fd >= 0) { ssize_t n = read(fd, r, 4); (void)n; close(fd); }
+		memcpy(&v, r, 4);
+		snprintf(g_pin, sizeof(g_pin), "%06u", v % 1000000U);
+		fd = open("/tmp/e171.pin", O_WRONLY | O_CREAT | O_TRUNC, 0600);
+		if (fd >= 0) { ssize_t n = write(fd, g_pin, strlen(g_pin)); (void)n; close(fd); }
+	}
+}
+
+static int hdr_val(const char *req, const char *name, char *out, size_t cap)
+{
+	char needle[64];
+	const char *p, *e;
+	size_t n;
+	snprintf(needle, sizeof(needle), "\r\n%s:", name);
+	p = strcasestr(req, needle);
+	if (!p) return 0;
+	p += strlen(needle);
+	while (*p == ' ' || *p == '\t') p++;
+	e = strstr(p, "\r\n");
+	n = e ? (size_t)(e - p) : strlen(p);
+	if (n >= cap) n = cap - 1;
+	memcpy(out, p, n); out[n] = '\0';
+	return 1;
+}
+
+static int is_authed(const char *req)
+{
+	char val[256], *sc;
+	if (!g_pin[0]) return 0;
+	if (hdr_val(req, "X-E171-Pin", val, sizeof(val)) && ct_eq(val, g_pin))
+		return 1;
+	if (g_sid[0] && hdr_val(req, "Authorization", val, sizeof(val)) &&
+	    !strncasecmp(val, "Bearer ", 7) && ct_eq(val + 7, g_sid))
+		return 1;
+	if (g_sid[0] && hdr_val(req, "Cookie", val, sizeof(val))) {
+		sc = strstr(val, "e171_sid=");
+		if (sc) {
+			char tok[64];
+			size_t i = 0;
+			sc += 9;
+			while (sc[i] && sc[i] != ';' && sc[i] != ' ' && i + 1 < sizeof(tok)) {
+				tok[i] = sc[i]; i++;
+			}
+			tok[i] = '\0';
+			if (ct_eq(tok, g_sid)) return 1;
+		}
+	}
+	return 0;
+}
+
+static int mdns_open(void)
+{
+	int fd, yes = 1;
+	struct sockaddr_in a;
+	struct ip_mreq mr;
+	fd = socket(AF_INET, SOCK_DGRAM, 0);
+	if (fd < 0) return -1;
+	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+	setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, "usb0", 5);
+	memset(&a, 0, sizeof(a));
+	a.sin_family = AF_INET;
+	a.sin_port = htons(5353);
+	a.sin_addr.s_addr = INADDR_ANY;
+	if (bind(fd, (struct sockaddr *)&a, sizeof(a)) < 0) { close(fd); return -1; }
+	memset(&mr, 0, sizeof(mr));
+	mr.imr_multiaddr.s_addr = inet_addr("224.0.0.251");
+	mr.imr_interface.s_addr = E171_IP_BE;
+	setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mr, sizeof(mr));
+	return fd;
+}
+
+static void mdns_handle(int mfd)
+{
+	uint8_t rx[512], tx[64];
+	struct sockaddr_in from, mcast;
+	socklen_t fl = sizeof(from);
+	ssize_t n = recvfrom(mfd, rx, sizeof(rx), MSG_DONTWAIT, (struct sockaddr *)&from, &fl);
+	uint16_t qd, qtype, qclass;
+	int pos = 12, match = 1;
+	static const uint8_t want[] = { 4,'e','1','7','1',5,'l','o','c','a','l',0 };
+	size_t i;
+
+	if (n < 12 + (ssize_t)sizeof(want) + 4) return;
+	if (rx[2] & 0x80) return; /* ignore responses */
+	qd = (uint16_t)((rx[4] << 8) | rx[5]);
+	if (qd < 1) return;
+	for (i = 0; i < sizeof(want); i++) {
+		if (tolower(rx[pos + i]) != want[i]) { match = 0; break; }
+	}
+	if (!match) return;
+	pos += (int)sizeof(want);
+	qtype = (uint16_t)((rx[pos] << 8) | rx[pos + 1]);
+	qclass = (uint16_t)((rx[pos + 2] << 8) | rx[pos + 3]);
+	if (qtype != 1 && qtype != 255) return; /* A or ANY */
+
+	memset(tx, 0, sizeof(tx));
+	tx[2] = 0x84; /* QR=1, AA=1 */
+	tx[7] = 1;    /* ANCOUNT=1 */
+	memcpy(tx + 12, want, sizeof(want));
+	pos = 12 + (int)sizeof(want);
+	tx[pos++] = 0; tx[pos++] = 1;    /* TYPE = A */
+	tx[pos++] = 0x80; tx[pos++] = 1; /* CLASS = IN + cache-flush */
+	tx[pos++] = 0; tx[pos++] = 0; tx[pos++] = 0; tx[pos++] = 120; /* TTL 120 s */
+	tx[pos++] = 0; tx[pos++] = 4;    /* RDLENGTH = 4 */
+	{ uint32_t ip = E171_IP_BE; memcpy(tx + pos, &ip, 4); pos += 4; }
+
+	if (qclass & 0x8000) {
+		sendto(mfd, tx, (size_t)pos, 0, (struct sockaddr *)&from, fl);
+	}
+	memset(&mcast, 0, sizeof(mcast));
+	mcast.sin_family = AF_INET;
+	mcast.sin_port = htons(5353);
+	mcast.sin_addr.s_addr = inet_addr("224.0.0.251");
+	sendto(mfd, tx, (size_t)pos, 0, (struct sockaddr *)&mcast, sizeof(mcast));
 }
 
 static size_t json_esc(char *dst, size_t cap, const char *src, size_t n)
@@ -377,6 +564,39 @@ static void handle_conn(int cfd)
 	if (!strcmp(method, "GET") && (!strcmp(path, "/") || !strcmp(path, "/index.html"))) {
 		if (!g_keep_sent) { ctl_net("KEEP\n"); g_keep_sent = 1; }
 		handle_file_get(cfd, "", "/www/index.html", "text/html; charset=utf-8");
+	} else if (!strcmp(method, "GET") && !strcmp(path, "/api/auth/state")) {
+		const char *b = is_authed(req) ? "{\"authed\":true}" : "{\"authed\":false}";
+		send_resp(cfd, "200 OK", "application/json", b, strlen(b));
+	} else if (!strcmp(method, "POST") && !strcmp(path, "/api/login")) {
+		char pin[32], xhdr[128], resp[96];
+		size_t pi = 0, bi = 0, bl = got - hdr_end;
+		time_t now = time(NULL);
+		if (now < g_auth_lock_until) {
+			send_resp(cfd, "429 Too Many Requests", "application/json", "{\"error\":\"cooldown\"}", 20);
+			return;
+		}
+		while (bi < bl && (body[bi] == ' ' || body[bi] == '\r' || body[bi] == '\n' || body[bi] == '\t')) bi++;
+		while (bi < bl && pi + 1 < sizeof(pin) && body[bi] != '\r' && body[bi] != '\n' && body[bi] != ' ')
+			pin[pi++] = body[bi++];
+		pin[pi] = '\0';
+		if (ct_eq(pin, g_pin)) {
+			g_auth_fails = 0;
+			rand_hex(g_sid, 16);
+			snprintf(xhdr, sizeof(xhdr), "Set-Cookie: e171_sid=%s; Path=/; HttpOnly; SameSite=Lax\r\n", g_sid);
+			snprintf(resp, sizeof(resp), "{\"ok\":true,\"token\":\"%s\"}", g_sid);
+			send_resp_hdr(cfd, "200 OK", "application/json", xhdr, resp, strlen(resp));
+		} else {
+			g_auth_fails++;
+			if (g_auth_fails >= 5) { g_auth_lock_until = now + 15; g_auth_fails = 0; }
+			usleep(500000);
+			send_resp(cfd, "401 Unauthorized", "application/json", "{\"error\":\"bad_pin\"}", 19);
+		}
+	} else if (!strcmp(method, "POST") && !strcmp(path, "/api/logout")) {
+		g_sid[0] = '\0';
+		send_resp_hdr(cfd, "200 OK", "application/json",
+			      "Set-Cookie: e171_sid=; Path=/; Max-Age=0\r\n", "{\"ok\":true}", 11);
+	} else if (!is_authed(req) && !strncmp(path, "/api/", 5)) {
+		send_resp(cfd, "401 Unauthorized", "application/json", "{\"error\":\"auth_required\"}", 25);
 	} else if (!strcmp(method, "GET") && !strcmp(path, "/api/status")) {
 		handle_status(cfd);
 	} else if (!strcmp(method, "GET") && !strcmp(path, "/api/files")) {
@@ -400,10 +620,12 @@ static void handle_conn(int cfd)
 
 int main(void)
 {
-	int sfd, yes = 1;
+	int sfd, mfd, yes = 1;
 	struct sockaddr_in a;
+	struct pollfd pfds[2];
 
 	signal(SIGPIPE, SIG_IGN);
+	auth_init();
 	sfd = socket(AF_INET, SOCK_STREAM, 0);
 	if (sfd < 0) return 1;
 	setsockopt(sfd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
@@ -413,14 +635,26 @@ int main(void)
 	a.sin_addr.s_addr = INADDR_ANY;
 	if (bind(sfd, (struct sockaddr *)&a, sizeof(a)) < 0) return 2;
 	if (listen(sfd, 8) < 0) return 3;
+	mfd = mdns_open();
 	for (;;) {
-		int cfd = accept(sfd, NULL, NULL);
-		if (cfd < 0) continue;
-		struct timeval tv = { .tv_sec = 5, .tv_usec = 0 };
-		setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-		setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-		handle_conn(cfd);
-		close(cfd);
+		int nfds = 1;
+		pfds[0].fd = sfd; pfds[0].events = POLLIN; pfds[0].revents = 0;
+		if (mfd >= 0) {
+			pfds[1].fd = mfd; pfds[1].events = POLLIN; pfds[1].revents = 0;
+			nfds = 2;
+		}
+		if (poll(pfds, (nfds_t)nfds, 1000) <= 0) continue;
+		if (mfd >= 0 && (pfds[1].revents & POLLIN)) mdns_handle(mfd);
+		if (pfds[0].revents & POLLIN) {
+			int cfd = accept(sfd, NULL, NULL);
+			if (cfd >= 0) {
+				struct timeval tv = { .tv_sec = 5, .tv_usec = 0 };
+				setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+				setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+				handle_conn(cfd);
+				close(cfd);
+			}
+		}
 	}
 	return 0;
 }
