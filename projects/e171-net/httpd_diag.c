@@ -6,12 +6,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/klog.h>
 #include <sys/time.h>
 #include <sys/utsname.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include "httpd_common.h"
 
-static unsigned long long g_prev_tot = 0, g_prev_idle = 0;
+static unsigned long long g_prev_tot = 0, g_prev_idle = 0, g_prev_ncm = 0;
 static unsigned long g_prev_rx = 0, g_prev_tx = 0;
 static struct timeval g_prev_tv = { 0, 0 };
 
@@ -62,23 +64,55 @@ void diag_handle_status(int cfd)
 	send_resp(cfd, "200 OK", "application/json", body, (size_t)n);
 }
 
-static double sample_cpu_pct(void)
+static unsigned long long read_ncm_ticks(void)
+{
+	DIR *d = opendir("/proc");
+	struct dirent *de;
+	unsigned long long sum = 0;
+	if (!d) return 0;
+	while ((de = readdir(d))) {
+		if (!isdigit((unsigned char)de->d_name[0])) continue;
+		char p[280], comm[32], st[512], *rp;
+		snprintf(p, sizeof(p), "/proc/%s/comm", de->d_name);
+		if (read_small(p, comm, sizeof(comm)) <= 0) continue;
+		trim_at(comm, 0);
+		if (strcmp(comm, "e171ncm") && strcmp(comm, "e171ecm")) continue;
+		snprintf(p, sizeof(p), "/proc/%s/stat", de->d_name);
+		if (read_small(p, st, sizeof(st)) <= 0) continue;
+		rp = strrchr(st, ')');
+		if (!rp) continue;
+		unsigned long long ut = 0, kt = 0;
+		/* After ')': state(1) ppid(2) pgrp(3) sid(4) tty(5) tpgid(6) flags(7) minf(8) cminf(9) majf(10) cmajf(11) utime(12) stime(13) */
+		if (sscanf(rp + 2, "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &ut, &kt) == 2)
+			sum += ut + kt;
+	}
+	closedir(d);
+	return sum;
+}
+
+static void sample_cpu(double *cpu_pct, double *raw_pct, double *ncm_pct)
 {
 	char line[256];
 	unsigned long long u=0, n=0, s=0, idle=0, io=0, irq=0, si=0, st=0;
-	if (read_small("/proc/stat", line, sizeof(line)) <= 0) return 0.0;
+	*cpu_pct = 0.0; *raw_pct = 0.0; *ncm_pct = 0.0;
+	if (read_small("/proc/stat", line, sizeof(line)) <= 0) return;
 	if (sscanf(line, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
-		   &u, &n, &s, &idle, &io, &irq, &si, &st) < 4) return 0.0;
+		   &u, &n, &s, &idle, &io, &irq, &si, &st) < 4) return;
 	unsigned long long idl = idle + io;
 	unsigned long long tot = u + n + s + idl + irq + si + st;
-	double pct = 0.0;
+	unsigned long long ncm = read_ncm_ticks();
 	if (g_prev_tot > 0 && tot > g_prev_tot) {
 		unsigned long long dt = tot - g_prev_tot;
 		unsigned long long di = idl >= g_prev_idle ? idl - g_prev_idle : 0;
-		pct = 100.0 * (double)(dt - (di > dt ? dt : di)) / (double)dt;
+		unsigned long long dn = ncm >= g_prev_ncm ? ncm - g_prev_ncm : 0;
+		unsigned long long busy = dt - (di > dt ? dt : di);
+		*raw_pct = 100.0 * (double)busy / (double)dt;
+		*ncm_pct = 100.0 * (double)(dn > busy ? busy : dn) / (double)dt;
+		*cpu_pct = *raw_pct - *ncm_pct;
+		if (*cpu_pct < 0.0) *cpu_pct = 0.0;
+		if (*cpu_pct > 100.0) *cpu_pct = 100.0;
 	}
-	g_prev_tot = tot; g_prev_idle = idl;
-	return pct;
+	g_prev_tot = tot; g_prev_idle = idl; g_prev_ncm = ncm;
 }
 
 static void collect_procs(char *out, size_t cap)
@@ -113,11 +147,13 @@ static void collect_procs(char *out, size_t cap)
 void diag_handle_diag(int cfd)
 {
 	char rxb[32], txb[32], mtu[16], lograw[4096], loge[6144], procs[1024];
-	static char body[8192];
+	static char kbuf[16384], body[8192];
 	unsigned long rx, tx, rx_bps = 0, tx_bps = 0;
 	struct timeval tv;
-	double cpu = sample_cpu_pct();
+	double cpu = 0.0, cpu_raw = 0.0, ncm_cpu = 0.0;
+	const char *log_src = "none";
 
+	sample_cpu(&cpu, &cpu_raw, &ncm_cpu);
 	gettimeofday(&tv, NULL);
 	read_small("/sys/class/net/usb0/statistics/rx_bytes", rxb, sizeof(rxb));
 	read_small("/sys/class/net/usb0/statistics/tx_bytes", txb, sizeof(txb));
@@ -143,22 +179,81 @@ void diag_handle_diag(int cfd)
 			n = read(fd, lograw, sizeof(lograw) - 1);
 			if (n < 0) n = 0;
 			close(fd);
+			if (n > 0) log_src = "e171log";
+		}
+		if (n == 0) {
+			int kn = klogctl(3 /* SYSLOG_ACTION_READ_ALL */, kbuf, (int)sizeof(kbuf) - 1);
+			if (kn > 0) {
+				int off = kn > (int)sizeof(lograw) - 1 ? kn - ((int)sizeof(lograw) - 1) : 0;
+				n = kn - off;
+				memcpy(lograw, kbuf + off, (size_t)n);
+				log_src = "klog";
+			}
 		}
 		lograw[n] = '\0';
 		json_esc(loge, sizeof(loge), lograw, (size_t)n);
 	}
 	int n = snprintf(body, sizeof(body),
-		"{\"cpu_pct\":%.1f,\"usb_speed\":\"12/480 Mbit/s (CDC NCM)\",\"usb_driver\":\"cdc_ncm\","
+		"{\"cpu_pct\":%.1f,\"cpu_raw_pct\":%.1f,\"ncm_cpu_pct\":%.1f,"
+		"\"usb_speed\":\"12/480 Mbit/s (CDC NCM)\",\"usb_driver\":\"cdc_ncm\","
 		"\"mtu\":%d,\"usb0\":{\"ip\":\"169.254.7.2\",\"rx_bytes\":%lu,\"tx_bytes\":%lu,"
-		"\"rx_bps\":%lu,\"tx_bps\":%lu},\"procs\":%s,\"log_tail\":\"%s\"}",
-		cpu, atoi(mtu) > 0 ? atoi(mtu) : 1500, rx, tx, rx_bps, tx_bps, procs, loge);
+		"\"rx_bps\":%lu,\"tx_bps\":%lu},\"procs\":%s,\"log_src\":\"%s\",\"log_tail\":\"%s\"}",
+		cpu, cpu_raw, ncm_cpu, atoi(mtu) > 0 ? atoi(mtu) : 1500,
+		rx, tx, rx_bps, tx_bps, procs, log_src, loge);
 	send_resp(cfd, "200 OK", "application/json", body, (size_t)n);
+}
+
+static int mcp_proxy_bin(const char *body, char *out, size_t cap)
+{
+	int in_p[2], out_p[2], wstat = 0;
+	pid_t pid;
+	static char line[8192];
+	size_t li = 0, got = 0;
+	const char *p = body;
+
+	while (*p && li + 2 < sizeof(line)) {
+		if (*p != '\r' && *p != '\n') line[li++] = *p;
+		p++;
+	}
+	line[li++] = '\n'; line[li] = '\0';
+	if (pipe(in_p) != 0) return -1;
+	if (pipe(out_p) != 0) { close(in_p[0]); close(in_p[1]); return -1; }
+	pid = fork();
+	if (pid == 0) {
+		char *argv[] = { "/runtimes/e171-mcp", "--mode", "line", NULL };
+		char *envp[] = { "PATH=/bin:/sbin:/runtimes:/mnt/bin:/mnt/sbin", NULL };
+		close(in_p[1]); close(out_p[0]);
+		dup2(in_p[0], 0); dup2(out_p[1], 1); dup2(out_p[1], 2);
+		close(in_p[0]); close(out_p[1]);
+		execve(argv[0], argv, envp);
+		_exit(127);
+	}
+	close(in_p[0]); close(out_p[1]);
+	if (pid < 0) { close(in_p[1]); close(out_p[0]); return -1; }
+	{ ssize_t r = write(in_p[1], line, li); (void)r; }
+	close(in_p[1]);
+	while (got + 1 < cap) {
+		ssize_t r = read(out_p[0], out + got, cap - 1 - got);
+		if (r <= 0) break;
+		got += (size_t)r;
+	}
+	close(out_p[0]);
+	waitpid(pid, &wstat, 0);
+	out[got] = '\0';
+	while (got > 0 && (out[got - 1] == '\n' || out[got - 1] == '\r')) out[--got] = '\0';
+	return (got > 0 && out[0] == '{') ? (int)got : -1;
 }
 
 void mcp_handle(int cfd, const char *body)
 {
 	char meth[64], name[64];
 	static char out[16384], esc[12288], raw[8192];
+	if (access("/runtimes/e171-mcp", X_OK) == 0) {
+		int pn = mcp_proxy_bin(body, out, sizeof(out));
+		if (pn > 0) { send_resp(cfd, "200 OK", "application/json", out, (size_t)pn); return; }
+		send_json(cfd, "200 OK", "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32603,\"message\":\"e171-mcp proxy error\"}}");
+		return;
+	}
 	if (!json_get_str(body, "method", meth, sizeof(meth))) {
 		send_json(cfd, "200 OK", "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"parse error\"}}");
 		return;

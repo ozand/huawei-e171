@@ -103,11 +103,11 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - **Additional HTTP APIs:**
   - `POST /api/upload?path=/tmp/<name>` — streaming chunked upload up to `4 MiB` (`413` oversize, atomic `.part` replace).
   - `POST /api/fs/mkdir`, `POST /api/fs/rename`, `POST /api/fs/delete` — strictly inside `/tmp/`.
-  - `GET /api/diag` — `/proc/stat` `cpu_pct`, `usb0.rx_bps`/`tx_bps`, USB info, `/proc` summary, bounded `/dev/e171log` tail.
+  - `GET /api/diag` — `/proc/stat` `cpu_pct` (honest workload % excluding `e171ncm`/`e171ecm` polling ticks), `cpu_raw_pct`, `ncm_cpu_pct`, `usb0.rx_bps`/`tx_bps`, USB info, `/proc` summary, and non-empty `log_tail` (`log_src`: `/dev/e171log` with `klogctl` kernel ring fallback).
   - `GET /api/events` — authenticated `SSE` stream (`id:`, `system.status`, `fs.changed`, `exec.done`, single-client `last-wins`).
   - `POST /api/exec?async=1` + `GET /api/exec/<job_id>` — non-blocking async jobs (4 slots, 15 s timeout, `waitpid()` reaping).
-  - `POST /api/mcp` — JSON-RPC 2.0 `tools/list` and `tools/call` (`status`, `diag`, `kissfft_q15`, `rust_probe_info`).
-  - `GET /api/apps` + `GET /apps/<id>/<file>` — read-only `microSD` app catalog (`/mnt/apps/<id>/manifest.json` with `id`, `title`, `entry`, optional `icon`; `realpath` symlink-escape guard, `sandbox`ed iframe in UI).
+  - `POST /api/mcp` — proxies JSON-RPC 2.0 directly to on-device Rust `/runtimes/e171-mcp --mode line` (all **12 tools**: `e171_info`, `e171_list`, `proto_crc16`, `proto_encode`, `py_eval`, `java_run`, `dsp_fft`, `sh_run`, `tool_route`, `card_lookup`, `tool_gen`, `dsp_anomaly`), keeping the 4-tool C fallback if absent.
+  - `GET /api/apps` + `GET /apps/<id>/<file>` — read-only `microSD` app catalog (`/mnt/apps/<id>/manifest.json` with `id`, `title`, `entry`, optional `icon`; `realpath` symlink-escape guard, `sandbox`ed iframe in UI). Sample app: `apps/hello/`; safe installer (requires `sudo` on `ozx1nano` to mount `LABEL=e171-root`): `sudo bash /home/ozand/.cache/e171-stage2/work/e171-net/install_sd_app.sh`.
 - **AI Copilot (`#44`):** disabled by default, runs strictly **browser → user endpoint** (Ollama/LM Studio/OpenAI-compatible) with config kept in `localStorage` (`0 MiB` inference RAM on E171) and explicit user confirmation before sending prompts. Note: calling `http://127.0.0.1:...` from `https://...ts.net:8443` may trigger mixed-content/CORS blocks in browsers.
 
 ## Verified Live Results — v3 (`task-4936`, 2026-12-30, `3-3.3.2`)
@@ -122,3 +122,11 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - `[#44 PASS]` `/api/mcp` `tools/list` + `kissfft_q15` (`PEAK_BIN=17`).
 - `[#45 PASS]` `/api/apps` (`len=0` without `/mnt/apps/`), traversal `403`.
 - Clean recovery: auth `POST /api/reboot` → **`12d1:1436`** (`GOAL_E171_NET_V3_LIVE_PASS`).
+
+## Verified Live Results — v4 (`task-4993`, 2026-12-30, `3-3.3.2`)
+
+- `e171-httpd` v4: **`690K`** (`-Os -Wall -Wextra -Werror -static`), `zImage-net`: **`3.0M`** (`3,102,232 B`, includes `/runtimes/e171-mcp` + `/runtimes/e171-anomaly`).
+- `[#38 PASS]` `/api/diag`: **`cpu=10.0%`**, `raw=100.0%`, `ncm=90.0%`, `rx_bps=7208`, **`log_src=klog`**, **`log_len=4095`**.
+- `[#44 PASS]` `/api/mcp`: **`12` tools** from on-device Rust `e171-mcp --mode line` + live `dsp_fft` (`PEAK_BIN=17`) + `proto_crc16`.
+- `[#45 PASS]` sample app `projects/e171-net/apps/hello/` + `install_sd_app.sh` ready (mounting `/dev/sdb` on `ozx1nano` needs one-time `sudo`).
+- `[#36/#37/#39/#40 PASS]` all prior checks green (`gzip` `2,421 B`, `304`, streaming `256 KiB` at `329.1 KiB/s`, async exec queued in `39 ms` + `SSE`, clean reboot → `12d1:1436`).

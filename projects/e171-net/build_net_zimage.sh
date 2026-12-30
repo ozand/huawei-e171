@@ -31,6 +31,10 @@ OPT_FFT=""
 test -f "$ART/kissfft-bench-q15" && OPT_FFT="file /runtimes/kissfft-q15 $ART/kissfft-bench-q15 0755 0 0"
 OPT_RS=""
 test -f "$ART/e171-rust-probe" && OPT_RS="file /runtimes/e171-rust-probe $ART/e171-rust-probe 0755 0 0"
+OPT_MCP=""
+test -f "$ART/e171-mcp" && OPT_MCP="file /runtimes/e171-mcp $ART/e171-mcp 0755 0 0"
+OPT_ANOM=""
+test -f "$ART/e171-anomaly" && OPT_ANOM="file /runtimes/e171-anomaly $ART/e171-anomaly 0755 0 0"
 OPT_RTR=""
 test -f "$ART/e171-router-v2" && OPT_RTR="file /runtimes/e171-router $ART/e171-router-v2 0755 0 0"
 OPT_PIN=""
@@ -70,6 +74,8 @@ $WWW_LIST
 $OPT_MPY
 $OPT_FFT
 $OPT_RS
+$OPT_MCP
+$OPT_ANOM
 $OPT_RTR
 $OPT_PIN
 file /init $OUT/e171-net-init 0755 0 0

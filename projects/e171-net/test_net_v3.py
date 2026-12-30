@@ -100,12 +100,13 @@ def main():
     assert req("/api/file?path=/tmp/../etc/passwd", headers=ah)[0] == 403
     print(f"[#37 PASS] stream upload 256 KiB in {up_dt:.2f}s ({len(big)/up_dt/1024:.1f} KiB/s) + mkdir/rename/delete", flush=True)
 
-    # #38: /api/diag
+    # #38: /api/diag (honest cpu_pct separating e171ncm + non-empty log_tail)
     dj1 = json.loads(req("/api/diag", headers=ah)[2])
-    time.sleep(0.4)
+    time.sleep(0.5)
     dj2 = json.loads(req("/api/diag", headers=ah)[2])
-    assert "cpu_pct" in dj2 and "usb_speed" in dj2 and "procs" in dj2 and "log_tail" in dj2
-    print(f"[#38 PASS] diag cpu={dj2['cpu_pct']}% rx_bps={dj2['usb0']['rx_bps']} procs={len(dj2['procs'])} log_len={len(dj2['log_tail'])}", flush=True)
+    assert "cpu_pct" in dj2 and "cpu_raw_pct" in dj2 and "ncm_cpu_pct" in dj2, dj2
+    assert dj2.get("log_src") in ("e171log", "klog") and len(dj2.get("log_tail", "")) > 0, (dj2.get("log_src"), len(dj2.get("log_tail", "")))
+    print(f"[#38 PASS] diag cpu={dj2['cpu_pct']}% raw={dj2['cpu_raw_pct']}% ncm={dj2['ncm_cpu_pct']}% rx_bps={dj2['usb0']['rx_bps']} log_src={dj2['log_src']} log_len={len(dj2['log_tail'])}", flush=True)
 
     # #40: async exec (non-blocking) + SSE
     t0 = time.time()
@@ -128,12 +129,15 @@ def main():
     assert "id:" in sse_chunk and "event: system.status" in sse_chunk, sse_chunk
     print(f"[#40 PASS] async exec queued in {dt_q*1000:.0f}ms + SSE ok", flush=True)
 
-    # #44: /api/mcp
+    # #44: /api/mcp proxying full 12-tool e171-mcp
     ml = json.loads(req("/api/mcp", "POST", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode(), ah)[2])
-    mc = json.loads(req("/api/mcp", "POST", json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "kissfft_q15"}}).encode(), ah)[2])
-    assert any(x["name"] == "kissfft_q15" for x in ml["result"]["tools"])
-    assert "PEAK_BIN=17" in mc["result"]["out"]
-    print("[#44 PASS] /api/mcp tools/list + kissfft_q15 ok", flush=True)
+    names = [x["name"] for x in ml["result"]["tools"]]
+    assert len(names) == 12 and "dsp_fft" in names and "proto_crc16" in names and "dsp_anomaly" in names, names
+    mc = json.loads(req("/api/mcp", "POST", json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "dsp_fft", "arguments": {}}}).encode(), ah)[2])
+    mc_crc = json.loads(req("/api/mcp", "POST", json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "proto_crc16", "arguments": {"text": "abc"}}}).encode(), ah)[2])
+    assert "PEAK_BIN=17" in json.dumps(mc["result"]), mc
+    assert "0x" in json.dumps(mc_crc["result"]), mc_crc
+    print(f"[#44 PASS] /api/mcp 12 tools ok + dsp_fft + proto_crc16", flush=True)
 
     # #45: /api/apps + traversal guard
     apps = json.loads(req("/api/apps", headers=ah)[2])

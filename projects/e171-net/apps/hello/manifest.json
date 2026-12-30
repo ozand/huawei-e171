@@ -1,0 +1,7 @@
+{
+  "id": "hello",
+  "title": "Hello E171",
+  "entry": "index.html",
+  "icon": "👋",
+  "description": "Sample read-only microSD web app verifying /mnt/apps/ without rebuilding zImage-net"
+}

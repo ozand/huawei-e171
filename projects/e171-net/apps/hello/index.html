@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hello E171 SD App</title>
+<style>
+body{margin:0;padding:14px;font:13px/1.4 system-ui,sans-serif;background:#1c1622;color:#f2eef5}
+h3{margin:0 0 8px;color:#ff9b71}button{background:#e95420;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;margin-right:6px}
+pre{background:#120e16;border:1px solid #4a4156;border-radius:6px;padding:8px;white-space:pre-wrap;font:12px ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h3>Hello from /mnt/apps/hello/</h3>
+<p>Loaded straight from microSD without rebuilding <code>zImage-net</code>.</p>
+<button onclick="probe('/api/status')">GET /api/status</button>
+<button onclick="probe('/api/diag')">GET /api/diag</button>
+<button onclick="probeMcp()">MCP tools/list</button>
+<pre id="out">Click a button to query the device API.</pre>
+<script>
+const out = document.getElementById('out');
+async function probe(u){
+  out.textContent = 'Loading ' + u + '...';
+  try{ const r = await fetch(u); out.textContent = JSON.stringify(await r.json(), null, 2); }
+  catch(e){ out.textContent = 'Error: ' + e.message; }
+}
+async function probeMcp(){
+  out.textContent = 'Calling /api/mcp tools/list...';
+  try{
+    const r = await fetch('/api/mcp',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});
+    out.textContent = JSON.stringify(await r.json(), null, 2);
+  }catch(e){ out.textContent = 'Error: ' + e.message; }
+}
+</script>
+</body>
+</html>
