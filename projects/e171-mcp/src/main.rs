@@ -123,6 +123,28 @@ fn call_tool(name: &str, args_obj: &str) -> Result<String, String> {
                 .ok_or_else(|| "missing string arg 'cmd'".to_string())?;
             run_cmd("/mnt/bin/sh", &["-c", &cmd])
         }
+        "tool_route" => {
+            let q = extract_string_field(args_obj, "query")
+                .ok_or_else(|| "missing string arg 'query'".to_string())?;
+            run_cmd("/bin/e171-router", &["/apps/router.bin", &q])
+        }
+        "card_lookup" => {
+            let action = extract_string_field(args_obj, "action")
+                .ok_or_else(|| "missing string arg 'action'".to_string())?;
+            run_cmd("/bin/e171-card", &["/apps/cards.bin", &action])
+        }
+        "tool_gen" => {
+            let q = extract_string_field(args_obj, "query")
+                .ok_or_else(|| "missing string arg 'query'".to_string())?;
+            run_cmd("/bin/e171-moe", &["--gen", "/apps/model_bitnet5_loop2.bin", "-", "/apps/tok.bin", &q, "44"])
+        }
+        "dsp_anomaly" => {
+            if let Some(feats) = extract_string_field(args_obj, "features") {
+                run_cmd("/runtimes/e171-anomaly", &["/apps/anomaly.bin", &feats])
+            } else {
+                run_cmd("/runtimes/e171-anomaly", &["--bench", "/apps/anomaly.bin", "500"])
+            }
+        }
         _ => Err(format!("unknown tool: {}", name)),
     }
 }
@@ -136,7 +158,11 @@ const TOOLS_JSON: &str = concat!(
     r#"{"name":"py_eval","description":"Execute MicroPython snippet via /bin/micropython -c","inputSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}},"#,
     r#"{"name":"java_run","description":"Run a Java 8 class from /runtimes/jvm-lib/ via mini_jvm","inputSchema":{"type":"object","properties":{"class":{"type":"string"}},"required":["class"]}},"#,
     r#"{"name":"dsp_fft","description":"Run ARMv5TE fixed-point Q15 256-pt kissfft benchmark (/runtimes/kissfft-q15)","inputSchema":{"type":"object","properties":{}}},"#,
-    r#"{"name":"sh_run","description":"Run a BusyBox shell command via /mnt/bin/sh -c","inputSchema":{"type":"object","properties":{"cmd":{"type":"string"}},"required":["cmd"]}}"#,
+    r#"{"name":"sh_run","description":"Run a BusyBox shell command via /mnt/bin/sh -c","inputSchema":{"type":"object","properties":{"cmd":{"type":"string"}},"required":["cmd"]}},"#,
+    r#"{"name":"tool_route","description":"Route RU/EN query via Level-1 char n-gram Q15 router (56 A-Parser methods)","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},"#,
+    r#"{"name":"card_lookup","description":"Read OpenAPI 3.1.0 card for an A-Parser method via ECDX pread()","inputSchema":{"type":"object","properties":{"action":{"type":"string"}},"required":["action"]}},"#,
+    r#"{"name":"tool_gen","description":"Generate A-Parser JSON tool-call via Level-2 bitnet5 loop2 MoE","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},"#,
+    r#"{"name":"dsp_anomaly","description":"Classify Q15 spectral/telemetry frame (or run 500-iter bench) via ARMv5TE MLP","inputSchema":{"type":"object","properties":{"features":{"type":"string"}}}}"#,
     r#"]}"#
 );
 

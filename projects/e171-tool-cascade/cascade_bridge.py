@@ -13,6 +13,11 @@ import subprocess
 import sys
 import urllib.request
 
+try:
+    import slot_extract as SE
+except ImportError:
+    SE = None
+
 # Methods that take NO `data` parameters (safe for Level 1 fast-path!)
 NO_ARG_ACTIONS = {
     "server.ping", "server.info", "server.restart", "config.get",
@@ -83,6 +88,9 @@ def run_cascade_one(exec_fn, query: str, margin_thr: int, url: str | None, passw
             payload = {"action": lbl, "_raw_gen": gen_json}
 
     action = payload.get("action", lbl)
+    if SE is not None:
+        payload = SE.merge_slots(action, query, payload)
+        action = payload.get("action", lbl)
     card_out = exec_fn([card_bin, cards_path, action]).strip()
     api_resp = call_aparser(payload, url, password)
     return {

@@ -39,4 +39,7 @@ Deploy on-device AI as a **3-level cascade** rather than a single dense LLM:
 | Python↔C exact integer parity (`INT8`, `2-bit`, `base-3`) | `projects/e171-moe-llm/test_moe_parity.py` (6/6) | passing |
 | Live `1.72M` A-Parser cascade (`9/9`, `19.7 MiB` free) | `zImage-aparser-cascade` on `CD1E153M` (`3-3.3.2`) | passing |
 | 56-card OpenAPI index via `pread()` (`427–580 µs`) | `e171-card /apps/cards.bin` on `CD1E153M` | passing |
+| Slot-extracted unseen args (`taskId`, `Custom::Demo`, `query`) | `16`-method val **`81.5%`** (`391/480`) + HTTP loopback + live `4/5` | passing |
+| 12-tool unified MCP server (`tool_route`, `card_lookup`, `tool_gen`, `dsp_anomaly`) | `zImage-goal-verify` `MCP_RUN` (`MCP_12_ALL_OK`) | passing |
+| `e171-dsp-anomaly` Q15 `SMLABB` (`712 B`, `18 µs/frame`) | Parity `200/200` (`max_diff=0`) + live `4/4` on `CD1E153M` | passing |
 | Clean WDT reboot to stock `12d1:1436` | `BYE_WDT_RESET` after live run | passing |
