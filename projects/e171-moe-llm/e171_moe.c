@@ -853,7 +853,7 @@ static int run_gen(const char *model_path, const char *emb_s, const char *tok_pa
     if (alloc_state(&m, &s) != 0) {
         etok_free(&tok); free_model(&m); fprintf(stderr, "OOM\n"); return 1;
     }
-    char wrapped[256];
+    char wrapped[272];
     snprintf(wrapped, sizeof(wrapped), "U: %s\nA: ", prompt);
     uint32_t ids[256];
     ids[0] = ETOK_BOS;
@@ -893,8 +893,15 @@ static int run_gen(const char *model_path, const char *emb_s, const char *tok_pa
 }
 
 int main(int argc, char **argv) {
-    if (argc == 7 && strcmp(argv[1], "--gen") == 0) {
-        return run_gen(argv[2], argv[3], argv[4], argv[5], atoi(argv[6]));
+    if (argc >= 7 && strcmp(argv[1], "--gen") == 0) {
+        char joined[256];
+        size_t jpos = 0;
+        for (int i = 5; i < argc - 1 && jpos + 1 < sizeof(joined); i++) {
+            if (i > 5 && jpos + 1 < sizeof(joined)) joined[jpos++] = ' ';
+            for (const char *p = argv[i]; *p && jpos + 1 < sizeof(joined); p++) joined[jpos++] = *p;
+        }
+        joined[jpos] = '\0';
+        return run_gen(argv[2], argv[3], argv[4], joined, atoi(argv[argc - 1]));
     }
     if (argc == 5 && strcmp(argv[1], "--bench") == 0) {
         return run_bench(argv[2], argv[3], atoi(argv[4]));

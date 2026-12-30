@@ -209,17 +209,24 @@ int main(int argc, char **argv) {
         free(m.raw);
         return 0;
     }
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s <router.bin> <text>\n", argv[0]);
+    if (argc < 3) {
+        fprintf(stderr, "Usage: %s <router.bin> <text...>\n", argv[0]);
         return 2;
     }
+    char joined[512];
+    size_t jpos = 0;
+    for (int i = 2; i < argc && jpos + 1 < sizeof(joined); i++) {
+        if (i > 2 && jpos + 1 < sizeof(joined)) joined[jpos++] = ' ';
+        for (const char *p = argv[i]; *p && jpos + 1 < sizeof(joined); p++) joined[jpos++] = *p;
+    }
+    joined[jpos] = '\0';
     RouterModel m;
     if (load_router(argv[1], &m) != 0) {
         fprintf(stderr, "Failed to load %s\n", argv[1]);
         return 1;
     }
     int32_t scores[MAX_CLASSES];
-    int best = predict_router(&m, argv[2], scores);
+    int best = predict_router(&m, joined, scores);
     printf("%s|", m.labels + (size_t)best * m.cfg.max_label_len);
     for (uint32_t c = 0; c < m.cfg.n_classes; c++) {
         printf("%s%d", c ? "," : "", scores[c]);
