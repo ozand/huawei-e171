@@ -75,10 +75,12 @@ E171_USB=3-3.3.2 E171_KEEP_UP=1 python3 /home/ozand/.cache/e171-stage2/work/e171
 # Read off-git PIN (never commit):
 cat /home/ozand/.cache/e171-stage2/out/e171_pin.txt
 # Open directly on Linux host: http://e171.local/  (or http://169.254.7.2/)
-# Optional Tailscale HTTPS proxy (one-time sudo on ozx1nano):
+# Tailscale HTTPS proxy (active on ozx1nano, tailnet-only):
+#   https://ozx1nano.tailf1441a.ts.net:8443 (tailnet only)
+#   |-- / proxy http://169.254.7.2:80
+# To reconfigure on another host:
 sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 # (or once: sudo tailscale set --operator=$USER)
-# -> https://ozx1nano.tailf1441a.ts.net:8443/
 ```
 
 ## Known Limits & Scope Notes
@@ -88,7 +90,6 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
   into a Windows host for live verification).
 - `e171-httpd` is single-threaded plain HTTP inside the point-to-point USB link;
   use `tailscale serve` (TLS) when exposing beyond the USB host.
-- `tailscale serve` requires root (or `tailscale set --operator=$USER`) on
-  `ozx1nano`; `sudo -n` requires password so it must be enabled once manually.
+- `tailscale serve` is **active** on `ozx1nano` (`https://ozx1nano.tailf1441a.ts.net:8443`, tailnet-only proxy to `http://169.254.7.2:80`). Live HTTPS pass-through request was deferred while `3-3.3.2` ran another session's `0525:a4a7` runtime image.
 - `POST /api/exec` is protected by PIN/session auth but still executes shell
   commands once unlocked — keep the PIN private and do not disable auth.
