@@ -79,7 +79,7 @@ def export_eanm(path: str, W1, B1, W2, B2) -> None:
         f.write(struct.pack(f"<{HID_DIM}i", *(q1(v) * 4096 for v in B1)))
         for r in W2:
             f.write(struct.pack(f"<{HID_DIM}h", *(q2(v) for v in r)))
-        f.write(struct.pack(f"<{len(LABELS)}i", *(q2(v) * 4096 for v in B2)))
+        f.write(struct.pack(f"<{len(LABELS)}i", *(max(-2147483647, min(2147483647, int(round((v / (s1 * s2)) * 4096.0 * 4096.0)))) for v in B2)))
         sz = f.tell()
     print(f"EANM_OK classes={len(LABELS)} hid={HID_DIM} size_b={sz} -> {path}")
 

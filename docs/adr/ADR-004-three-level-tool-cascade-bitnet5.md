@@ -40,6 +40,7 @@ Deploy on-device AI as a **3-level cascade** rather than a single dense LLM:
 | Live `1.72M` A-Parser cascade (`9/9`, `19.7 MiB` free) | `zImage-aparser-cascade` on `CD1E153M` (`3-3.3.2`) | passing |
 | 56-card OpenAPI index via `pread()` (`427–580 µs`) | `e171-card /apps/cards.bin` on `CD1E153M` | passing |
 | Slot-extracted unseen args (`taskId`, `Custom::Demo`, `query`) | `16`-method val **`81.5%`** (`391/480`) + HTTP loopback + live `4/5` | passing |
-| 12-tool unified MCP server (`tool_route`, `card_lookup`, `tool_gen`, `dsp_anomaly`) | `zImage-goal-verify` `MCP_RUN` (`MCP_12_ALL_OK`) | passing |
-| `e171-dsp-anomaly` Q15 `SMLABB` (`712 B`, `18 µs/frame`) | Parity `200/200` (`max_diff=0`) + live `4/4` on `CD1E153M` | passing |
+| 12-tool unified MCP server over COBS (`>64 B`, bad CRC `-32700`, `/mnt/cards.bin` fallback) | `zImage-runtime` (`3.4 MiB`) `MCPC_RUN` on `CD1E153M` (`12/12` tools, `14.4–15.0 MiB` free) | passing |
+| `56`-method rich disjoint RU/EN ablation (`12,320` train / `896` val) | `train_cascade_56_gpu.py` (`RTX 3090 Ti`): `router_56c=0.367` / `bitnet5=0.167` (`0.149` slotted) — keep `16`-method deployed until 7B/14B teacher paraphrase | documented |
+| `e171-dsp-anomaly` Q15 `SMLABB` (`712 B`, `18 µs/frame`) + live 256-pt `kissfft` Q15 frontend | `e171-fft-anomaly`: **`40/40`** unseen, **`819 µs`** total (`795 µs` FFT+feat + `24 µs` MLP) | passing |
 | Clean WDT reboot to stock `12d1:1436` | `BYE_WDT_RESET` after live run | passing |

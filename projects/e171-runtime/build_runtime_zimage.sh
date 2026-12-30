@@ -28,6 +28,27 @@ JVM_LINES=""
 if test -f "$ART/e171-jvm"; then
     JVM_LINES="file /runtimes/e171-jvm $ART/e171-jvm 0755 0 0"
 fi
+ML_LINES=""
+if test -f "$ART/e171-router-v2"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-router $ART/e171-router-v2 0755 0 0"
+fi
+if test -f "$ART/e171-moe-v4"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-moe $ART/e171-moe-v4 0755 0 0"
+fi
+if test -f "$ART/e171-card"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-card $ART/e171-card 0755 0 0"
+fi
+if test -f "$ART/e171-anomaly"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /runtimes/e171-anomaly $ART/e171-anomaly 0755 0 0"
+fi
+if test -f "$ART/e171-fft-anomaly"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /runtimes/e171-fft-anomaly $ART/e171-fft-anomaly 0755 0 0"
+fi
+for f in router.bin tok.bin cards.bin model_bitnet5_loop2.bin anomaly.bin anomaly_fft.bin; do
+    if test -f "$ROOT/work/aparser/$f"; then
+        ML_LINES="${ML_LINES}"$'\n'"file /apps/$f $ROOT/work/aparser/$f 0644 0 0"
+    fi
+done
 
 cat > "$OUT/initramfs_rt.list" <<EOF
 dir /bin 0755 0 0
@@ -44,6 +65,7 @@ slink /runtimes/rust-probe /bin/e171-rust-probe 0755 0 0
 $MCP_LINE
 $FFT_LINE
 $JVM_LINES
+$ML_LINES
 file /tinybot.py $ROOT/work/tinybot.py 0644 0 0
 file /init $OUT/e171-rt-init 0755 0 0
 EOF

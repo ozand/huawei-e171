@@ -131,7 +131,12 @@ fn call_tool(name: &str, args_obj: &str) -> Result<String, String> {
         "card_lookup" => {
             let action = extract_string_field(args_obj, "action")
                 .ok_or_else(|| "missing string arg 'action'".to_string())?;
-            run_cmd("/bin/e171-card", &["/apps/cards.bin", &action])
+            let path = if std::path::Path::new("/mnt/cards.bin").exists() {
+                "/mnt/cards.bin"
+            } else {
+                "/apps/cards.bin"
+            };
+            run_cmd("/bin/e171-card", &[path, &action])
         }
         "tool_gen" => {
             let q = extract_string_field(args_obj, "query")

@@ -91,7 +91,8 @@ def run_cascade_one(exec_fn, query: str, margin_thr: int, url: str | None, passw
     if SE is not None:
         payload = SE.merge_slots(action, query, payload)
         action = payload.get("action", lbl)
-    card_out = exec_fn([card_bin, cards_path, action]).strip()
+    card_file = "/mnt/cards.bin" if (cards_path == "/apps/cards.bin" and os.path.exists("/mnt/cards.bin")) else cards_path
+    card_out = exec_fn([card_bin, card_file, action]).strip()
     api_resp = call_aparser(payload, url, password)
     return {
         "query": query,
