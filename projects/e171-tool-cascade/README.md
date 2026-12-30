@@ -38,4 +38,12 @@ End-to-end showcase combining the verified techniques for `ARM926EJ-S`
 | `moe_int8_d128` (`e171-moe-llm`, `n=20`) | `1.10 MiB` | `1.100` | `0.550` | `0.550` | `0.550` |
 
 ## Deployed Bundle & Live Status
-`zImage-runtime` (`4.1 MiB`, built with `e171-moe-v5`) now ships the **56-method Qwen-distilled bundle** (`router_56.bin` `898.0 KiB`, `model_bitnet5_loop2_56.bin` `454.5 KiB`, `tok_56.bin` `1.6 KiB`, `cards.bin` `7.5 KiB`). Verified live on `CD1E153M` (`3-3.3.2`, `13.5–14.2 MiB` free RAM) via `MCPC_RUN` COBS (`>64 B` frames — avoids the `64 B` USB bulk limit of raw `RUN`): `tool_route` (`config.get`, `tasks.clearCompleted`, `tasks.getLogs`), `tool_gen` (`scheduler.setActive` `active:false` at `13.6 tok/s`; `13.9 tok/s` on `config`), `card_lookup` (`488 µs`), `dsp_anomaly` (`18 µs/frame`), bad-CRC `-32700`. Live A-Parser endpoint test remains open until `APARSER_URL` is supplied.
+`zImage-runtime` (`4.1 MiB`, built with `e171-moe-v5`) now ships the **56-method Qwen-distilled bundle** (`router_56.bin` `898.0 KiB`, `model_bitnet5_loop2_56.bin` `454.5 KiB`, `tok_56.bin` `1.6 KiB`, `cards.bin` `7.5 KiB`). Verified live on `CD1E153M` (`3-3.3.2`, `13.5–14.2 MiB` free RAM) via `MCPC_RUN` COBS (`>64 B` frames — avoids the `64 B` USB bulk limit of raw `RUN`): `tool_route` (`config.get`, `tasks.clearCompleted`, `tasks.getLogs`), `tool_gen` (`scheduler.setActive` `active:false` at `13.6 tok/s`; `13.9 tok/s` on `config`), `card_lookup` (`458–550 µs`), `dsp_anomaly` (`18 µs/frame`), bad-CRC `-32700`.
+
+### Live A-Parser `1.2.4012` `POST /API/v2` Verification (Read-Only)
+End-to-end `E171 (MCPC_RUN COBS)` → `cascade_bridge.py` (`slot_extract.py`) → live A-Parser `POST /API/v2` (IP/password supplied via env, never committed):
+- **`9/9`** read-only RU queries routed accurately on `CD1E153M` (`mgn=81,903..204,951`, `cards` `458–550 µs`, clean `BYE_WDT_RESET` → `12d1:1436`).
+- Initial live run returned `7/9` `HTTP 200 success=True` (`server.ping`, `server.info`, `tasks.list`, `config.get`, `parsers.list`, `proxies.list`, `scheduler.list`) and caught two real required-parameter contracts missing from mock tests:
+  - `presets.list` requires `data.kind` ∈ `{"parser","task","config"}` (and `data.parser` when `kind="parser"`).
+  - `files.list` requires `data.root` ∈ `{"queries","results"}`.
+- Added both rules in `slot_extract.py` and removed both actions from `NO_ARG_ACTIONS` in `cascade_bridge.py`; re-verified `presets.list` (all 3 kinds), `files.list` (both roots), and `tasks.get` (`success=True`).

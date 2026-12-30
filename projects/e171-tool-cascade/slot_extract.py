@@ -93,6 +93,21 @@ def merge_slots(action: str, text: str, base_payload: dict | None = None) -> dic
     elif action == "scheduler.delete":
         if "int_id" in slots:
             data["scheduleId"] = slots["int_id"]
+    elif action == "presets.list":
+        low = text.lower()
+        if "parser" in slots:
+            data.setdefault("kind", "parser")
+            data.setdefault("parser", slots["parser"])
+        elif "конфиг" in low or "config" in low:
+            data.setdefault("kind", "config")
+        else:
+            data.setdefault("kind", "task")
+    elif action == "files.list":
+        low = text.lower()
+        if "запрос" in low or "quer" in low:
+            data.setdefault("root", "queries")
+        else:
+            data.setdefault("root", "results")
     elif action in ("files.readResult", "files.writeQuery"):
         if "file" in slots:
             data["file"] = slots["file"]

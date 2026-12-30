@@ -22,7 +22,7 @@ except ImportError:
 NO_ARG_ACTIONS = {
     "server.ping", "server.info", "server.restart", "config.get",
     "tasks.list", "tasks.clearCompleted", "parsers.list",
-    "presets.list", "proxies.list", "scheduler.list", "files.list",
+    "proxies.list", "scheduler.list",
 }
 
 

@@ -43,4 +43,5 @@ Deploy on-device AI as a **3-level cascade** rather than a single dense LLM:
 | `56`-method Qwen3.8 27B distillation (`13,440` train / `896` val, `10+10` RU/EN per method) | `router_56` (`898 KiB`): **`0.907`** action / **`0.872`** slotted (exact C parity `813/896`), judge **`1.567/2.0`**; `bitnet5_loop2_56` (`454.5 KiB`): **`0.690`** / **`0.655`** slotted | passing |
 | 12-tool unified MCP server over COBS (`>64 B`, bad CRC `-32700`, `/mnt/cards.bin` fallback) | `zImage-runtime` (`4.1 MiB`, `e171-moe-v5` + `56q`) `MCPC_RUN` on `CD1E153M` (`13.6–14.2 MiB` free) | passing |
 | `e171-dsp-anomaly` Q15 `SMLABB` (`712 B`, `18 µs/frame`) + live 256-pt `kissfft` Q15 frontend | `e171-fft-anomaly`: **`40/40`** unseen, **`819 µs`** total (`795 µs` FFT+feat + `24 µs` MLP) | passing |
+| Live E171 → Host → A-Parser `1.2.4012` `POST /API/v2` (read-only) | `9/9` routed on `CD1E153M`; caught & fixed `presets.list` (`kind`/`parser`) + `files.list` (`root`) + verified `tasks.get` (`success=True`) | passing |
 | Clean WDT reboot to stock `12d1:1436` | `BYE_WDT_RESET` after live run | passing |
