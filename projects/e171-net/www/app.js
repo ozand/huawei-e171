@@ -233,17 +233,33 @@ async function askAi() {
 }
 
 async function loadApps() {
+  const box = $('apps-list');
+  box.textContent = 'Loading…';
   try {
-    const j = await (await apiFetch('/api/apps')).json();
-    const box = $('apps-list'); box.innerHTML = '';
-    if (!j.apps || !j.apps.length) { box.textContent = 'No apps in /mnt/apps/'; return; }
-    j.apps.forEach(a => {
+    const j = await fetchJSON('/api/apps', { tries: 3 });
+    box.innerHTML = '';
+    const rb = document.createElement('button'); rb.className = 'btn'; rb.textContent = '↻'; rb.title = 'Refresh SD Apps'; rb.onclick = loadApps;
+    if (!j.apps || !j.apps.length) {
+      const sp = document.createElement('span'); sp.className = 'mut'; sp.textContent = 'No apps in /mnt/apps/';
+      box.appendChild(sp); box.appendChild(rb); return;
+    }
+    j.apps.forEach((a, i) => {
       const b = document.createElement('button'); b.className = 'btn';
       b.textContent = (a.icon ? a.icon + ' ' : '') + (a.title || a.id);
-      b.onclick = () => { $('app-frame').src = `/apps/${encodeURIComponent(a.id)}/${a.entry}`; };
+      const openApp = () => { $('app-frame').src = `/apps/${encodeURIComponent(a.id)}/${a.entry}`; };
+      b.onclick = openApp;
       box.appendChild(b);
+      if (i === 0 && !$('app-frame').getAttribute('src')) openApp();
     });
-  } catch {}
+    box.appendChild(rb);
+  } catch (e) {
+    if (e.status === 401) { $('auth').style.display = 'flex'; box.textContent = 'Unlock PIN first'; }
+    else {
+      box.innerHTML = `<span class="mut">Error: ${esc(e.message || e)}</span> `;
+      const rb = document.createElement('button'); rb.className = 'btn'; rb.textContent = 'Retry'; rb.onclick = loadApps;
+      box.appendChild(rb);
+    }
+  }
 }
 
 function connectSSE() {
