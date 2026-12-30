@@ -150,6 +150,21 @@ fn call_tool(name: &str, args_obj: &str) -> Result<String, String> {
                 run_cmd("/runtimes/e171-anomaly", &["--bench", "/apps/anomaly.bin", "500"])
             }
         }
+        "enc_embed" => {
+            let ids = extract_string_field(args_obj, "ids")
+                .ok_or_else(|| "missing string arg 'ids'".to_string())?;
+            if !ids.bytes().all(|b| b.is_ascii_digit() || b == b',') {
+                return Err("ids must be comma-separated uint32".to_string());
+            }
+            let emb = if std::path::Path::new("/mnt/edgecoder.emb").exists() {
+                "/mnt/edgecoder.emb"
+            } else if std::path::Path::new("/apps/edgecoder.emb").exists() {
+                "/apps/edgecoder.emb"
+            } else {
+                "-"
+            };
+            run_cmd("/runtimes/e171-edgecoder", &["--embed", "/apps/edgecoder.bin", emb, &ids])
+        }
         _ => Err(format!("unknown tool: {}", name)),
     }
 }
@@ -167,7 +182,8 @@ const TOOLS_JSON: &str = concat!(
     r#"{"name":"tool_route","description":"Route RU/EN query via Level-1 char n-gram Q15 router (56 A-Parser methods)","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},"#,
     r#"{"name":"card_lookup","description":"Read OpenAPI 3.1.0 card for an A-Parser method via ECDX pread()","inputSchema":{"type":"object","properties":{"action":{"type":"string"}},"required":["action"]}},"#,
     r#"{"name":"tool_gen","description":"Generate A-Parser JSON tool-call via Level-2 bitnet5 loop2 MoE","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},"#,
-    r#"{"name":"dsp_anomaly","description":"Classify Q15 spectral/telemetry frame (or run 500-iter bench) via ARMv5TE MLP","inputSchema":{"type":"object","properties":{"features":{"type":"string"}}}}"#,
+    r#"{"name":"dsp_anomaly","description":"Classify Q15 spectral/telemetry frame (or run 500-iter bench) via ARMv5TE MLP","inputSchema":{"type":"object","properties":{"features":{"type":"string"}}}},"#,
+    r#"{"name":"enc_embed","description":"Run EdgeCoder DeBERTa-v2 encoder on host-tokenized comma-separated IDs","inputSchema":{"type":"object","properties":{"ids":{"type":"string"}},"required":["ids"]}}"#,
     r#"]}"#
 );
 

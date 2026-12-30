@@ -84,6 +84,29 @@
 > только по 2G/GSM (если он работает у оператора), иначе — разбор сохранённых
 > логов `DIAG`.
 
+## 4. Речевые модели и `TinyASR` (`TelegramMessenger/TinyASR`)
+
+Проверено 2026-12-30 по [Hugging Face](https://huggingface.co/TelegramMessenger/TinyASR)
+и [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (Rust, `zero dependencies`,
+`no_std`-friendly, C API):
+
+- **Состав и размеры (gzipped):**
+  - `models/en-ru-uk.tzf.gz`: **`31.85 MiB`** (6-ступенчатый Zipformer `TZF3`,
+    15 слоёв энкодера, `encoder_dim=[192..512]`, `vocab=3104`, **`~100 MiB` RAM**;
+    самая маленькая пара `en-fa.tzf.gz` — `28.72 MiB`).
+  - `models/tinylid.bin.gz` (LID, 78 языков, 4-bit Whisper-tiny encoder): **`3.70 MiB`**.
+  - `models/silero_vad.onnx.gz` (Silero VAD): **`1.85 MiB`**.
+  - `models/tinypar.tpar.gz` (разбивка текста на абзацы): **`0.68 MiB`**.
+- **Почему полный `TinyASR` нельзя запустить нативно на E171 (`ARM926EJ-S`):**
+  1. **RAM (`24.3 MiB` total / `14–20 MiB` free):** даже сжатый `.tzf.gz` (`31.85 MiB`) больше всей ОЗУ.
+  2. **microSD (`SDCC0 ≤ 8 MB/s`):** стриминг `chunk=16` (~160 мс аудио) даст ≥4–8 с только на чтение (>25–50× медленнее realtime).
+  3. **`ARMv5TE` vs `ARMv7 NEON`:** `src/kernels.rs` при `target_arch = "arm"` не проверяет `target_feature = "neon"` (`81` упоминание `neon`, `0` `smlabb`, 16 Q-регистров) — без переписывания ядер сборка упадёт или даст `SIGILL`.
+  4. **Soft-float:** `fbank.rs` (`f32=24, f64=14`), `lid/gemm.rs` (`f32=56`), `tinypar.rs` (`f32=83`), `vad.rs` (`f32=17`), везде `i16=0`.
+- **Идеи развития (к чему вернуться позже):**
+  1. **Edge DSP (`E171`) + `TinyASR` (`host` / `ozx1nano` / `omarchy`):** E171 делает `kissfft` Q15 (`659 µs`/FFT) + Q15 VAD / `e171-fft-anomaly` (`819 µs`/кадр), вырезает тишину и шлёт по USB (`CDC ACM` / `NCM`) только речевые сегменты; хост транскрибирует в десятки раз быстрее realtime.
+  2. **Командный мини-ASR / KWS прямо на E171:** использовать `TinyASR` как учителя/генератор псевдоразметки, а на модеме запускать `INT8`/`BitNet5` модель на `0.5–3M` параметров (`1–5 МБ` RAM, `SMLABB`/`T-MAC`, Q15 filterbank) под 20–100 голосовых команд.
+  3. **Узкий R&D-порт компонентов:** перенос `tinypar` (`0.68 MiB`) или `tinylid` (`3.70 MiB`) с `f32/NEON` на `Q15/SMLABB` (для `silero_vad` проще нативный Q15 VAD поверх `kissfft`).
+
 ## Топ-3 первых прототипа (WSJF)
 
 1. **Полевой `2G/3G` логгер сот** на `ozx1nano` поверх штатного `DIAG` (`QCSuper`
