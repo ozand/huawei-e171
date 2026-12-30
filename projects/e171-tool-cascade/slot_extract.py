@@ -19,7 +19,7 @@ CMD_RULES = [
     ("delete", ("delete", "remove", "удал", "сотр")),
 ]
 
-BOOL_FALSE = ("disable", "off", "false", "выключ", "отключ", "деактив")
+BOOL_FALSE = ("disable", "deactivate", "off", "false", "выключ", "отключ", "выруб", "деактив")
 BOOL_TRUE = ("enable", "on", "true", "включ", "актив")
 
 

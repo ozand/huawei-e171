@@ -32,7 +32,9 @@ ML_LINES=""
 if test -f "$ART/e171-router-v2"; then
     ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-router $ART/e171-router-v2 0755 0 0"
 fi
-if test -f "$ART/e171-moe-v4"; then
+if test -f "$ART/e171-moe-v5"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-moe $ART/e171-moe-v5 0755 0 0"
+elif test -f "$ART/e171-moe-v4"; then
     ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-moe $ART/e171-moe-v4 0755 0 0"
 fi
 if test -f "$ART/e171-card"; then
@@ -44,7 +46,20 @@ fi
 if test -f "$ART/e171-fft-anomaly"; then
     ML_LINES="${ML_LINES}"$'\n'"file /runtimes/e171-fft-anomaly $ART/e171-fft-anomaly 0755 0 0"
 fi
-for f in router.bin tok.bin cards.bin model_bitnet5_loop2.bin anomaly.bin anomaly_fft.bin; do
+# Prefer 56-method Qwen3.8-distilled cascade bundle when staged; fall back to 16-method
+if test -f "$ROOT/work/aparser56/router_56.bin"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /apps/router.bin $ROOT/work/aparser56/router_56.bin 0644 0 0"
+    ML_LINES="${ML_LINES}"$'\n'"file /apps/tok.bin $ROOT/work/aparser56/tok_56.bin 0644 0 0"
+    ML_LINES="${ML_LINES}"$'\n'"file /apps/cards.bin $ROOT/work/aparser56/cards.bin 0644 0 0"
+    ML_LINES="${ML_LINES}"$'\n'"file /apps/model_bitnet5_loop2.bin $ROOT/work/aparser56/model_bitnet5_loop2_56.bin 0644 0 0"
+else
+    for f in router.bin tok.bin cards.bin model_bitnet5_loop2.bin; do
+        if test -f "$ROOT/work/aparser/$f"; then
+            ML_LINES="${ML_LINES}"$'\n'"file /apps/$f $ROOT/work/aparser/$f 0644 0 0"
+        fi
+    done
+fi
+for f in anomaly.bin anomaly_fft.bin; do
     if test -f "$ROOT/work/aparser/$f"; then
         ML_LINES="${ML_LINES}"$'\n'"file /apps/$f $ROOT/work/aparser/$f 0644 0 0"
     fi

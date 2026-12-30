@@ -19,9 +19,23 @@ End-to-end showcase combining the verified techniques for `ARM926EJ-S`
 - `build_aparser_assets.py` — parses `openapi.json` → `cards.bin` (all 56 methods) + RU/EN `train.jsonl` / `val.jsonl` (16 core methods, held-out phrases & args).
 - `e171_card.c` — zero-`float`, zero-payload-RAM `pread()` card lookup (`ECDX` v1).
 - `train_cascade.py` — trains `ByteBPE`, `router.bin`, `int8`, and `bitnet5 loop2` on CUDA/CPU and logs `results_cascade.tsv`.
-- `build_aparser_56_rich.py` — combinatorial RU/EN verbs×nouns generator across all 56 methods (`12,320` train / `896` val, strictly disjoint verbs, nouns, IDs, parsers, files, and queries).
-- `train_cascade_56_gpu.py` — CUDA trainer (`RTX 3090 Ti`) for the 56-method rich ablation (`router_56c`: `898.0 KiB`, `act_acc=0.367`, `exact_slotted=0.340`, `37.5 s`; `bitnet5_loop2_56`: `454.5 KiB`, `val_bpb=2.6661`, `act_acc=0.167`, `exact_json=0.113`, `exact_slotted=0.149` — showing the zero-lexical-overlap ceiling without a pretrained encoder or 7B/14B teacher-paraphrased corpus).
+- `build_aparser_56_rich.py` — combinatorial RU/EN verbs×nouns baseline across all 56 methods (`12,320` train / `896` val; `router_56c`: `0.367` / `0.340` slotted; `bitnet5_loop2_56`: `0.167` / `0.149` slotted).
+- `distill_qwen_56.py` — teacher distillation via `un/qwen3.8-27b-gguf` (`litellm.ayga.tech/v1`, key read strictly in memory via `read-litellm-api-key.ps1`, placeholder validation, resumable `raw_batches.jsonl`): **`56/56`** methods (`10/10` RU + `10/10` EN each = `1,120` unique LLM phrases, strictly disjoint val templates) → **`13,440` train / `896` val**.
+- `judge_qwen.py` — independent LLM-as-a-judge (`un/qwen3.8-27b-gguf`; auto-scores exact matches as `2`, sends mismatches in batches of `3` to keep thinking concise).
+- `train_cascade_56_gpu.py` — CUDA trainer (`RTX 3090 Ti`). On the Qwen-distilled `56q` set:
+  - **`router_56.bin`** (`8,192` buckets, **`898.0 KiB`**, `34.4 s`): `act_acc=0.907` (`813/896` exact C parity), `exact_slotted=0.872` (`781/896`), `mgn_ok_med=135092` vs `mgn_bad_med=24363` (`5.54×` separation).
+  - **`model_bitnet5_loop2_56.bin`** (`1.72M`, **`454.5 KiB`**, `1,000` steps, `198.4 s`): `act_acc=0.690`, `exact_json=0.476`, `exact_slotted=0.655`.
 - `cascade_bridge.py` — end-to-end demo CLI (`--local` or live E171 over `CDC ACM`, checks `/mnt/cards.bin` before `/apps/cards.bin`, mock or live A-Parser `POST /API/v2` via `--url`).
 
+## LLM Judge (`un/qwen3.8-27b-gguf`, Real C Outputs)
+| Model | Size | Mean (`/2.0`) | Exact (`2`) | Acceptable (`>=1`) | `action_ok` |
+|---|---|---|---|---|---|
+| **`ap56q_router_slot`** (`56` methods, `n=30`) | `898.0 KiB` | **`1.567`** | **`0.767`** | **`0.800`** | **`0.800`** |
+| `ap56q_bitnet5_slot` (`56` methods, `n=30`) | `454.5 KiB` | `1.167` | `0.567` | `0.600` | `0.600` |
+| `ap_router_slot` (`16` methods, `n=25`) | `128.6 KiB` | `1.400` | `0.680` | `0.720` | `0.680` |
+| `ap_bitnet5` (`16` methods raw, `n=25`) | `454.5 KiB` | `0.800` | `0.400` | `0.400` | `0.520` |
+| **`moe_bitnet5_loop2`** (`e171-moe-llm`, `n=20`) | **`313.3 KiB`** | **`1.150`** | **`0.550`** | **`0.600`** | **`0.600`** |
+| `moe_int8_d128` (`e171-moe-llm`, `n=20`) | `1.10 MiB` | `1.100` | `0.550` | `0.550` | `0.550` |
+
 ## Deployed Bundle & Live Status
-`zImage-runtime` (`3.4 MiB`) ships the **16-method** bundle (`router.bin` `128.6 KiB`, `model_bitnet5_loop2.bin` `454.5 KiB`, `tok.bin` `1.6 KiB`) plus all **56** OpenAPI cards (`cards.bin` `7.5 KiB`, `/mnt/cards.bin` preferred by `e171-mcp` `card_lookup` and `cascade_bridge.py`). Verified live over `MCPC_RUN` COBS (`>64 B` frames) on `CD1E153M`: `tool_route("list tasks")` → `tasks.list`, `card_lookup("scheduler.upsert")` → `458 µs`, `tool_gen("pause task 42")` → exact JSON (`17.05 tok/s`). Live A-Parser endpoint test remains open until `APARSER_URL` is supplied.
+`zImage-runtime` (`4.1 MiB`, built with `e171-moe-v5`) now ships the **56-method Qwen-distilled bundle** (`router_56.bin` `898.0 KiB`, `model_bitnet5_loop2_56.bin` `454.5 KiB`, `tok_56.bin` `1.6 KiB`, `cards.bin` `7.5 KiB`). Verified live on `CD1E153M` (`3-3.3.2`, `13.5–14.2 MiB` free RAM) via `MCPC_RUN` COBS (`>64 B` frames — avoids the `64 B` USB bulk limit of raw `RUN`): `tool_route` (`config.get`, `tasks.clearCompleted`, `tasks.getLogs`), `tool_gen` (`scheduler.setActive` `active:false` at `13.6 tok/s`; `13.9 tok/s` on `config`), `card_lookup` (`488 µs`), `dsp_anomaly` (`18 µs/frame`), bad-CRC `-32700`. Live A-Parser endpoint test remains open until `APARSER_URL` is supplied.
