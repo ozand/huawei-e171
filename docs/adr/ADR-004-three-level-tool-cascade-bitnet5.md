@@ -1,6 +1,6 @@
 # ADR-004: 3-Level Tool Cascade (`router` + `BitNet5 base-3 loop2` + `ECDX` `pread()`) on E171
 
-**Status**: Accepted — Implemented
+**Status**: Accepted — Implemented (`#30`, `#31`, `#32` closed; `#33` awaiting SIM radio data)
 **Date**: 2026-12-30
 **Authors**: ozand, Antigravity
 **Supersedes**: None
