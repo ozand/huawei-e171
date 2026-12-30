@@ -39,6 +39,22 @@ if test -f "$OUT/e171_pin.txt"; then
 file /etc/e171.pin $OUT/e171_pin.txt 0600 0 0"
 fi
 
+# Pre-gzip static UI assets into $OUT/www_gz (#36)
+WWW_STAGE=$OUT/www_stage
+rm -rf "$WWW_STAGE"
+mkdir -p "$WWW_STAGE"
+WWW_LIST=""
+for f in index.html style.css boot-fetch.js wm.js app.js; do
+    if test -f "$NETD/www/$f"; then
+        cp "$NETD/www/$f" "$WWW_STAGE/$f"
+        gzip -9 -k -f "$WWW_STAGE/$f"
+        WWW_LIST+="file /www/$f $WWW_STAGE/$f 0644 0 0
+file /www/$f.gz $WWW_STAGE/$f.gz 0644 0 0
+"
+    fi
+done
+ls -lh "$WWW_STAGE"
+
 cat > "$OUT/initramfs_net.list" <<EOF
 dir /bin 0755 0 0
 dir /dev 0755 0 0
@@ -50,7 +66,7 @@ nod /dev/urandom 0666 0 0 c 1 9
 nod /dev/e171log 0600 0 0 c 10 120
 nod /dev/e171net 0600 0 0 c 10 122
 file /bin/e171-httpd $ART/e171-httpd 0755 0 0
-file /www/index.html $NETD/www/index.html 0644 0 0
+$WWW_LIST
 $OPT_MPY
 $OPT_FFT
 $OPT_RS

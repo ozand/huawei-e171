@@ -7,7 +7,7 @@ offline Ubuntu-style desktop web UI **directly from Huawei E171**
 (`Linux 6.1.119-e171-net`, `CD1E153M VER A RF` / `MSM6290`), strictly
 **RAM-only** (`ADR-001`, zero NAND writes).
 
-- **Issues:** [`#29`](https://github.com/ozand/huawei-e171/issues/29) (v1 `CDC ECM`, closed), [`#34`](https://github.com/ozand/huawei-e171/issues/34) (v2 `CDC NCM` + `mDNS` + PIN auth + `tailscale serve`)
+- **Issues:** [`#29`](https://github.com/ozand/huawei-e171/issues/29) (v1 `CDC ECM`), [`#34`](https://github.com/ozand/huawei-e171/issues/34) (v2 `CDC NCM` + `mDNS` + PIN auth + `tailscale serve`), [`#35`](https://github.com/ozand/huawei-e171/issues/35)–[`#45`](https://github.com/ozand/huawei-e171/issues/45) (v3 Web OS upgrade)
 - **USB VID:PID:** `0525:a4a2` — intentionally kept because upstream `systemd`
   `/usr/lib/udev/hwdb.d/82-net-auto-link-local.hwdb` matches `usb:v0525pA4A2*`
   and sets `ID_NET_AUTO_LINK_LOCAL_ONLY=1` (**instant `169.254.x.x/16`, zero
@@ -25,8 +25,11 @@ offline Ubuntu-style desktop web UI **directly from Huawei E171**
 | `e171-hsusb-ncm.c` | Default `CDC NCM 1.0` (`0525:a4a2`, `IAD` `ef/02/01`, `NTH16`/`NDP16`, Linux `cdc_ncm` + Windows `UsbNcm.sys`, `16 KiB` DMA @ `0x01f20000`) |
 | `e171-hsusb-ecm.c` | Optional legacy `CDC ECM` driver (`E171_USB_MODE=ecm`, Linux `cdc_ether`) |
 | `e171-net-init.c` | Freestanding PID 1: mounts `/dev`, `/proc`, `/sys`, `/tmp`, optional `/mnt` (`ext3 ro,noload`), sets `alignment=2`, configures `lo` + `usb0` via `ioctl`, launches `e171-httpd` |
-| `e171-httpd.c` | Static `ARMv5TE` `poll()` server (`665 KiB`): HTTP/1.1 + `mDNS` (`224.0.0.251:5353`, `e171.local`) + PIN/session auth (`Cookie`, `Bearer`, `X-E171-Pin`, `429` cooldown) |
-| `www/index.html` | Offline desktop-style Web UI (`10.6 KiB`, zero CDN): PIN modal + Lock, Status, Terminal/Exec, Files, Runtimes/DSP, Reboot |
+| `e171-httpd.c` + `httpd_*.c` + `httpd_common.h` | Modular static `ARMv5TE` `poll()` server (`686 KiB`): HTTP/1.1, `mDNS`, `.gz` + `ETag`/`304`, MIME, LRU multi-session + per-IP auth, streaming upload (4 MiB cap) + `mkdir`/`delete`/`rename`, `/api/diag`, async `/api/exec`, `SSE /api/events`, `/api/mcp`, `/api/apps` |
+| `www/{index.html,style.css,boot-fetch.js,wm.js,app.js}` | Modular offline Web UI v3 (zero CDN, pre-gzipped): retry `boot-fetch`, `isSecureContext` badge, WM resize/max/taskbar/`Ctrl+K`/toasts, File Commander v2 (DnD upload, preview), Terminal v2 (history, async jobs), `<canvas>` Monitor & DSP FFT Lab, Runtimes, Log Viewer, optional browser-side AI Copilot, SD Apps launcher |
+| `mock_server.py` + `test_mock.py` | Host-first Python stdlib mock server & smoke tests (`#35`, zero external deps, isolated temp dir) |
+| `tests/boot-fetch.test.mjs` | Host `node --test` unit tests for `boot-fetch` retry, `Retry-After`, `loadState`, and `getCapInfo` |
+| `test_net_v3.py` | Live RAM-only E2E verification for `#36`–`#45` on `E171` hardware |
 | `build_net_zimage.sh` | Reproducible isolated `out/kbuild-net` builder (`E171_USB_MODE=ncm\|ecm`, `CONFIG_IP_MULTICAST=y`, optional off-git `/etc/e171.pin`, restores shared `Makefile`) |
 | `e171_net_boot.py` | RAM-only DMSS boot helper (`E171_USB=3-3.3.2`) |
 | `test_net_live.py` | End-to-end verification (`cdc_ncm`, `ping`, `mDNS`/`avahi-resolve`, `401`/login/`Cookie`/`Bearer`/`X-E171-Pin`/logout, throughput, auth `POST /api/reboot`) |
@@ -93,3 +96,29 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - `tailscale serve` is **active** on `ozx1nano` (`https://ozx1nano.tailf1441a.ts.net:8443`, tailnet-only proxy to `http://169.254.7.2:80`). Live HTTPS pass-through request was deferred while `3-3.3.2` ran another session's `0525:a4a7` runtime image.
 - `POST /api/exec` is protected by PIN/session auth but still executes shell
   commands once unlocked — keep the PIN private and do not disable auth.
+
+## v3 Additions (`#35`–`#45`)
+
+- **Host-first mock server (`#35`):** `E171_PIN=123456 python3 projects/e171-net/mock_server.py --port 18080` (tests: `python3 projects/e171-net/test_mock.py` and `node --test projects/e171-net/tests/boot-fetch.test.mjs`).
+- **Additional HTTP APIs:**
+  - `POST /api/upload?path=/tmp/<name>` — streaming chunked upload up to `4 MiB` (`413` oversize, atomic `.part` replace).
+  - `POST /api/fs/mkdir`, `POST /api/fs/rename`, `POST /api/fs/delete` — strictly inside `/tmp/`.
+  - `GET /api/diag` — `/proc/stat` `cpu_pct`, `usb0.rx_bps`/`tx_bps`, USB info, `/proc` summary, bounded `/dev/e171log` tail.
+  - `GET /api/events` — authenticated `SSE` stream (`id:`, `system.status`, `fs.changed`, `exec.done`, single-client `last-wins`).
+  - `POST /api/exec?async=1` + `GET /api/exec/<job_id>` — non-blocking async jobs (4 slots, 15 s timeout, `waitpid()` reaping).
+  - `POST /api/mcp` — JSON-RPC 2.0 `tools/list` and `tools/call` (`status`, `diag`, `kissfft_q15`, `rust_probe_info`).
+  - `GET /api/apps` + `GET /apps/<id>/<file>` — read-only `microSD` app catalog (`/mnt/apps/<id>/manifest.json` with `id`, `title`, `entry`, optional `icon`; `realpath` symlink-escape guard, `sandbox`ed iframe in UI).
+- **AI Copilot (`#44`):** disabled by default, runs strictly **browser → user endpoint** (Ollama/LM Studio/OpenAI-compatible) with config kept in `localStorage` (`0 MiB` inference RAM on E171) and explicit user confirmation before sending prompts. Note: calling `http://127.0.0.1:...` from `https://...ts.net:8443` may trigger mixed-content/CORS blocks in browsers.
+
+## Verified Live Results — v3 (`task-4936`, 2026-12-30, `3-3.3.2`)
+
+- `e171-httpd` v3: **`686K`** (`-Os -Wall -Wextra -Werror -static`), `zImage-net`: **`2.9M`** (`3,011,848 B`).
+- Local checks: `node --check` (3/3), `node --test` (`4/4`, `103 ms`), `test_mock.py` (`MOCK_SMOKE_PASS`).
+- `[#36 PASS]` `/` gzip `2,421 B` vs raw `8,417 B` (`3.48×`), `ETag="975-2-gz"` → `304`.
+- `[#39 PASS]` multi-session simultaneous `Bearer`/`X-E171-Pin`, selective logout revokes only caller.
+- `[#37 PASS]` streaming upload `256 KiB` in `0.75 s` (`341.1 KiB/s`) + `mkdir`/`rename`/`delete` + `403` on `/mnt` and `..`.
+- `[#38 PASS]` `/api/diag` `cpu=100.0%` (polling `e171ncm` kthread), `rx_bps=2333`, `procs=12`, `log_len=0`.
+- `[#40 PASS]` async `/api/exec` queued in `21 ms`, non-blocking `status`, `SSE` stream verified.
+- `[#44 PASS]` `/api/mcp` `tools/list` + `kissfft_q15` (`PEAK_BIN=17`).
+- `[#45 PASS]` `/api/apps` (`len=0` without `/mnt/apps/`), traversal `403`.
+- Clean recovery: auth `POST /api/reboot` → **`12d1:1436`** (`GOAL_E171_NET_V3_LIVE_PASS`).

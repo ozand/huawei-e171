@@ -3,162 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Huawei E171 OS — Direct USB-ECM</title>
-<style>
-:root{--bar:#1c141d;--dock:rgba(28,20,29,.88);--win:#222029;--hdr:#332d3b;--bd:#4c4357;--fg:#f2eef5;--mut:#aca3b5;--acc:#e95420;--ok:#38b44a;--err:#df382c}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--fg);background:radial-gradient(circle at 20% 20%,#77216f,#3c1638 45%,#1d1120 100%)}
-#top{height:28px;background:var(--bar);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px;border-bottom:1px solid #000}
-#top .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
-#dock{position:fixed;left:0;top:28px;bottom:0;width:62px;background:var(--dock);border-right:1px solid #000;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0;z-index:20}
-#dock button{width:44px;height:44px;border-radius:10px;border:1px solid var(--bd);background:#2d2635;color:var(--fg);font-size:19px;cursor:pointer;position:relative}
-#dock button:hover{background:#40354b;border-color:var(--acc)}
-#desk{position:fixed;left:62px;top:28px;right:0;bottom:0}
-.win{position:absolute;background:var(--win);border:1px solid var(--bd);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;min-width:260px;min-height:150px}
-.wh{height:32px;background:var(--hdr);display:flex;align-items:center;justify-content:space-between;padding:0 10px;cursor:move;user-select:none;font-weight:600;border-bottom:1px solid #000}
-.wh button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px;padding:0 4px}.wh button:hover{color:#fff}
-.wb{padding:10px;overflow:auto;flex:1}
-.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
-.kv div:nth-child(odd){color:var(--mut)}
-pre{margin:8px 0 0;background:#141219;border:1px solid var(--bd);border-radius:6px;padding:8px;font:12px/1.38 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
-input,button.btn{background:#17141d;border:1px solid var(--bd);color:var(--fg);border-radius:6px;padding:6px 8px;font:inherit}
-input{flex:1;min-width:140px}button.btn{background:#3a3145;cursor:pointer}button.btn:hover{border-color:var(--acc)}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-button.dng{background:#7b2220;border-color:var(--err);color:#fff}
-.fl{list-style:none;margin:0;padding:0;font-family:ui-monospace,Consolas,monospace;font-size:12px}
-.fl li{display:flex;justify-content:space-between;padding:4px 6px;border-bottom:1px solid #2e2936;cursor:pointer}
-.fl li:hover{background:#2d2638}.tag{color:var(--mut);font-size:11px}
-</style>
+<title>Huawei E171 OS — USB CDC-NCM</title>
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div id="top">
-  <div><span class="dot" id="ld"></span><b>Huawei E171 OS</b> · USB CDC-NCM (<span id="hostip">e171.local</span>)</div>
-  <div><button class="btn" style="padding:2px 8px;margin-right:10px" onclick="logout()">Lock</button><span id="clock"></span></div>
-</div>
-<div id="auth" style="display:none;position:fixed;inset:0;background:rgba(18,12,20,.92);z-index:999;align-items:center;justify-content:center">
-  <div class="win" style="position:relative;width:300px;height:auto;padding:18px;text-align:center">
-    <h3 style="margin:0 0 8px">Huawei E171 PIN</h3>
-    <p style="margin:0 0 12px;color:var(--mut);font-size:12px">Enter device PIN to unlock console APIs</p>
-    <input id="pin" type="password" placeholder="PIN" onkeydown="if(event.key==='Enter')login()" style="width:100%;margin-bottom:10px;text-align:center">
-    <button class="btn pri" style="width:100%" onclick="login()">Unlock</button>
-    <div id="aerr" style="color:var(--err);font-size:12px;margin-top:8px"></div>
-  </div>
+  <div class="grp"><span class="dot" id="ld"></span><b>Huawei E171 OS</b><span class="mut" id="hostip">e171.local</span><span class="badge" id="cap-badge">…</span><span class="badge" id="sse-badge">poll</span></div>
+  <div class="grp"><button class="btn" style="padding:1px 7px" onclick="E171WM.openPalette()">⌘K</button><button class="btn" style="padding:1px 7px" onclick="logout()">Lock</button><span id="clock"></span></div>
 </div>
 <div id="dock">
-  <button title="System Status" onclick="show('status')">📊</button>
-  <button title="Terminal / Exec" onclick="show('term')">💻</button>
-  <button title="Files (microSD / tmp)" onclick="show('files')">📁</button>
-  <button title="Runtimes &amp; DSP" onclick="show('rt')">⚡</button>
+  <button title="System Monitor" onclick="E171WM.show('status')">📊</button>
+  <button title="Terminal" onclick="E171WM.show('term')">💻</button>
+  <button title="File Commander" onclick="E171WM.show('files')">📁</button>
+  <button title="DSP / FFT Lab" onclick="E171WM.show('dsp')">📈</button>
+  <button title="Runtimes" onclick="E171WM.show('rt')">⚡</button>
+  <button title="Log Viewer" onclick="E171WM.show('logs')">📜</button>
+  <button title="AI Copilot" onclick="E171WM.show('ai')">🤖</button>
+  <button title="SD Apps" onclick="E171WM.show('apps')">🧩</button>
   <button title="Reboot to 12d1:1436" onclick="rebootModem()" style="margin-top:auto">⏻</button>
 </div>
 <div id="desk">
-  <div class="win" id="w-status" style="left:18px;top:18px;width:360px;height:255px">
-    <div class="wh"><span>System Status</span><button onclick="hide('status')">×</button></div>
-    <div class="wb"><div class="kv" id="st">Loading…</div><div class="row" style="margin-top:10px"><button class="btn" onclick="refreshStatus()">Refresh</button></div></div>
+  <div class="win" id="w-status" data-win="status" data-title="Monitor" style="left:12px;top:12px;width:330px;height:320px">
+    <div class="wh"><span>System Monitor</span><div class="wbtns"><button onclick="E171WM.min('status')">_</button><button onclick="E171WM.max('status')">□</button><button onclick="E171WM.hide('status')">×</button></div></div>
+    <div class="wb"><div class="kv" id="st">Loading…</div><div class="mut" style="margin-top:6px">CPU % / RAM Free / usb0 RX+TX KiB/s</div><canvas class="sp" id="sp-cpu" width="290" height="56"></canvas><canvas class="sp" id="sp-net" width="290" height="56"></canvas></div>
   </div>
-  <div class="win" id="w-term" style="left:398px;top:18px;width:520px;height:320px">
-    <div class="wh"><span>Terminal / Exec</span><button onclick="hide('term')">×</button></div>
-    <div class="wb">
-      <div class="row"><input id="cmd" value="uname -a; df -h" onkeydown="if(event.key==='Enter')runCmd()"><button class="btn pri" onclick="runCmd()">Run</button></div>
-      <pre id="tout">Direct HTTP execution on Huawei E171 (Linux 6.1.119)</pre>
-    </div>
+  <div class="win" id="w-term" data-win="term" data-title="Terminal" style="left:354px;top:12px;width:470px;height:280px">
+    <div class="wh"><span>Terminal / Exec</span><div class="wbtns"><button onclick="E171WM.min('term')">_</button><button onclick="E171WM.max('term')">□</button><button onclick="E171WM.hide('term')">×</button></div></div>
+    <div class="wb"><div class="row"><input id="cmd" value="uname -a" onkeydown="termKey(event)"><button class="btn pri" onclick="runCmd(false)">Run</button><button class="btn" onclick="runCmd(true)">Async</button><button class="btn" onclick="document.getElementById('tout').textContent=''">Clear</button></div><pre id="tout">Ready (ArrowUp/ArrowDown for history).</pre></div>
   </div>
-  <div class="win" id="w-files" style="left:18px;top:292px;width:360px;height:285px">
-    <div class="wh"><span>Files</span><button onclick="hide('files')">×</button></div>
+  <div class="win" id="w-files" data-win="files" data-title="Files" style="left:12px;top:344px;width:330px;height:280px">
+    <div class="wh"><span>File Commander v2</span><div class="wbtns"><button onclick="E171WM.min('files')">_</button><button onclick="E171WM.max('files')">□</button><button onclick="E171WM.hide('files')">×</button></div></div>
     <div class="wb">
-      <div class="row">
-        <input id="fpath" value="/runtimes" onkeydown="if(event.key==='Enter')loadFiles()">
-        <button class="btn" onclick="loadFiles()">Go</button>
-      </div>
-      <div class="row">
-        <button class="btn" onclick="go('/')">/</button>
-        <button class="btn" onclick="go('/runtimes')">/runtimes</button>
-        <button class="btn" onclick="go('/tmp')">/tmp</button>
-        <button class="btn" onclick="go('/mnt')">/mnt</button>
-      </div>
+      <div class="row"><input id="fpath" value="/tmp" onkeydown="if(event.key==='Enter')loadFiles()"><button class="btn" onclick="loadFiles()">Go</button><button class="btn" onclick="mkDirPrompt()">+Dir</button></div>
+      <div class="row"><button class="btn" onclick="go('/')">/</button><button class="btn" onclick="go('/tmp')">/tmp</button><button class="btn" onclick="go('/runtimes')">/runtimes</button><button class="btn" onclick="go('/mnt')">/mnt</button></div>
+      <div class="drop" id="drop">Drop file to upload to /tmp/ <span id="up-prog"></span></div>
       <ul class="fl" id="fl"></ul>
     </div>
   </div>
-  <div class="win" id="w-rt" style="left:398px;top:358px;width:520px;height:219px">
-    <div class="wh"><span>On-Device Runtimes &amp; ARMv5TE DSP</span><button onclick="hide('rt')">×</button></div>
-    <div class="wb">
-      <div class="row">
-        <button class="btn pri" onclick="quick('/runtimes/kissfft-q15')">DSP FFT (Q15)</button>
-        <button class="btn" onclick="quick('/runtimes/e171-rust-probe info')">Rust Probe</button>
-        <button class="btn" onclick="quick('/bin/micropython -c print(6*7)')">MicroPython</button>
-        <button class="btn dng" onclick="rebootModem()">Reboot Modem</button>
-      </div>
-      <pre id="rout">Click a runtime button to execute directly on ARM926EJ-S.</pre>
-    </div>
+  <div class="win" id="w-dsp" data-win="dsp" data-title="DSP Lab" style="left:354px;top:304px;width:470px;height:250px">
+    <div class="wh"><span>DSP / FFT Lab (ARMv5TE Q15)</span><div class="wbtns"><button onclick="E171WM.min('dsp')">_</button><button onclick="E171WM.max('dsp')">□</button><button onclick="E171WM.hide('dsp')">×</button></div></div>
+    <div class="wb"><div class="row"><button class="btn pri" onclick="runDsp()">Run kissfft-q15</button><span id="dsp-info" class="mut">No run yet</span></div><canvas class="fft" id="fft-cv" width="440" height="130"></canvas></div>
+  </div>
+  <div class="win" id="w-rt" data-win="rt" data-title="Runtimes" style="left:836px;top:12px;width:320px;height:210px">
+    <div class="wh"><span>Runtimes Console</span><div class="wbtns"><button onclick="E171WM.min('rt')">_</button><button onclick="E171WM.max('rt')">□</button><button onclick="E171WM.hide('rt')">×</button></div></div>
+    <div class="wb"><div class="row"><button class="btn pri" onclick="quick('/runtimes/e171-rust-probe info')">Rust</button><button class="btn" onclick="quick('/bin/micropython -c print(6*7)')">MicroPython</button><button class="btn" onclick="quick('/runtimes/e171-router')">Router</button></div><pre id="rout">Click a runtime button.</pre></div>
+  </div>
+  <div class="win" id="w-logs" data-win="logs" data-title="Logs" style="left:836px;top:234px;width:320px;height:230px;display:none">
+    <div class="wh"><span>Log Viewer (/dev/e171log)</span><div class="wbtns"><button onclick="E171WM.min('logs')">_</button><button onclick="E171WM.max('logs')">□</button><button onclick="E171WM.hide('logs')">×</button></div></div>
+    <div class="wb"><div class="row"><input id="lfilt" placeholder="Filter…" oninput="renderLogs()"><button class="btn" onclick="refreshDiag()">↻</button><button class="btn" onclick="dlLogs()">⬇</button></div><pre id="lout"></pre></div>
+  </div>
+  <div class="win" id="w-ai" data-win="ai" data-title="AI Copilot" style="left:836px;top:476px;width:320px;height:220px;display:none">
+    <div class="wh"><span>AI Copilot (Browser-Side)</span><div class="wbtns"><button onclick="E171WM.min('ai')">_</button><button onclick="E171WM.max('ai')">□</button><button onclick="E171WM.hide('ai')">×</button></div></div>
+    <div class="wb"><div class="mut">Disabled by default. Calls your endpoint directly (0 MiB on E171).</div><div class="row" style="margin-top:4px"><input id="ai-url" placeholder="http://127.0.0.1:11434/v1/chat/completions"></div><div class="row"><input id="ai-model" placeholder="model (e.g. qwen2.5:3b)"><button class="btn" onclick="saveAi()">Save</button></div><div class="row"><input id="ai-q" placeholder="Ask about E171…"><button class="btn pri" onclick="askAi()">Ask</button></div><pre id="ai-out"></pre></div>
+  </div>
+  <div class="win" id="w-apps" data-win="apps" data-title="SD Apps" style="left:160px;top:120px;width:420px;height:300px;display:none">
+    <div class="wh"><span>microSD Apps (/mnt/apps/)</span><div class="wbtns"><button onclick="E171WM.min('apps')">_</button><button onclick="E171WM.max('apps')">□</button><button onclick="E171WM.hide('apps')">×</button></div></div>
+    <div class="wb"><div class="row" id="apps-list">Loading…</div><iframe id="app-frame" sandbox="allow-scripts allow-same-origin" style="width:100%;height:210px;border:1px solid var(--bd);border-radius:6px;background:#fff"></iframe></div>
   </div>
 </div>
-<script>
-const $=id=>document.getElementById(id);
-let z=10;
-document.querySelectorAll('.win').forEach(w=>{
-  w.onmousedown=()=>w.style.zIndex=++z;
-  const h=w.querySelector('.wh');
-  h.onmousedown=e=>{
-    if(e.target.tagName==='BUTTON')return;
-    w.style.zIndex=++z;
-    const ox=e.clientX-w.offsetLeft,oy=e.clientY-w.offsetTop;
-    const mv=ev=>{w.style.left=Math.max(0,ev.clientX-ox)+'px';w.style.top=Math.max(0,ev.clientY-oy)+'px'};
-    const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up)};
-    document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
-  };
-});
-function show(id){const w=$('w-'+id);w.style.display='flex';w.style.zIndex=++z}
-function hide(id){$('w-'+id).style.display='none'}
-function go(p){$('fpath').value=p;loadFiles()}
-async function api(url,opts){
-  const r=await fetch(url,opts);
-  if(r.status===401){$('auth').style.display='flex';throw new Error('auth')}
-  return r;
-}
-async function login(){
-  $('aerr').textContent='';
-  const r=await fetch('/api/login',{method:'POST',body:$('pin').value});
-  if(r.ok){$('pin').value='';$('auth').style.display='none';refreshStatus();loadFiles()}
-  else{$('aerr').textContent=r.status===429?'Too many tries (15 s)':'Wrong PIN'}
-}
-async function logout(){await fetch('/api/logout',{method:'POST'});$('auth').style.display='flex'}
-async function refreshStatus(){
-  try{
-    const r=await api('/api/status');const s=await r.json();
-    $('ld').style.background='#38b44a';
-    $('st').innerHTML=`<div>Kernel</div><div>${s.kernel} (${s.arch})</div><div>Uptime</div><div>${s.uptime_s} s (load ${s.load})</div><div>RAM Free</div><div>${s.mem_free_kb} / ${s.mem_total_kb} KiB</div><div>RAM Avail</div><div>${s.mem_avail_kb} KiB</div><div>microSD</div><div>${s.sd_ok?'mounted (/mnt ro)':'absent'}</div><div>Alignment</div><div>${s.alignment}</div><div>usb0 RX</div><div>${s.usb0.rx_bytes} B (${s.usb0.rx_pkts} pkts)</div><div>usb0 TX</div><div>${s.usb0.tx_bytes} B (${s.usb0.tx_pkts} pkts)</div>`;
-  }catch(e){$('ld').style.background='#df382c'}
-}
-async function runCmd(){
-  const c=$('cmd').value;$('tout').textContent='Running…';
-  try{const r=await api('/api/exec',{method:'POST',body:c});const j=await r.json();$('tout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`}catch(e){}
-}
-async function quick(c){
-  $('rout').textContent='Running '+c+'…';
-  try{const r=await api('/api/exec',{method:'POST',body:c});const j=await r.json();$('rout').textContent=`[rc=${j.rc ?? -1}]\n${j.out ?? j.error ?? ''}`}catch(e){}
-}
-async function loadFiles(){
-  const p=$('fpath').value||'/';
-  let r;try{r=await api('/api/files?path='+encodeURIComponent(p))}catch(e){return}
-  const j=await r.json();const ul=$('fl');ul.innerHTML='';
-  if(!j.entries){ul.innerHTML=`<li>${j.error||'error'}</li>`;return}
-  j.entries.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name)).forEach(e=>{
-    const li=document.createElement('li');
-    const np=(p==='/'?'':p)+'/'+e.name;
-    li.innerHTML=`<span>${e.dir?'📁':'📄'} ${e.name}</span><span class="tag">${e.dir?'dir':e.size+' B'}</span>`;
-    li.onclick=()=>{if(e.dir)go(np);else window.open('/api/file?path='+encodeURIComponent(np),'_blank')};
-    ul.appendChild(li);
-  });
-}
-async function rebootModem(){
-  if(!confirm('Reboot Huawei E171 back to stock modem mode (12d1:1436)?'))return;
-  await api('/api/reboot',{method:'POST'});
-  $('tout').textContent='Rebooting back to 12d1:1436…';
-}
-setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
-$('hostip').textContent=location.host||'e171.local';
-fetch('/api/auth/state').then(r=>r.json()).then(a=>{if(a.authed){refreshStatus();loadFiles()}else $('auth').style.display='flex'});
-setInterval(()=>{if($('auth').style.display!=='flex')refreshStatus()},5000);
-</script>
+<div id="taskbar"></div><div id="toasts"></div>
+<div class="modal" id="auth"><div class="box" style="text-align:center"><h3 style="margin:0 0 8px">Huawei E171 PIN</h3><p class="mut" style="margin:0 0 10px">Enter device PIN to unlock console APIs</p><input id="pin" type="password" placeholder="PIN" onkeydown="if(event.key==='Enter')login()" style="width:100%;margin-bottom:8px;text-align:center"><button class="btn pri" style="width:100%" onclick="login()">Unlock</button><div id="aerr" style="color:var(--err);font-size:12px;margin-top:8px"></div></div></div>
+<div class="modal" id="palette"><div class="box"><input id="pal-in" placeholder="Type a command…" oninput="E171WM.filterPal()" onkeydown="E171WM.palKey(event)" style="width:100%"><ul id="pal-list"></ul></div></div>
+<div class="modal" id="prev"><div class="box" style="width:520px"><div class="row" style="justify-content:space-between"><b id="prev-t">Preview</b><button class="btn" onclick="document.getElementById('prev').style.display='none'">Close</button></div><pre id="prev-b" style="max-height:360px"></pre></div></div>
+<script src="/boot-fetch.js"></script><script src="/wm.js"></script><script src="/app.js"></script>
 </body>
 </html>
