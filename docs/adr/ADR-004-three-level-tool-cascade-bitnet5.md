@@ -4,7 +4,7 @@
 **Date**: 2026-12-30
 **Authors**: ozand, Antigravity
 **Supersedes**: None
-**Related**: `ADR-001`, `ADR-002`, `ADR-003`, `.research/tiny-ml-armv5te/`
+**Related**: `#30`, `#31`, `#32`, `#33`, `ADR-001`, `ADR-002`, `ADR-003`, `.research/tiny-ml-armv5te/`
 
 ## Context
 Huawei E171 (`CD1E153M` / `MSM6290`, `ARM926EJ-S`, `ARMv5TE`, no FPU/NEON,
