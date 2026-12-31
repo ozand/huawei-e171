@@ -22,6 +22,9 @@ zero-RAM `pread()` slice retrieval), built in pure zero-`float`, zero-`libm` C f
 | **`HYBRID RRF (k=60)`** | **`45/56` (`0.804`)** | **`55/56` (`0.982`)** | **`5 µs`** (`200K/s`) |
 | `VEC` only (`ec61_6l_fp_i4`) | **`49/56` (`0.875`)** | **`56/56` (`1.000`)** | `< 5 µs` *(excl. encoder)* |
 
-- `QMD_GET #af5c6a scheduler.upsert 0:72` → **`6 µs`** (`pread()` slice, 0 body RAM).
-- `zImage-mqmd` (`2.1 MiB`) and `e171-mini-qmd` (`491 KiB`) are built and staged on `ozx1nano`;
-  live `CD1E153M` run deferred while the test modem is occupied by parallel `CDC NCM` (`0525:a4a2`) testing.
+- **Host (`omarchy`):** `QMD_GET #af5c6a scheduler.upsert 0:72` → **`6 µs`**; `QMD_BENCH` → **`5 µs`/search**.
+- **Live on `CD1E153M` (`3-3.3.2`, `zImage-mqmd` `2.1 MiB`, `MemFree=22,128 kB` / `21.6 MiB`):**
+  - `QMD_BENCH` (`500` iters, `BM25` + `56×384` `INT8` `vec` + `RRF k=60`): **`1,743 µs`/search (`574 searches/s`)**.
+  - `QMD_GET #af5c6a 0:72`: **`152 µs`**; `QMD_GET config.get` (`230 B`): **`92 µs`**.
+  - `SEARCH RU` (`"список задач"`): **`152 µs`** (all top-3 `tasks.*`); `SEARCH EN` (`"restart daemon"`): **`91 µs`** (`TOP-1: #e0b0fc server.restart`).
+  - Clean `BYE_WDT_RESET` → stock **`12d1:1436`**.
