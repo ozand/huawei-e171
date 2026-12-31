@@ -142,18 +142,19 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - Traversal `/apps/ai-chat/../../etc/passwd`: **`403`**.
 - Visual browser QA against `mock_server.py`: **`0` console errors**, all 3 apps verified cleanly.
 
-## Model Hub (`apps/model-hub/`, Local Browser AI — v3.0.0)
+## Model Hub (`apps/model-hub/`, Local Browser AI — v3.1.0)
 
-Separate built-in web app (`/apps/model-hub/index.html`, overridable via `/mnt/apps/model-hub/`) with an updatable `catalog.json` (**36 HF/MLC-verified models**, **6 categories**: **Text / LLM**, **Classifiers / GLiNER**, **Vision / VLM**, **OCR & Tables**, **Audio → Text (STT)**, **Text → Audio (TTS)**) across **6 dedicated browser inference engines**, per-model **`GPU` / `CPU`** backend selector, **`System & Hardware Diagnostics`** modal, quick filter chips (`RU / Multi`, `Fast ≤150 MB`, `GPU Pro`, `Loaded`, `Cached`), sorting, and `Grid / Compact List` view toggle:
+Separate built-in web app (`/apps/model-hub/index.html`, overridable via `/mnt/apps/model-hub/`) with an updatable `catalog.json` (**41 HF/MLC-verified models**, **6 categories**: **Text / LLM**, **Classifiers / GLiNER**, **Vision / VLM**, **OCR & Tables**, **Audio → Text (STT)**, **Text → Audio (TTS)**) across **7 browser engine handlers** (`@huggingface/transformers@4.4.0`, `651 KiB`), prioritizing **Russian-capable models** and **AMD/Intel laptop iGPU & CPU (`≤400 MB`)** targets. Includes per-model `GPU`/`CPU` selector, `System & Hardware Diagnostics` (distinguishing discrete vs integrated iGPU vs CPU-only), `RU / Multi`, `Laptop / iGPU ≤400 MB`, `Fast ≤150 MB`, `Loaded`, `Cached` filters, `RU + Laptop first` default sort, and `Grid / Compact List` view:
 
 | Engine | Runtime (lazy `import()` on click) | Models |
 |---|---|---|
-| `webllm` | `@mlc-ai/web-llm` (`WebGPU only`) | SmolLM2 360M, Qwen2.5 0.5B, Qwen3 0.6B, Llama 3.2 1B, Qwen3 1.7B |
-| `gliner` | `gliner@0.0.19` (`ONNX Runtime Web`, `WebGPU→WASM`) | GLiNER Small/Multi v2.1, GLiNER PII Edge v1.0, GLiNER Multi PII v1 |
-| `florence2` | `Florence2ForConditionalGeneration` + `AutoProcessor` | Florence-2 Base/Large (`<MORE_DETAILED_CAPTION>`, `<CAPTION>`, `<OCR>`, `<OD>`) |
+| `webllm` | `@mlc-ai/web-llm` (`WebGPU only`) | SmolLM2 360M, Qwen2.5 0.5B, Qwen3 0.6B, Llama 3.2 1B, Qwen3 1.7B (`HEAVY`) |
+| `gliner` | `gliner@0.0.19` (`ONNX Runtime Web`, `WebGPU→WASM`) | GLiNER Small/Multi v2.1 (`RU`), GLiNER PII Edge v1.0, GLiNER Multi PII v1 (`RU`) |
+| `vlm_chat` | `AutoProcessor` + `AutoModelForVision2Seq` / `AutoModelForImageTextToText` (`transformers@4.4.0`) | Granite Docling 258M (`RU/Multi`), Chart-to-Table Multi (`RU/Multi`, `q8` CPU default), LFM2.5-VL 450M |
+| `florence2` | `Florence2ForConditionalGeneration` + `AutoProcessor` (`transformers@4.4.0`) | Florence-2 Base, Florence-2 Large (`HEAVY`) |
 | `tesseract` | `tesseract.js@5` (`WASM`, `CPU only`) | Tesseract OCR v5 (`rus+eng`, full page) |
-| `kokoro` | `kokoro-js@1.2.1` (`WebGPU/WASM`) | Kokoro 82M TTS (multi-voice selector) |
-| `transformers` | `@huggingface/transformers@3` (`ONNX`) | PII Redactor Small, Prompt Injection Guard, DistilBERT Multi NER, MobileBERT Zero-Shot, Multilingual E5, Granite Embed 97M Multi, Nomic Embed v1.5, ViT-GPT2, YOLOS Tiny, RMBG-1.4 (canvas cutout), TrOCR Printed/Handwritten, Table Transformer Detect & v1.1-All/v1.1-Fin (`<canvas>` bbox overlay), Donut DocVQA, Whisper Tiny/Base/Small/Large-v3-Turbo, MMS-TTS RU/EN |
+| `kokoro` | `kokoro-js@1.2.1` (`WebGPU/WASM`) | Kokoro 82M TTS (EN only, multi-voice) |
+| `transformers` | `@huggingface/transformers@4.4.0` (`ONNX`) | PII Redactor, Prompt Injection Guard, DistilBERT Multi NER (`RU`), MobileBERT Zero-Shot, Multilingual E5 (`RU`), Granite Embed 97M Multi (`RU`), Nomic Embed v1.5, ViT-GPT2, YOLOS Tiny, RMBG-1.4 (canvas cutout), TrOCR Printed/Handwritten, Table Transformer Detect & v1.1-All/v1.1-Fin (`<canvas>` bbox overlay), Donut DocVQA, Whisper Tiny/Base/Small/Large-v3-Turbo (`RU`, `HEAVY`), MMS-TTS RU/EN, Phonon 31M (EN, `41 MB` q4f16), Supertonic TTS 2 (no RU, `<lang>` + steps) |
 
 - **Zero E171 RAM/CPU for inference:** models download and run **inside the browser**.
 - **Zero external requests on startup:** engines load lazily via dynamic `import()` only on explicit user click (`Load / Run`).

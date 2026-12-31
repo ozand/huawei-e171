@@ -31,7 +31,7 @@ button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disab
 .cat.text{background:#312e81;color:#c7d2fe}.cat.classifier{background:#164e63;color:#a5f3fc}.cat.vision{background:#581c87;color:#e9d5ff}.cat.doc{background:#713f12;color:#fef08a}.cat.stt{background:#14532d;color:#bbf7d0}.cat.tts{background:#7c2d12;color:#fed7aa}
 .meta{display:flex;gap:5px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted)}
 .tag{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
-.tag.new{color:#67e8f9;border-color:#0e7490;background:#083344}.tag.fast{color:#86efac;border-color:#166534;background:#052e16}.tag.gpu{color:#f5d0fe;border-color:#86198f;background:#2e1065}
+.tag.new{color:#67e8f9;border-color:#0e7490;background:#083344}.tag.fast{color:#86efac;border-color:#166534;background:#052e16}.tag.gpu,.tag.heavy{color:#fda4af;border-color:#9f1239;background:#2a1218}.tag.ru{color:#fde68a;border-color:#854d0e;background:#291f0c}
 .flt{display:flex;gap:6px;padding:6px 14px;background:#0c111b;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap;font-size:11.5px}
 .fchip{padding:3px 9px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer;font:inherit}
 .fchip.act{background:#7c5cff30;border-color:#7c5cffaa;color:#e0e7ff;font-weight:600}
@@ -94,12 +94,12 @@ audio{width:100%}
 </div>
 <div class="flt" id="flt-bar">
   <button class="fchip" data-f="ru" onclick="toggleFlt('ru')">RU / Multi</button>
+  <button class="fchip" data-f="laptop" onclick="toggleFlt('laptop')">Laptop / iGPU ≤400 MB</button>
   <button class="fchip" data-f="fast" onclick="toggleFlt('fast')">Fast ≤150 MB</button>
-  <button class="fchip" data-f="gpu" onclick="toggleFlt('gpu')">GPU Pro</button>
   <button class="fchip" data-f="loaded" onclick="toggleFlt('loaded')">Loaded (<span id="c-ld">0</span>)</button>
   <button class="fchip" data-f="cached" onclick="toggleFlt('cached')">Cached (<span id="c-ca">0</span>)</button>
   <span class="sp"></span>
-  <select id="sort-by" style="width:auto;padding:3px 7px;font-size:11.5px" onchange="renderGrid()"><option value="def">Sort: Curated</option><option value="sz-asc">Size ↑</option><option value="sz-desc">Size ↓</option><option value="name">Name A–Z</option></select>
+  <select id="sort-by" style="width:auto;padding:3px 7px;font-size:11.5px" onchange="renderGrid()"><option value="def">Sort: RU + Laptop first</option><option value="sz-asc">Size ↑</option><option value="sz-desc">Size ↓</option><option value="name">Name A–Z</option></select>
   <button id="view-btn" onclick="toggleView()" title="Toggle Grid / Compact List">☰ List</button>
 </div>
 <div class="work">
@@ -122,7 +122,7 @@ audio{width:100%}
   <input id="nm-id" placeholder="Hugging Face / MLC ID (e.g. onnx-community/gliner_small-v2.1)">
   <input id="nm-name" placeholder="Display name">
   <select id="nm-cat"><option value="text">Text / LLM</option><option value="classifier">Classifier / GLiNER</option><option value="vision">Vision / VLM</option><option value="doc">OCR &amp; Tables</option><option value="stt">Audio → Text (STT)</option><option value="tts">Text → Audio (TTS)</option></select>
-  <select id="nm-eng"><option value="transformers">Transformers.js (ONNX)</option><option value="gliner">gliner.js (GLiNER ONNX)</option><option value="florence2">Florence-2 (AutoProcessor)</option><option value="tesseract">Tesseract.js (OCR WASM)</option><option value="kokoro">kokoro-js (TTS)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
+  <select id="nm-eng"><option value="transformers">Transformers.js v4 (ONNX)</option><option value="vlm_chat">VLM Chat (Idefics3 / LFM2-VL)</option><option value="gliner">gliner.js (GLiNER ONNX)</option><option value="florence2">Florence-2 (AutoProcessor)</option><option value="tesseract">Tesseract.js (OCR WASM)</option><option value="kokoro">kokoro-js (TTS)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
   <input id="nm-task" placeholder="task (e.g. token-classification, zero-shot-classification, image-to-text)">
   <input id="nm-sz" type="number" placeholder="Size MB (e.g. 120)">
   <input id="nm-desc" placeholder="Short description">
@@ -140,7 +140,8 @@ audio{width:100%}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS_CAT='e171_model_hub_cat_v3',LS_ACT='e171_model_hub_active_v1';
+const LS_CAT='e171_model_hub_cat_v4',LS_ACT='e171_model_hub_active_v1';
+const TF_CDN='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
 const CAT_LABEL={text:'Text/LLM',classifier:'Classifier/GLiNER',vision:'Vision/VLM',doc:'OCR/Table',stt:'STT',tts:'TTS'};
 let catalog={version:'0',updated:'',models:[]},curCat='all',activeId='',stopReq=false;
 const engines=new Map(),cachedHints=new Set();
@@ -270,13 +271,13 @@ function saveDev(){try{localStorage.setItem(LS_DEV,JSON.stringify(devState))}cat
 function devModeOf(m){
   if(m.engine==='webllm')return 'webgpu';
   if(m.engine==='tesseract')return 'wasm';
-  const v=devState.map[m.id]||devState.def||'auto';
+  const v=devState.map[m.id]||m.default_dev||devState.def||'auto';
   return v==='auto'?(navigator.gpu?'webgpu':'wasm'):v;
 }
 function setDefDev(v){devState.def=v;saveDev();renderGrid()}
 function setModelDev(id,v){devState.map[id]=v;saveDev();renderGrid()}
 
-const ENG_TIP={webllm:'@mlc-ai/web-llm (WebGPU MLC)',gliner:'gliner.js + ONNX Runtime Web',florence2:'Florence2ForConditionalGeneration + AutoProcessor',tesseract:'tesseract.js v5 (WASM OCR)',kokoro:'kokoro-js v1.2.1 (ONNX TTS)',transformers:'@huggingface/transformers v3 (ONNX)'};
+const ENG_TIP={webllm:'@mlc-ai/web-llm (WebGPU MLC)',gliner:'gliner.js + ONNX Runtime Web',florence2:'Florence2ForConditionalGeneration + AutoProcessor (v4.4)',vlm_chat:'AutoProcessor + AutoModelForVision2Seq/ImageTextToText (v4.4)',tesseract:'tesseract.js v5 (WASM OCR)',kokoro:'kokoro-js v1.2.1 (ONNX TTS)',transformers:'@huggingface/transformers v4.4.0 (ONNX)'};
 const flts=new Set();let listView=false;
 function toggleFlt(f){if(flts.has(f))flts.delete(f);else flts.add(f);document.querySelectorAll('.fchip').forEach(b=>b.classList.toggle('act',flts.has(b.dataset.f)));renderGrid()}
 function toggleView(){listView=!listView;$('grid').classList.toggle('list',listView);$('view-btn').textContent=listView?'▦ Grid':'☰ List'}
@@ -289,8 +290,8 @@ function renderGrid(){
   const list=(catalog.models||[]).filter(m=>{
     if(curCat!=='all'&&m.category!==curCat)return false;
     if(flts.has('ru')&&!(m.lang||[]).some(l=>l==='ru'||l==='any'))return false;
+    if(flts.has('laptop')&&((m.size_mb||9999)>400||m.tier==='heavy'))return false;
     if(flts.has('fast')&&(m.size_mb||9999)>150)return false;
-    if(flts.has('gpu')&&m.tier!=='gpu'&&(m.size_mb||0)<350)return false;
     if(flts.has('loaded')&&!engines.has(m.id))return false;
     if(flts.has('cached')&&!cachedHints.has(m.id))return false;
     if(!q)return true;
@@ -300,6 +301,14 @@ function renderGrid(){
   if(sb==='sz-asc')list.sort((a,b)=>(a.size_mb||9999)-(b.size_mb||9999));
   else if(sb==='sz-desc')list.sort((a,b)=>(b.size_mb||0)-(a.size_mb||0));
   else if(sb==='name')list.sort((a,b)=>a.name.localeCompare(b.name));
+  else list.sort((a,b)=>{
+    const ruA=(a.lang||[]).includes('ru')?0:((a.lang||[]).includes('any')?1:2);
+    const ruB=(b.lang||[]).includes('ru')?0:((b.lang||[]).includes('any')?1:2);
+    const hvA=a.tier==='heavy'?1:0,hvB=b.tier==='heavy'?1:0;
+    if(hvA!==hvB)return hvA-hvB;
+    if(ruA!==ruB)return ruA-ruB;
+    return (a.size_mb||9999)-(b.size_mb||9999);
+  });
   if(!list.length){$('grid').innerHTML='<div class="desc">No models match current filter.</div>';return}
   $('grid').innerHTML=list.map(m=>{
     const key=encodeURIComponent(m.id),jq=JSON.stringify(m.id).replace(/"/g,'&quot;');
@@ -308,12 +317,13 @@ function renderGrid(){
     const lock=m.engine==='webllm'?'GPU only':(m.engine==='tesseract'?'CPU only':'');
     const sw=lock?`<div class="dev-sw"><span class="lk">${lock}</span></div>`:
       `<div class="dev-sw"><button class="${want==='webgpu'?'act':''}" onclick="setModelDev(${jq},'webgpu')" title="Run on WebGPU">GPU</button><button class="${want==='wasm'?'act':''}" onclick="setModelDev(${jq},'wasm')" title="Run on CPU (WASM)">CPU</button></div>`;
-    const tierTag=m.tier==='new'?'<span class="tag new">NEW</span>':(m.tier==='gpu'?'<span class="tag gpu">PRO GPU</span>':(m.tier==='fast'?'<span class="tag fast">FAST</span>':''));
+    const ruTag=(m.lang||[]).includes('ru')?'<span class="tag ru">RU</span>':'';
+    const tierTag=m.tier==='new'?'<span class="tag new">NEW</span>':(m.tier==='heavy'?'<span class="tag heavy">HEAVY</span>':(m.tier==='fast'?'<span class="tag fast">FAST</span>':''));
     const tags=[m.size_mb?'~'+m.size_mb+' MB':'',m.quant||'',(m.lang||[]).join('/')].filter(Boolean);
     const runLbl=isL?(diff?`Reload (${want==='webgpu'?'GPU':'CPU'})`:'Open'):`Load (${want==='webgpu'?'GPU':'CPU'})`;
     return `<div class="card${isL?' loaded':''}" data-id="${esc(m.id)}">
       <div class="ch"><b>${esc(m.name)}</b><span class="cat ${esc(m.category)}">${esc(CAT_LABEL[m.category]||m.category)}</span></div>
-      <div class="meta">${tierTag}<span class="tag" title="${esc(ENG_TIP[m.engine]||m.engine)}">${esc(m.engine)}</span>${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isL&&rec.dev?`<span class="tag" style="color:var(--ok)">active:${rec.dev==='webgpu'?'GPU':'CPU'}</span>`:''}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
+      <div class="meta">${ruTag}${tierTag}<span class="tag" title="${esc(ENG_TIP[m.engine]||m.engine)}">${esc(m.engine)}</span>${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isL&&rec.dev?`<span class="tag" style="color:var(--ok)">active:${rec.dev==='webgpu'?'GPU':'CPU'}</span>`:''}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
       <div class="desc">${esc(m.desc||'')}</div>
       <div class="prog" id="pr-${key}"><i></i></div>
       <div class="ptxt" id="pt-${key}">${isL?(diff?`Loaded on ${rec.dev==='webgpu'?'GPU':'CPU'} — click Reload to switch`:`Ready on ${rec.dev==='webgpu'?'GPU':'CPU'}`):''}</div>
@@ -350,12 +360,22 @@ async function loadAndRun(id){
       catch(e1){if(ep!=='webgpu')throw e1;ep='wasm';setProg(key,35,'WebGPU failed, retrying GLiNER on WASM…');g=mk(ep);await g.initialize()}
       engines.set(id,{type:'gliner',eng:g,ep,dev:ep,model:m});
     }else if(m.engine==='florence2'){
-      if(!tfMod){tfMod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}
+      if(!tfMod){tfMod=await import(TF_CDN)}
       const dtype=dev==='webgpu'?{embed_tokens:'fp16',vision_encoder:'fp16',encoder_model:'q4',decoder_model_merged:'q4'}:'q8';
       const pc=p=>{if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''))};
       const mdl=await tfMod.Florence2ForConditionalGeneration.from_pretrained(m.id,{dtype,device:dev,progress_callback:pc});
       const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
       engines.set(id,{type:'florence2',eng:{mdl,proc,dev},dev,model:m});
+    }else if(m.engine==='vlm_chat'){
+      if(!tfMod){tfMod=await import(TF_CDN)}
+      const pc=p=>{if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''))};
+      const Cls=m.model_cls==='image_text_to_text'?tfMod.AutoModelForImageTextToText:tfMod.AutoModelForVision2Seq;
+      let usedDev=dev,mdl;
+      const getDt=dv=>m.onnx_dtype?(m.onnx_dtype[dv]||m.onnx_dtype):'q8';
+      try{mdl=await Cls.from_pretrained(m.id,{dtype:getDt(usedDev),device:usedDev,progress_callback:pc})}
+      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';setProg(key,30,'WebGPU failed, retrying VLM on CPU (WASM)…');mdl=await Cls.from_pretrained(m.id,{dtype:getDt('wasm'),device:'wasm',progress_callback:pc})}
+      const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
+      engines.set(id,{type:'vlm_chat',eng:{mdl,proc},dev:usedDev,model:m});
     }else if(m.engine==='kokoro'){
       if(!kokoroMod){kokoroMod=await import('https://esm.run/kokoro-js')}
       setProg(key,25,`Loading Kokoro-82M (${dev})…`);
@@ -367,14 +387,15 @@ async function loadAndRun(id){
       const w=await createW(m.langs||'rus+eng',1,{logger:l=>{if(l&&typeof l.progress==='number')setProg(key,l.progress*100,l.status||'init')}});
       engines.set(id,{type:'tesseract',eng:w,dev:'wasm',model:m});
     }else{
-      if(!tfMod){tfMod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}
-      const opts={device:dev,progress_callback:p=>{
+      if(!tfMod){tfMod=await import(TF_CDN)}
+      const getDt=dv=>m.onnx_dtype?(m.onnx_dtype[dv]||m.onnx_dtype):undefined;
+      const opts={device:dev,...(getDt(dev)?{dtype:getDt(dev)}:{}),progress_callback:p=>{
         if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''));
         else if(p&&p.status)setProg(key,50,p.status);
       }};
       let usedDev=dev,pipe;
       try{pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,opts)}
-      catch(e1){if(dev!=='webgpu')throw e1;usedDev='wasm';setProg(key,30,'WebGPU failed, retrying on CPU (WASM)…');pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{...opts,device:'wasm'})}
+      catch(e1){if(dev!=='webgpu')throw e1;usedDev='wasm';setProg(key,30,'WebGPU failed, retrying on CPU (WASM)…');pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{...opts,device:'wasm',...(getDt('wasm')?{dtype:getDt('wasm')}:{})})}
       engines.set(id,{type:'transformers',eng:pipe,dev:usedDev,model:m});
     }
     setProg(key,100,'Ready in browser memory');
@@ -409,11 +430,12 @@ function openPlay(id){
       <div class="chips" id="p-chips"></div><pre id="p-out"></pre>`;
   }else if(m.category==='vision'||m.category==='doc'){
     const f2=m.engine==='florence2'?`<select id="in-task"><option value="<MORE_DETAILED_CAPTION>">Detailed caption</option><option value="<CAPTION>">Short caption</option><option value="<OCR>">OCR text</option><option value="<OD>">Object detection</option></select>`:'';
+    const vc=m.engine==='vlm_chat'?`<input id="in-pr" placeholder="Prompt…" value="${esc(m.default_prompt||'Describe this image.')}"><label class="desc" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="in-split" style="width:auto"${m.split_default?' checked':''}> Split image tiles (higher detail, slower on iGPU/CPU)</label>`:'';
     const dq=m.task==='document-question-answering'?`<input id="in-q" placeholder="Question about document…" value="What is the invoice number?">`:'';
     pb.innerHTML=`<input id="in-img" type="file" accept="image/*" onchange="prevImg(this.files[0])">
-      ${f2}${dq}
+      ${f2}${vc}${dq}
       <img id="p-img" class="prev" style="display:none"><canvas id="p-cv" class="prev" style="display:none"></canvas>
-      <div class="acts"><button class="pri" onclick="runVision()">${m.category==='doc'?'Recognize':'Analyze image'}</button><span class="ptxt" id="p-stat"></span></div>
+      <div class="acts"><button class="pri" onclick="runVision()">${m.category==='doc'?'Recognize':'Analyze image'}</button><button onclick="navigator.clipboard&&navigator.clipboard.writeText($('p-out').textContent)">Copy</button><span class="ptxt" id="p-stat"></span></div>
       <pre id="p-out"></pre>`;
   }else if(m.category==='stt'){
     pb.innerHTML=`<div class="acts"><button id="mic-btn" onclick="toggleMic()">● Record mic</button><button onclick="$('in-aud').click()">Upload audio</button><span class="ptxt" id="p-stat"></span></div>
@@ -421,8 +443,10 @@ function openPlay(id){
       <audio id="p-aud" controls style="display:none"></audio><pre id="p-out"></pre>`;
   }else if(m.category==='tts'){
     const defT=m.id.includes('rus')?'Привет! Локальная модель работает прямо в браузере.':'Hello! Local neural speech synthesis is running inside your browser.';
-    const vs=m.engine==='kokoro'?`<select id="in-voice"><option value="af_heart">af_heart (US F)</option><option value="af_bella">af_bella (US F)</option><option value="am_adam">am_adam (US M)</option><option value="am_michael">am_michael (US M)</option><option value="bf_emma">bf_emma (UK F)</option><option value="bm_george">bm_george (UK M)</option></select>`:'';
-    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Text to synthesize…">${esc(defT)}</textarea>${vs}
+    const vs=m.engine==='kokoro'?`<select id="in-voice"><option value="af_heart">af_heart (US F)</option><option value="af_bella">af_bella (US F)</option><option value="am_adam">am_adam (US M)</option><option value="am_michael">am_michael (US M)</option><option value="bf_emma">bf_emma (UK F)</option><option value="bm_george">bm_george (UK M)</option></select>`:(Array.isArray(m.voices)?`<select id="in-voice">${m.voices.map(v=>`<option value="${esc(v.file)}">${esc(v.name)}</option>`).join('')}</select>`:'');
+    const lg=Array.isArray(m.wrap_lang)?`<select id="in-lang">${m.wrap_lang.map(l=>`<option value="${esc(l)}">Lang: ${esc(l)}</option>`).join('')}</select>`:'';
+    const stp=m.steps?`<label class="desc">Quality steps: <span id="st-v">${m.steps}</span><input id="in-steps" type="range" min="1" max="20" value="${m.steps}" oninput="$('st-v').textContent=this.value"></label>`:'';
+    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Text to synthesize…">${esc(defT)}</textarea>${vs}${lg}${stp}
       <div class="acts"><button class="pri" onclick="runTts()">Synthesize (neural)</button><button onclick="previewSpeech()">Instant WebSpeech</button><span class="ptxt" id="p-stat"></span></div>
       <audio id="p-aud" controls style="display:none"></audio><div id="p-dl"></div>`;
   }
@@ -513,6 +537,17 @@ async function runVision(){
       const txt=proc.batch_decode(ids,{skip_special_tokens:false})[0];
       const post=proc.post_process_generation(txt,task,img.size);
       $('p-out').textContent=JSON.stringify(post,null,2);$('p-stat').textContent='Done ('+task+')';
+    }else if(rec.type==='vlm_chat'){
+      const pr=($('in-pr')?$('in-pr').value.trim():'')||rec.model.default_prompt||'Describe this image.';
+      const split=$('in-split')?!!$('in-split').checked:false;
+      const img=await tfMod.load_image(lastImgUrl);
+      const {mdl,proc}=rec.eng;
+      const msgs=[{role:'user',content:[{type:'image'},{type:'text',text:pr}]}];
+      const prompt=proc.apply_chat_template(msgs,{add_generation_prompt:true});
+      const inputs=rec.model.model_cls==='image_text_to_text'?await proc(prompt,img):await proc(prompt,[img],{do_image_splitting:split});
+      const ids=await mdl.generate({...inputs,max_new_tokens:512,do_sample:false});
+      const txt=proc.batch_decode(ids,{skip_special_tokens:true})[0]||'';
+      $('p-out').textContent=txt.trim();$('p-stat').textContent=`Done (${rec.dev==='webgpu'?'GPU':'CPU'})`;
     }else if(rec.model.task==='document-question-answering'){
       const q=$('in-q')?$('in-q').value.trim():'What is the title?';
       const res=await rec.eng(lastImgUrl,q);
@@ -576,7 +611,14 @@ async function runTts(){
     if(rec.type==='kokoro'){
       const voice=$('in-voice')?$('in-voice').value:'af_heart';
       out=await rec.eng.generate(txt,{voice});
-    }else out=await rec.eng(txt);
+    }else{
+      const opts={};
+      const lg=$('in-lang')?$('in-lang').value:'';
+      const say=lg?`<${lg}>${txt}</${lg}>`:txt;
+      if(Array.isArray(rec.model.voices)&&$('in-voice'))opts.speaker_embeddings=`https://huggingface.co/${rec.model.id}/resolve/main/${$('in-voice').value}`;
+      if($('in-steps'))opts.num_inference_steps=parseInt($('in-steps').value,10)||5;
+      out=await rec.eng(say,Object.keys(opts).length?opts:undefined);
+    }
     const wav=encodeWav(out.audio||new Float32Array(),out.sampling_rate||24000);
     if(lastAudioUrl)URL.revokeObjectURL(lastAudioUrl);
     lastAudioUrl=URL.createObjectURL(wav);
@@ -617,7 +659,11 @@ async function collectSysDiag(){
   }
   if(typeof caches!=='undefined'){try{d.storage.cacheBuckets=(await caches.keys()).length}catch(e){console.debug(e)}}
   const wg=d.gpu.webgpu&&!d.gpu.webgpu.error;
-  d.recommendation=wg?(d.gpu.webgpu.f16?'WebGPU + f16 OK: Qwen3 1.7B / Florence-2 / Kokoro / GLiNER GPU ready':'WebGPU (no f16): prefer small q4/int8 models or CPU/WASM'):'No WebGPU adapter: use CPU (WASM) — Tesseract, Whisper Tiny, MMS-TTS, MobileBERT, E5';
+  const gName=((d.gpu.webgl&&d.gpu.webgl.renderer)||'')+' '+((wg&&(d.gpu.webgpu.vendor+' '+d.gpu.webgpu.arch+' '+d.gpu.webgpu.desc))||'');
+  const isDiscrete=/rtx|gtx|radeon\s+rx|geforce/i.test(gName);
+  const isIgpu=/intel|iris|uhd|arc\s+graphics|radeon\(tm\)|780m|680m|vega|apple\s+m/i.test(gName)&&!isDiscrete;
+  d.gpu.class=wg?(isDiscrete?'discrete':(isIgpu?'integrated':'webgpu')):'cpu-only';
+  d.recommendation=wg?(isIgpu?'Laptop iGPU (AMD/Intel) + WebGPU: stick to ≤400 MB q4f16/int8 — Granite Embed 97M, GLiNER Multi, Tesseract RU+EN, Whisper Tiny/Base, MMS-TTS RU, Granite Docling 258M, LFM2.5-VL 450M':(isDiscrete?'Discrete GPU + WebGPU: all models OK (for laptops target ≤400 MB RU/multi picks first)':'WebGPU OK: start with ≤400 MB RU/multi models, CPU fallback available')):'CPU / WASM mode: use Tesseract RU+EN, MMS-TTS RU, MobileBERT, Granite Embed 97M, Whisper Tiny, Chart-to-Table (q8)';
   lastDiag=d;return d;
 }
 async function openDiag(){
