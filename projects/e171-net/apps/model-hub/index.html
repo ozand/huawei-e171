@@ -31,6 +31,16 @@ button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disab
 .cat.text{background:#312e81;color:#c7d2fe}.cat.classifier{background:#164e63;color:#a5f3fc}.cat.vision{background:#581c87;color:#e9d5ff}.cat.doc{background:#713f12;color:#fef08a}.cat.stt{background:#14532d;color:#bbf7d0}.cat.tts{background:#7c2d12;color:#fed7aa}
 .meta{display:flex;gap:5px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted)}
 .tag{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.tag.new{color:#67e8f9;border-color:#0e7490;background:#083344}.tag.fast{color:#86efac;border-color:#166534;background:#052e16}.tag.gpu{color:#f5d0fe;border-color:#86198f;background:#2e1065}
+.flt{display:flex;gap:6px;padding:6px 14px;background:#0c111b;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap;font-size:11.5px}
+.fchip{padding:3px 9px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer;font:inherit}
+.fchip.act{background:#7c5cff30;border-color:#7c5cffaa;color:#e0e7ff;font-weight:600}
+.grid.list{grid-template-columns:1fr;gap:6px}
+.grid.list .card{flex-direction:row;align-items:center;gap:10px;padding:8px 12px;flex-wrap:wrap}
+.grid.list .desc{display:none}
+.grid.list .ch{min-width:210px}
+.grid.list .acts{margin-left:auto}
+.grid.list .prog,.grid.list .ptxt{width:100%}
 .desc{color:var(--muted);font-size:12px;flex:1}
 .prog{height:5px;background:#ffffff12;border-radius:4px;overflow:hidden;display:none}.prog.on{display:block}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .15s}
@@ -82,6 +92,16 @@ audio{width:100%}
   <button class="tab" data-cat="tts" onclick="setCat('tts')">Text → Audio (TTS)</button>
   <input class="srch" id="srch" placeholder="Search model / lang…" oninput="renderGrid()">
 </div>
+<div class="flt" id="flt-bar">
+  <button class="fchip" data-f="ru" onclick="toggleFlt('ru')">RU / Multi</button>
+  <button class="fchip" data-f="fast" onclick="toggleFlt('fast')">Fast ≤150 MB</button>
+  <button class="fchip" data-f="gpu" onclick="toggleFlt('gpu')">GPU Pro</button>
+  <button class="fchip" data-f="loaded" onclick="toggleFlt('loaded')">Loaded (<span id="c-ld">0</span>)</button>
+  <button class="fchip" data-f="cached" onclick="toggleFlt('cached')">Cached (<span id="c-ca">0</span>)</button>
+  <span class="sp"></span>
+  <select id="sort-by" style="width:auto;padding:3px 7px;font-size:11.5px" onchange="renderGrid()"><option value="def">Sort: Curated</option><option value="sz-asc">Size ↑</option><option value="sz-desc">Size ↓</option><option value="name">Name A–Z</option></select>
+  <button id="view-btn" onclick="toggleView()" title="Toggle Grid / Compact List">☰ List</button>
+</div>
 <div class="work">
   <div class="grid" id="grid"></div>
   <aside class="play" id="play">
@@ -120,7 +140,7 @@ audio{width:100%}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS_CAT='e171_model_hub_cat_v2',LS_ACT='e171_model_hub_active_v1';
+const LS_CAT='e171_model_hub_cat_v3',LS_ACT='e171_model_hub_active_v1';
 const CAT_LABEL={text:'Text/LLM',classifier:'Classifier/GLiNER',vision:'Vision/VLM',doc:'OCR/Table',stt:'STT',tts:'TTS'};
 let catalog={version:'0',updated:'',models:[]},curCat='all',activeId='',stopReq=false;
 const engines=new Map(),cachedHints=new Set();
@@ -256,15 +276,31 @@ function devModeOf(m){
 function setDefDev(v){devState.def=v;saveDev();renderGrid()}
 function setModelDev(id,v){devState.map[id]=v;saveDev();renderGrid()}
 
+const ENG_TIP={webllm:'@mlc-ai/web-llm (WebGPU MLC)',gliner:'gliner.js + ONNX Runtime Web',florence2:'Florence2ForConditionalGeneration + AutoProcessor',tesseract:'tesseract.js v5 (WASM OCR)',kokoro:'kokoro-js v1.2.1 (ONNX TTS)',transformers:'@huggingface/transformers v3 (ONNX)'};
+const flts=new Set();let listView=false;
+function toggleFlt(f){if(flts.has(f))flts.delete(f);else flts.add(f);document.querySelectorAll('.fchip').forEach(b=>b.classList.toggle('act',flts.has(b.dataset.f)));renderGrid()}
+function toggleView(){listView=!listView;$('grid').classList.toggle('list',listView);$('view-btn').textContent=listView?'▦ Grid':'☰ List'}
+async function copyId(id,btn){try{await navigator.clipboard.writeText(id);const o=btn.textContent;btn.textContent='✓';setTimeout(()=>btn.textContent=o,900)}catch(e){console.debug(e)}}
 function renderGrid(){
   if($('def-dev'))$('def-dev').value=devState.def||'auto';
+  if($('c-ld'))$('c-ld').textContent=engines.size;
+  if($('c-ca'))$('c-ca').textContent=cachedHints.size;
   const q=($('srch').value||'').trim().toLowerCase();
   const list=(catalog.models||[]).filter(m=>{
     if(curCat!=='all'&&m.category!==curCat)return false;
+    if(flts.has('ru')&&!(m.lang||[]).some(l=>l==='ru'||l==='any'))return false;
+    if(flts.has('fast')&&(m.size_mb||9999)>150)return false;
+    if(flts.has('gpu')&&m.tier!=='gpu'&&(m.size_mb||0)<350)return false;
+    if(flts.has('loaded')&&!engines.has(m.id))return false;
+    if(flts.has('cached')&&!cachedHints.has(m.id))return false;
     if(!q)return true;
-    return [m.id,m.name,m.desc,m.task,(m.lang||[]).join(' ')].join(' ').toLowerCase().includes(q);
+    return [m.id,m.name,m.desc,m.task,m.engine,(m.lang||[]).join(' ')].join(' ').toLowerCase().includes(q);
   });
-  if(!list.length){$('grid').innerHTML='<div class="desc">No models match filter.</div>';return}
+  const sb=$('sort-by')?$('sort-by').value:'def';
+  if(sb==='sz-asc')list.sort((a,b)=>(a.size_mb||9999)-(b.size_mb||9999));
+  else if(sb==='sz-desc')list.sort((a,b)=>(b.size_mb||0)-(a.size_mb||0));
+  else if(sb==='name')list.sort((a,b)=>a.name.localeCompare(b.name));
+  if(!list.length){$('grid').innerHTML='<div class="desc">No models match current filter.</div>';return}
   $('grid').innerHTML=list.map(m=>{
     const key=encodeURIComponent(m.id),jq=JSON.stringify(m.id).replace(/"/g,'&quot;');
     const rec=engines.get(m.id),isL=!!rec,isC=cachedHints.has(m.id);
@@ -272,16 +308,18 @@ function renderGrid(){
     const lock=m.engine==='webllm'?'GPU only':(m.engine==='tesseract'?'CPU only':'');
     const sw=lock?`<div class="dev-sw"><span class="lk">${lock}</span></div>`:
       `<div class="dev-sw"><button class="${want==='webgpu'?'act':''}" onclick="setModelDev(${jq},'webgpu')" title="Run on WebGPU">GPU</button><button class="${want==='wasm'?'act':''}" onclick="setModelDev(${jq},'wasm')" title="Run on CPU (WASM)">CPU</button></div>`;
-    const tags=[m.engine,m.size_mb?'~'+m.size_mb+' MB':'',m.quant||'',(m.lang||[]).join('/')].filter(Boolean);
+    const tierTag=m.tier==='new'?'<span class="tag new">NEW</span>':(m.tier==='gpu'?'<span class="tag gpu">PRO GPU</span>':(m.tier==='fast'?'<span class="tag fast">FAST</span>':''));
+    const tags=[m.size_mb?'~'+m.size_mb+' MB':'',m.quant||'',(m.lang||[]).join('/')].filter(Boolean);
     const runLbl=isL?(diff?`Reload (${want==='webgpu'?'GPU':'CPU'})`:'Open'):`Load (${want==='webgpu'?'GPU':'CPU'})`;
     return `<div class="card${isL?' loaded':''}" data-id="${esc(m.id)}">
       <div class="ch"><b>${esc(m.name)}</b><span class="cat ${esc(m.category)}">${esc(CAT_LABEL[m.category]||m.category)}</span></div>
-      <div class="meta">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isL&&rec.dev?`<span class="tag" style="color:var(--ok)">active:${rec.dev==='webgpu'?'GPU':'CPU'}</span>`:''}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
+      <div class="meta">${tierTag}<span class="tag" title="${esc(ENG_TIP[m.engine]||m.engine)}">${esc(m.engine)}</span>${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isL&&rec.dev?`<span class="tag" style="color:var(--ok)">active:${rec.dev==='webgpu'?'GPU':'CPU'}</span>`:''}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
       <div class="desc">${esc(m.desc||'')}</div>
       <div class="prog" id="pr-${key}"><i></i></div>
       <div class="ptxt" id="pt-${key}">${isL?(diff?`Loaded on ${rec.dev==='webgpu'?'GPU':'CPU'} — click Reload to switch`:`Ready on ${rec.dev==='webgpu'?'GPU':'CPU'}`):''}</div>
       <div class="acts">
         <button class="pri" onclick="loadAndRun(${jq})">${runLbl}</button>
+        <button onclick="copyId(${jq},this)" title="Copy model ID: ${esc(m.id)}">⧉</button>
         ${isL?`<button class="dng" onclick="unloadModel(${jq})">Unload</button>`:''}${sw}
       </div></div>`;
   }).join('');
@@ -423,6 +461,10 @@ async function runClassifier(){
     if(t==='zero-shot-classification'){
       res=await rec.eng(text,labels.length?labels:['general']);
       $('p-chips').innerHTML=(res.labels||[]).map((l,i)=>`<span class="chip">${esc(l)}: ${((res.scores[i]||0)*100).toFixed(1)}%</span>`).join('');
+    }else if(t==='text-classification'){
+      res=await rec.eng(text);
+      const arr=Array.isArray(res)?res:[res];
+      $('p-chips').innerHTML=arr.map(x=>`<span class="chip">${esc(x.label||'?')}: ${((x.score||0)*100).toFixed(1)}%</span>`).join('');
     }else if(t==='feature-extraction'){
       res=await rec.eng(text,{pooling:'mean',normalize:true});
       const arr=Array.from(res.data||[]).slice(0,12);
@@ -475,6 +517,18 @@ async function runVision(){
       const q=$('in-q')?$('in-q').value.trim():'What is the title?';
       const res=await rec.eng(lastImgUrl,q);
       $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done';
+    }else if(rec.model.task==='image-segmentation'){
+      const res=await rec.eng(lastImgUrl);
+      const first=Array.isArray(res)?res[0]:res;
+      if(first&&first.mask&&first.mask.toCanvas){
+        const cv=$('p-cv');const mc=first.mask.toCanvas();
+        cv.width=mc.width;cv.height=mc.height;const ctx=cv.getContext('2d');
+        ctx.drawImage($('p-img'),0,0,cv.width,cv.height);
+        const im=ctx.getImageData(0,0,cv.width,cv.height),mk=mc.getContext('2d').getImageData(0,0,cv.width,cv.height);
+        for(let i=0;i<im.data.length;i+=4)im.data[i+3]=mk.data[i];
+        ctx.putImageData(im,0,0);cv.style.display='block';$('p-img').style.display='none';
+      }
+      $('p-out').textContent=first&&first.mask?`Mask ${first.mask.width}x${first.mask.height} applied on canvas`:JSON.stringify(res,null,2);$('p-stat').textContent='Done (BG removed)';
     }else if(rec.model.task==='object-detection'){
       const thr=rec.model.id.includes('table-transformer')?0.65:0.4;
       const res=await rec.eng(lastImgUrl,{threshold:thr});

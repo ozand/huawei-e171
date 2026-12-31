@@ -142,18 +142,18 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - Traversal `/apps/ai-chat/../../etc/passwd`: **`403`**.
 - Visual browser QA against `mock_server.py`: **`0` console errors**, all 3 apps verified cleanly.
 
-## Model Hub (`apps/model-hub/`, Local Browser AI — v2.0.0)
+## Model Hub (`apps/model-hub/`, Local Browser AI — v3.0.0)
 
-Separate built-in web app (`/apps/model-hub/index.html`, overridable via `/mnt/apps/model-hub/`) with an updatable `catalog.json` (**25 HF/MLC-verified models**, **6 categories**: **Text / LLM**, **Classifiers / GLiNER**, **Vision / VLM**, **OCR & Tables**, **Audio → Text (STT)**, **Text → Audio (TTS)**) across **6 dedicated browser inference engines**:
+Separate built-in web app (`/apps/model-hub/index.html`, overridable via `/mnt/apps/model-hub/`) with an updatable `catalog.json` (**36 HF/MLC-verified models**, **6 categories**: **Text / LLM**, **Classifiers / GLiNER**, **Vision / VLM**, **OCR & Tables**, **Audio → Text (STT)**, **Text → Audio (TTS)**) across **6 dedicated browser inference engines**, per-model **`GPU` / `CPU`** backend selector, **`System & Hardware Diagnostics`** modal, quick filter chips (`RU / Multi`, `Fast ≤150 MB`, `GPU Pro`, `Loaded`, `Cached`), sorting, and `Grid / Compact List` view toggle:
 
 | Engine | Runtime (lazy `import()` on click) | Models |
 |---|---|---|
-| `webllm` | `@mlc-ai/web-llm` (`WebGPU`) | SmolLM2 360M, Qwen2.5 0.5B, Qwen3 0.6B, Llama 3.2 1B, Qwen3 1.7B |
-| `gliner` | `gliner@0.0.19` (`ONNX Runtime Web`, `WebGPU→WASM`) | GLiNER Small v2.1, GLiNER Multi v2.1 (RU/EN) |
-| `florence2` | `Florence2ForConditionalGeneration` + `AutoProcessor` | Florence-2 Base (`<MORE_DETAILED_CAPTION>`, `<CAPTION>`, `<OCR>`, `<OD>`) |
-| `tesseract` | `tesseract.js@5` (`WASM`) | Tesseract OCR v5 (`rus+eng`, full page) |
+| `webllm` | `@mlc-ai/web-llm` (`WebGPU only`) | SmolLM2 360M, Qwen2.5 0.5B, Qwen3 0.6B, Llama 3.2 1B, Qwen3 1.7B |
+| `gliner` | `gliner@0.0.19` (`ONNX Runtime Web`, `WebGPU→WASM`) | GLiNER Small/Multi v2.1, GLiNER PII Edge v1.0, GLiNER Multi PII v1 |
+| `florence2` | `Florence2ForConditionalGeneration` + `AutoProcessor` | Florence-2 Base/Large (`<MORE_DETAILED_CAPTION>`, `<CAPTION>`, `<OCR>`, `<OD>`) |
+| `tesseract` | `tesseract.js@5` (`WASM`, `CPU only`) | Tesseract OCR v5 (`rus+eng`, full page) |
 | `kokoro` | `kokoro-js@1.2.1` (`WebGPU/WASM`) | Kokoro 82M TTS (multi-voice selector) |
-| `transformers` | `@huggingface/transformers@3` (`ONNX`) | DistilBERT Multi NER, MobileBERT Zero-Shot, Multilingual E5, ViT-GPT2, YOLOS Tiny, TrOCR Printed/Handwritten, Table Transformer Detect & Structure Recognition (`<canvas>` bbox overlay), Donut DocVQA, Whisper Tiny/Base, MMS-TTS RU/EN |
+| `transformers` | `@huggingface/transformers@3` (`ONNX`) | PII Redactor Small, Prompt Injection Guard, DistilBERT Multi NER, MobileBERT Zero-Shot, Multilingual E5, Granite Embed 97M Multi, Nomic Embed v1.5, ViT-GPT2, YOLOS Tiny, RMBG-1.4 (canvas cutout), TrOCR Printed/Handwritten, Table Transformer Detect & v1.1-All/v1.1-Fin (`<canvas>` bbox overlay), Donut DocVQA, Whisper Tiny/Base/Small/Large-v3-Turbo, MMS-TTS RU/EN |
 
 - **Zero E171 RAM/CPU for inference:** models download and run **inside the browser**.
 - **Zero external requests on startup:** engines load lazily via dynamic `import()` only on explicit user click (`Load / Run`).
