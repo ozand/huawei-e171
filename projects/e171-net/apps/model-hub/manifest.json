@@ -1,0 +1,7 @@
+{
+  "id": "model-hub",
+  "title": "Model Hub",
+  "entry": "index.html",
+  "icon": "🧠",
+  "description": "Local browser AI model catalog & runner (WebGPU/WASM): Text, GLiNER/Classifiers, Vision, STT, TTS — 0 MiB on E171"
+}

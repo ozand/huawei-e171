@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model Hub — Local Browser AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f17;--bg2:#0e131d;--panel:#131a26;--field:#0a0e16;--line:#1f2937;--line2:#2c3a50;--text:#e6edf3;--muted:#8b98a9;--dim:#5b6675;--acc:#7c5cff;--acc2:#38bdf8;--ok:#4ade80;--warn:#fbbf24;--err:#fb7185;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:radial-gradient(1200px 520px at 80% -15%,#16244766,transparent),var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--bg2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mark{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 0 14px #38bdf844}
+header .t{display:flex;flex-direction:column;line-height:1.15}header .t span{font-size:11px;color:var(--muted)}
+.sp{flex:1}
+button{border:1px solid var(--line2);background:#ffffff0a;color:var(--text);border-radius:7px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+button:hover{background:#ffffff16;border-color:var(--acc2)}button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#07101d;border:0;font-weight:700}
+button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disabled{opacity:.45;cursor:default}
+.caps{display:flex;gap:8px;flex-wrap:wrap;padding:6px 14px;background:#0d1422;border-bottom:1px solid var(--line);font:11.5px var(--mono)}
+.pill{padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}
+.pill.ok{color:#86efac;border-color:#1f5e39;background:#10291b}.pill.warn{color:#fde68a;border-color:#705315;background:#291f0c}.pill.err{color:#fda4af;border-color:#6b2131;background:#2a1218}
+.tabs{display:flex;gap:6px;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.tab{padding:5px 11px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-weight:600}
+.tab:hover{background:#ffffff0a;color:var(--text)}.tab.act{background:#38bdf820;border-color:#38bdf866;color:var(--text)}
+.srch{margin-left:auto;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:5px 9px;width:190px;font-size:12px;outline:none}
+.work{flex:1;min-height:0;display:flex}
+.grid{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:7px;transition:border-color .15s}
+.card:hover{border-color:var(--line2)}.card.loaded{border-color:#2c7a52;box-shadow:0 0 0 1px #2c7a5244}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.ch b{font-size:13.5px}.cat{font:10px var(--mono);text-transform:uppercase;padding:2px 6px;border-radius:5px;letter-spacing:.04em}
+.cat.text{background:#312e81;color:#c7d2fe}.cat.classifier{background:#164e63;color:#a5f3fc}.cat.vision{background:#581c87;color:#e9d5ff}.cat.stt{background:#14532d;color:#bbf7d0}.cat.tts{background:#7c2d12;color:#fed7aa}
+.meta{display:flex;gap:5px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted)}
+.tag{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.desc{color:var(--muted);font-size:12px;flex:1}
+.prog{height:5px;background:#ffffff12;border-radius:4px;overflow:hidden;display:none}.prog.on{display:block}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .15s}
+.ptxt{font:10.5px var(--mono);color:var(--acc2);min-height:14px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+aside.play{width:370px;max-width:44vw;border-left:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;overflow:hidden}
+aside.play.closed{display:none}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.pb{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+input,textarea,select{width:100%;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:6px 8px;font:12.5px var(--mono);outline:none}
+textarea{resize:vertical}
+pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:7px;padding:8px;font:12px/1.4 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{background:#192942;border:1px solid #2e4c78;border-radius:6px;padding:2px 7px;font:11.5px var(--mono);color:#bae6fd}
+.modal{display:none;position:fixed;inset:0;background:#000a;z-index:50;align-items:center;justify-content:center}
+.modal.on{display:flex}.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:15px;width:440px;max-width:92vw;max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+img.prev{max-width:100%;max-height:170px;border-radius:7px;border:1px solid var(--line);object-fit:contain;background:#000}
+audio{width:100%}
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">🧠</div>
+  <div class="t"><b>Model Hub — Local Browser AI</b><span id="cat-meta">Catalog loading… (0 MiB on E171)</span></div>
+  <div class="sp"></div>
+  <button onclick="openModal('cat-m')">↻ Update catalog</button>
+  <button onclick="openModal('add-m')">+ Add model</button>
+  <button onclick="openCache()">💾 Cache</button>
+  <button onclick="$('play').classList.toggle('closed')">Playground</button>
+</header>
+<div class="caps" id="caps"></div>
+<div class="tabs">
+  <button class="tab act" data-cat="all" onclick="setCat('all')">All</button>
+  <button class="tab" data-cat="text" onclick="setCat('text')">Text / LLM</button>
+  <button class="tab" data-cat="classifier" onclick="setCat('classifier')">Classifiers / GLiNER</button>
+  <button class="tab" data-cat="vision" onclick="setCat('vision')">Vision / VLM</button>
+  <button class="tab" data-cat="stt" onclick="setCat('stt')">Audio → Text (STT)</button>
+  <button class="tab" data-cat="tts" onclick="setCat('tts')">Text → Audio (TTS)</button>
+  <input class="srch" id="srch" placeholder="Search model / lang…" oninput="renderGrid()">
+</div>
+<div class="work">
+  <div class="grid" id="grid"></div>
+  <aside class="play" id="play">
+    <div class="ph"><b id="p-title">Playground</b><button onclick="$('play').classList.add('closed')">×</button></div>
+    <div class="pb" id="pb"><div class="desc">Select a model card and click <b>Load / Run</b>. Runtimes (<code>WebLLM</code> / <code>Transformers.js</code>) are lazy-loaded only on explicit click — zero external requests on startup.</div></div>
+  </aside>
+</div>
+<div class="modal" id="cat-m"><div class="mbox">
+  <div class="ch"><b>Updatable Catalog</b><button onclick="closeModal('cat-m')">×</button></div>
+  <div class="desc">Loads <code>./catalog.json</code> by default (override via <code>/mnt/apps/model-hub/catalog.json</code> without rebuilding firmware), or fetch from any JSON URL.</div>
+  <input id="cat-url" placeholder="https://example.com/e171-catalog.json">
+  <div class="acts"><button class="pri" onclick="fetchCatalogUrl()">Fetch URL</button><button onclick="exportCatalog()">Export JSON</button><button onclick="$('cat-imp').click()">Import JSON</button><button class="dng" onclick="resetCatalog()">Reset</button></div>
+  <input id="cat-imp" type="file" accept=".json" style="display:none" onchange="importCatalogFile(this.files[0]);this.value=''">
+  <div class="ptxt" id="cat-msg"></div>
+</div></div>
+<div class="modal" id="add-m"><div class="mbox">
+  <div class="ch"><b>Add Custom Model</b><button onclick="closeModal('add-m')">×</button></div>
+  <input id="nm-id" placeholder="Hugging Face / MLC ID (e.g. onnx-community/gliner_small-v2.1)">
+  <input id="nm-name" placeholder="Display name">
+  <select id="nm-cat"><option value="text">Text / LLM</option><option value="classifier">Classifier / GLiNER</option><option value="vision">Vision / VLM</option><option value="stt">Audio → Text (STT)</option><option value="tts">Text → Audio (TTS)</option></select>
+  <select id="nm-eng"><option value="transformers">Transformers.js (ONNX)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
+  <input id="nm-task" placeholder="task (e.g. token-classification, zero-shot-classification, image-to-text)">
+  <input id="nm-sz" type="number" placeholder="Size MB (e.g. 120)">
+  <input id="nm-desc" placeholder="Short description">
+  <div class="acts"><button class="pri" onclick="addCustomModel()">Add to catalog</button></div>
+</div></div>
+<div class="modal" id="cache-m"><div class="mbox">
+  <div class="ch"><b>Browser Cache Storage</b><button onclick="closeModal('cache-m')">×</button></div>
+  <div id="cache-list" class="desc">Scanning…</div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS_CAT='e171_model_hub_cat_v1',LS_ACT='e171_model_hub_active_v1';
+const CAT_LABEL={text:'Text/LLM',classifier:'Classifier/GLiNER',vision:'Vision/VLM',stt:'STT',tts:'TTS'};
+let catalog={version:'0',updated:'',models:[]},curCat='all',activeId='',stopReq=false;
+const engines=new Map(),cachedHints=new Set();
+let tfMod=null,webllmMod=null,mediaRec=null,micChunks=[],lastAudioUrl='',lastImgUrl='';
+
+function openModal(id){$(id).classList.add('on')}
+function closeModal(id){$(id).classList.remove('on')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))});
+
+async function probeCaps(){
+  const pills=[];
+  const add=(cls,txt)=>pills.push(`<span class="pill ${cls}">${esc(txt)}</span>`);
+  add(window.isSecureContext?'ok':'err',window.isSecureContext?'SecureContext: OK':'Insecure HTTP — Cache/WebGPU blocked (use https://ozx1nano.tailf1441a.ts.net:8443/ or 127.0.0.1)');
+  let gpu='none',f16=false;
+  if(navigator.gpu){
+    try{
+      const ad=await navigator.gpu.requestAdapter();
+      if(ad){f16=ad.features&&ad.features.has('shader-f16');const i=ad.info||{};gpu=(i.vendor||i.architecture||'WebGPU OK')+(f16?' +f16':'');add('ok','GPU: '+gpu)}
+      else add('warn','GPU: no adapter (WASM fallback)');
+    }catch(e){add('warn','GPU: '+e.message)}
+  }else add('warn','GPU: unavailable (WASM only)');
+  add('ok','CPU threads: '+(navigator.hardwareConcurrency||'?'));
+  if(navigator.deviceMemory)add(navigator.deviceMemory>=4?'ok':'warn','RAM: ~'+navigator.deviceMemory+' GiB');
+  if(navigator.storage&&navigator.storage.estimate){
+    try{const e=await navigator.storage.estimate();add('ok',`Quota: ${((e.usage||0)/1e6).toFixed(1)} / ${((e.quota||0)/1e6).toFixed(0)} MB`)}catch(_){}
+  }
+  add(typeof caches!=='undefined'?'ok':'err',typeof caches!=='undefined'?'Cache API: OK':'Cache API: unavailable');
+  $('caps').innerHTML=pills.join('');
+}
+
+function updateCatMeta(src){
+  const n=(catalog.models||[]).length;
+  $('cat-meta').textContent=`Catalog v${catalog.version||'?'} (${n} models · ${src}) — 0 MiB on E171`;
+}
+async function loadCatalog(){
+  const saved=localStorage.getItem(LS_CAT);
+  if(saved){
+    try{catalog=JSON.parse(saved);updateCatMeta('custom/local');renderGrid();return}
+    catch(e){localStorage.removeItem(LS_CAT)}
+  }
+  try{
+    const r=await fetch('./catalog.json',{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    catalog=await r.json();updateCatMeta('bundled');
+  }catch(e){catalog={version:'err',models:[]};$('cat-meta').textContent='Catalog load error: '+e.message}
+  renderGrid();
+}
+function saveCatOverride(obj,src){
+  if(!obj||!Array.isArray(obj.models))throw new Error('Invalid catalog: missing models[]');
+  catalog=obj;localStorage.setItem(LS_CAT,JSON.stringify(obj));updateCatMeta(src);renderGrid();
+}
+async function fetchCatalogUrl(){
+  const u=$('cat-url').value.trim();if(!u)return;
+  $('cat-msg').textContent='Fetching '+u+'…';
+  try{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);saveCatOverride(await r.json(),'URL');$('cat-msg').textContent='Updated OK ('+catalog.models.length+' models)';}
+  catch(e){$('cat-msg').textContent='Error: '+e.message}
+}
+function exportCatalog(){
+  const b=new Blob([JSON.stringify(catalog,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='e171-model-catalog.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+async function importCatalogFile(f){
+  if(!f)return;
+  try{saveCatOverride(JSON.parse(await f.text()),f.name);$('cat-msg').textContent='Imported '+catalog.models.length+' models';}
+  catch(e){$('cat-msg').textContent='Import error: '+e.message}
+}
+function resetCatalog(){localStorage.removeItem(LS_CAT);$('cat-msg').textContent='Reset to bundled catalog.json';loadCatalog()}
+function addCustomModel(){
+  const id=$('nm-id').value.trim(),name=$('nm-name').value.trim()||id;
+  if(!id)return;
+  const eng=$('nm-eng').value,cat=$('nm-cat').value;
+  const m={id,name,category:cat,engine:eng,task:$('nm-task').value.trim()||undefined,device:eng==='webllm'?'WebGPU':'WASM/WebGPU',size_mb:parseInt($('nm-sz').value||'0',10)||undefined,lang:['custom'],desc:$('nm-desc').value.trim()||'Custom user model'};
+  const next={...catalog,models:[m,...(catalog.models||[]).filter(x=>x.id!==id)]};
+  saveCatOverride(next,'custom');closeModal('add-m');
+  ['nm-id','nm-name','nm-task','nm-sz','nm-desc'].forEach(k=>$(k).value='');
+}
+
+async function scanCache(){
+  cachedHints.clear();if(typeof caches==='undefined')return;
+  try{
+    for(const k of await caches.keys()){
+      const c=await caches.open(k);
+      for(const req of await c.keys()){
+        for(const m of (catalog.models||[])){
+          const slug=m.id.split('/').pop();
+          if(req.url.includes(m.id)||req.url.includes(slug))cachedHints.add(m.id);
+        }
+      }
+    }
+  }catch(e){console.debug('cache scan:',e)}
+}
+async function openCache(){
+  openModal('cache-m');
+  if(typeof caches==='undefined'){$('cache-list').innerHTML='Cache API unavailable (needs HTTPS or localhost).';return}
+  try{
+    const keys=await caches.keys();
+    if(!keys.length){$('cache-list').innerHTML='No cached buckets yet.';return}
+    const rows=[];
+    for(const k of keys){
+      const c=await caches.open(k),reqs=await c.keys();
+      rows.push(`<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span><code>${esc(k)}</code> (${reqs.length} files)</span><button class="dng" onclick="delCache('${esc(k)}')">Delete</button></div>`);
+    }
+    $('cache-list').innerHTML=rows.join('');
+  }catch(e){$('cache-list').innerHTML='Error: '+esc(e.message)}
+}
+async function delCache(k){
+  if(typeof caches==='undefined')return;
+  await caches.delete(k);await scanCache();renderGrid();openCache();probeCaps();
+}
+
+function setCat(c){
+  curCat=c;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('act',b.dataset.cat===c));
+  renderGrid();
+}
+function findModel(id){return (catalog.models||[]).find(m=>m.id===id)}
+function setProg(id,pct,txt){
+  const p=document.getElementById('pr-'+id),t=document.getElementById('pt-'+id);
+  if(p){p.classList.add('on');p.firstElementChild.style.width=Math.max(0,Math.min(100,pct))+'%'}
+  if(t)t.textContent=txt||'';
+}
+function renderGrid(){
+  const q=($('srch').value||'').trim().toLowerCase();
+  const list=(catalog.models||[]).filter(m=>{
+    if(curCat!=='all'&&m.category!==curCat)return false;
+    if(!q)return true;
+    return [m.id,m.name,m.desc,m.task,(m.lang||[]).join(' ')].join(' ').toLowerCase().includes(q);
+  });
+  if(!list.length){$('grid').innerHTML='<div class="desc">No models match filter.</div>';return}
+  $('grid').innerHTML=list.map(m=>{
+    const key=encodeURIComponent(m.id);
+    const isL=engines.has(m.id),isC=cachedHints.has(m.id);
+    const tags=[m.engine,m.device,m.size_mb?'~'+m.size_mb+' MB':'',m.quant||'',(m.lang||[]).join('/')].filter(Boolean);
+    return `<div class="card${isL?' loaded':''}" data-id="${esc(m.id)}">
+      <div class="ch"><b>${esc(m.name)}</b><span class="cat ${esc(m.category)}">${esc(CAT_LABEL[m.category]||m.category)}</span></div>
+      <div class="meta">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
+      <div class="desc">${esc(m.desc||'')}</div>
+      <div class="prog" id="pr-${key}"><i></i></div>
+      <div class="ptxt" id="pt-${key}">${isL?'Ready in browser memory':''}</div>
+      <div class="acts">
+        <button class="pri" onclick="loadAndRun(${JSON.stringify(m.id).replace(/"/g,'&quot;')})">${isL?'Open':'Load / Run'}</button>
+        ${isL?`<button class="dng" onclick="unloadModel(${JSON.stringify(m.id).replace(/"/g,'&quot;')})">Unload</button>`:''}
+      </div></div>`;
+  }).join('');
+}
+async function loadAndRun(id){
+  const m=findModel(id);if(!m)return;
+  const key=encodeURIComponent(id);
+  if(engines.has(id)){openPlay(id);return}
+  setProg(key,2,'Loading runtime ('+m.engine+')…');
+  try{
+    if(m.engine==='webllm'){
+      if(!navigator.gpu)throw new Error('WebGPU unavailable — use Chrome/Edge on HTTPS or 127.0.0.1');
+      if(!webllmMod){webllmMod=await import('https://esm.run/@mlc-ai/web-llm')}
+      const eng=await webllmMod.CreateMLCEngine(m.id,{
+        initProgressCallback:r=>setProg(key,(r.progress||0)*100,r.text||'Downloading…')
+      });
+      engines.set(id,{type:'webllm',eng,model:m});
+      try{localStorage.setItem(LS_ACT,JSON.stringify({id:m.id,name:m.name,engine:m.engine,ts:Date.now()}))}catch(e){console.debug(e)}
+    }else{
+      if(!tfMod){tfMod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}
+      const opts={progress_callback:p=>{
+        if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''));
+        else if(p&&p.status)setProg(key,50,p.status);
+      }};
+      const pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,opts);
+      engines.set(id,{type:'transformers',eng:pipe,model:m});
+    }
+    setProg(key,100,'Ready in browser memory');
+    await scanCache();renderGrid();openPlay(id);probeCaps();
+  }catch(e){
+    const hint=/gliner/i.test(m.id)?' (GLiNER span ONNX needs gliner.js runtime; try MobileBERT Zero-Shot or E5 for direct Transformers.js)':''
+    setProg(key,0,'Load error: '+e.message+hint);
+  }
+}
+async function unloadModel(id){
+  const rec=engines.get(id);
+  if(rec&&rec.type==='webllm'&&rec.eng&&rec.eng.unload){try{await rec.eng.unload()}catch(e){console.debug(e)}}
+  engines.delete(id);renderGrid();
+  if(activeId===id){activeId='';$('pb').innerHTML='<div class="desc">Model unloaded from browser memory.</div>'}
+}
+
+function openPlay(id){
+  const m=findModel(id);if(!m)return;
+  activeId=id;$('play').classList.remove('closed');
+  $('p-title').textContent=m.name+' · '+(CAT_LABEL[m.category]||m.category);
+  const pb=$('pb');
+  if(m.category==='text'){
+    pb.innerHTML=`<textarea id="in-txt" rows="4" placeholder="Ask something (runs 100% locally on WebGPU)…">Explain what a 3G USB modem running Linux can do in 3 bullets.</textarea>
+      <div class="acts"><button class="pri" onclick="runText()">Generate</button><button onclick="stopReq=true">Stop</button><span class="ptxt" id="p-stat"></span></div>
+      <pre id="p-out"></pre>`;
+  }else if(m.category==='classifier'){
+    const defL=m.task==='zero-shot-classification'?'networking, modem, audio, security':'person, device, location, protocol';
+    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Input text…">Huawei E171 runs Linux on MSM6290 over USB CDC NCM in Ozx1Nano.</textarea>
+      <input id="in-lbl" placeholder="Labels (comma-separated)" value="${esc(defL)}">
+      <div class="acts"><button class="pri" onclick="runClassifier()">Run</button><span class="ptxt" id="p-stat"></span></div>
+      <div class="chips" id="p-chips"></div><pre id="p-out"></pre>`;
+  }else if(m.category==='vision'){
+    pb.innerHTML=`<input id="in-img" type="file" accept="image/*" onchange="prevImg(this.files[0])">
+      <img id="p-img" class="prev" style="display:none">
+      <div class="acts"><button class="pri" onclick="runVision()">Analyze image</button><span class="ptxt" id="p-stat"></span></div>
+      <pre id="p-out"></pre>`;
+  }else if(m.category==='stt'){
+    pb.innerHTML=`<div class="acts"><button id="mic-btn" onclick="toggleMic()">● Record mic</button><button onclick="$('in-aud').click()">Upload audio</button><span class="ptxt" id="p-stat"></span></div>
+      <input id="in-aud" type="file" accept="audio/*" style="display:none" onchange="runSttFile(this.files[0]);this.value=''">
+      <audio id="p-aud" controls style="display:none"></audio><pre id="p-out"></pre>`;
+  }else if(m.category==='tts'){
+    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Text to synthesize…">Привет! Локальная модель работает прямо в браузере.</textarea>
+      <div class="acts"><button class="pri" onclick="runTts()">Synthesize (neural)</button><button onclick="previewSpeech()">Instant WebSpeech</button><span class="ptxt" id="p-stat"></span></div>
+      <audio id="p-aud" controls style="display:none"></audio><div id="p-dl"></div>`;
+  }
+}
+async function runText(){
+  const rec=engines.get(activeId);if(!rec)return;
+  const prompt=$('in-txt').value.trim();if(!prompt)return;
+  stopReq=false;$('p-out').textContent='';$('p-stat').textContent='Generating…';
+  const t0=performance.now();let toks=0;
+  try{
+    const stream=await rec.eng.chat.completions.create({messages:[{role:'user',content:prompt}],stream:true,max_tokens:512});
+    for await(const ch of stream){
+      if(stopReq)break;
+      const d=ch.choices&&ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content;
+      if(d){$('p-out').textContent+=d;toks++}
+    }
+    const sec=Math.max(0.05,(performance.now()-t0)/1000);
+    $('p-stat').textContent=`${toks} chunks · ${(toks/sec).toFixed(1)} tok/s${stopReq?' (stopped)':''}`;
+  }catch(e){$('p-stat').textContent='Error: '+e.message}
+}
+async function runClassifier(){
+  const rec=engines.get(activeId);if(!rec)return;
+  const text=$('in-txt').value.trim();if(!text)return;
+  const labels=$('in-lbl').value.split(',').map(s=>s.trim()).filter(Boolean);
+  $('p-stat').textContent='Running…';$('p-chips').innerHTML='';$('p-out').textContent='';
+  try{
+    const t=rec.model.task;let res;
+    if(t==='zero-shot-classification'){
+      res=await rec.eng(text,labels.length?labels:['general']);
+      $('p-chips').innerHTML=(res.labels||[]).map((l,i)=>`<span class="chip">${esc(l)}: ${((res.scores[i]||0)*100).toFixed(1)}%</span>`).join('');
+    }else if(t==='feature-extraction'){
+      res=await rec.eng(text,{pooling:'mean',normalize:true});
+      const arr=Array.from(res.data||[]).slice(0,12);
+      $('p-chips').innerHTML=`<span class="chip">dim=${res.data?res.data.length:0}</span>`;
+      $('p-out').textContent='First 12 dims: ['+arr.map(x=>x.toFixed(4)).join(', ')+']';return;
+    }else{
+      res=await rec.eng(text);
+      if(Array.isArray(res))$('p-chips').innerHTML=res.map(x=>`<span class="chip">${esc(x.entity||x.entity_group||'?')}: ${esc(x.word||'')}</span>`).join('');
+    }
+    $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done';
+  }catch(e){$('p-stat').textContent='Error: '+e.message}
+}
+function prevImg(f){
+  if(!f)return;if(lastImgUrl)URL.revokeObjectURL(lastImgUrl);
+  lastImgUrl=URL.createObjectURL(f);$('p-img').src=lastImgUrl;$('p-img').style.display='block';
+}
+async function runVision(){
+  const rec=engines.get(activeId);if(!rec||!lastImgUrl){$('p-stat').textContent='Choose an image first';return}
+  $('p-stat').textContent='Analyzing…';
+  try{const res=await rec.eng(lastImgUrl);$('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done'}
+  catch(e){$('p-stat').textContent='Error: '+e.message}
+}
+async function runSttFile(f){
+  const rec=engines.get(activeId);if(!rec||!f)return;
+  if(lastAudioUrl)URL.revokeObjectURL(lastAudioUrl);
+  lastAudioUrl=URL.createObjectURL(f);$('p-aud').src=lastAudioUrl;$('p-aud').style.display='block';
+  $('p-stat').textContent='Transcribing…';
+  try{const res=await rec.eng(lastAudioUrl);$('p-out').textContent=typeof res==='string'?res:(res.text||JSON.stringify(res,null,2));$('p-stat').textContent='Done'}
+  catch(e){$('p-stat').textContent='Error: '+e.message}
+}
+async function toggleMic(){
+  if(mediaRec&&mediaRec.state==='recording'){mediaRec.stop();$('mic-btn').textContent='● Record mic';return}
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});micChunks=[];
+    mediaRec=new MediaRecorder(st);
+    mediaRec.ondataavailable=e=>{if(e.data.size)micChunks.push(e.data)};
+    mediaRec.onstop=()=>{st.getTracks().forEach(t=>t.stop());runSttFile(new Blob(micChunks,{type:'audio/webm'}))};
+    mediaRec.start();$('mic-btn').textContent='■ Stop rec';$('p-stat').textContent='Recording…';
+  }catch(e){$('p-stat').textContent='Mic error: '+e.message}
+}
+function encodeWav(samples,sr){
+  const buf=new ArrayBuffer(44+samples.length*2),v=new DataView(buf);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+samples.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,samples.length*2,true);
+  for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true)}
+  return new Blob([buf],{type:'audio/wav'});
+}
+async function runTts(){
+  const rec=engines.get(activeId);if(!rec)return;
+  const txt=$('in-txt').value.trim();if(!txt)return;
+  $('p-stat').textContent='Synthesizing…';
+  try{
+    const out=await rec.eng(txt);
+    const wav=encodeWav(out.audio||new Float32Array(),out.sampling_rate||16000);
+    if(lastAudioUrl)URL.revokeObjectURL(lastAudioUrl);
+    lastAudioUrl=URL.createObjectURL(wav);
+    $('p-aud').src=lastAudioUrl;$('p-aud').style.display='block';
+    $('p-dl').innerHTML=`<a class="pill ok" href="${lastAudioUrl}" download="e171-tts.wav">Download WAV</a>`;
+    $('p-stat').textContent=`Done (${out.sampling_rate||16000} Hz)`;
+  }catch(e){$('p-stat').textContent='Error: '+e.message}
+}
+function previewSpeech(){
+  const txt=$('in-txt').value.trim();if(!txt||!window.speechSynthesis)return;
+  const u=new SpeechSynthesisUtterance(txt);u.lang=/[а-яё]/i.test(txt)?'ru-RU':'en-US';
+  window.speechSynthesis.cancel();window.speechSynthesis.speak(u);$('p-stat').textContent='WebSpeech offline preview';
+}
+
+(async()=>{await probeCaps();await loadCatalog();await scanCache();renderGrid()})();
+</script>
+</body>
+</html>

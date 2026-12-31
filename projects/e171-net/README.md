@@ -141,3 +141,14 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - `GET /apps/hello/index.html`: **`200`**, `1,533 B` straight off `microSD` (`/mnt/apps/hello/`).
 - Traversal `/apps/ai-chat/../../etc/passwd`: **`403`**.
 - Visual browser QA against `mock_server.py`: **`0` console errors**, all 3 apps verified cleanly.
+
+## Model Hub (`apps/model-hub/`, Local Browser AI)
+
+Separate built-in web app (`/apps/model-hub/index.html`, overridable via `/mnt/apps/model-hub/`) with an updatable `catalog.json` (**18 curated models**, 5 categories: **Text / LLM**, **Classifiers / GLiNER**, **Vision / VLM**, **Audio → Text (STT)**, **Text → Audio (TTS)**).
+
+- **Zero E171 RAM/CPU for inference:** models download and run **inside the browser** (`WebLLM` / `WebGPU` or `Transformers.js` / `ONNX`).
+- **Zero external requests on startup:** runtimes load lazily via dynamic `import()` only on explicit user click (`Load / Run`).
+- **Updatable catalog:** bundled `./catalog.json` (overridable via `microSD` `/mnt/apps/model-hub/catalog.json`, remote JSON URL, Import/Export JSON, `+ Add model`, Reset).
+- **Hardware & cache diagnostics:** `isSecureContext`, `navigator.gpu` (`shader-f16`), `deviceMemory`, `navigator.storage.estimate()`, Cache Storage inspector/delete, and per-category Playground (`text`, `classifier`, `vision`, `stt` mic/file, `tts` neural + instant Web Speech preview).
+- **Local visual QA (`mock_server.py`):** `0` console errors, `0` external requests on load, `18` cards across `5` tabs (`5/4/3/3/3`), `gliner` search (`2`), `node --check` OK, `test_mock.py` OK.
+- **Verified live on E171 (`task-5368`, 2026-12-31, `3-3.3.2`, RAM-only):** `zImage-net` v6 (`3,284,576 B`), `GET /api/apps -> 200 ['hello', 'terminal', 'model-hub', 'file-commander', 'ai-chat']`, `index.html` (`9,222 B` gz / `27,284 B` raw), `catalog.json` (`1,419 B` gz / `5,352 B` raw, `18` models), `manifest.json` (`221 B` gz / `227 B` raw), traversal `403`.
