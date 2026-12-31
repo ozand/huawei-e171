@@ -35,7 +35,16 @@ button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disab
 .prog{height:5px;background:#ffffff12;border-radius:4px;overflow:hidden;display:none}.prog.on{display:block}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .15s}
 .ptxt{font:10.5px var(--mono);color:var(--acc2);min-height:14px}
-.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.dev-sw{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden;margin-left:auto;font:10.5px var(--mono)}
+.dev-sw button{border:0;border-radius:0;padding:3px 7px;background:transparent;color:var(--muted);font:inherit}
+.dev-sw button:hover{background:#ffffff12;color:var(--text)}
+.dev-sw button.act{background:#38bdf828;color:#bae6fd;font-weight:700}
+.dev-sw .lk{padding:3px 7px;color:var(--dim);background:#ffffff05}
+.diag-grid{display:grid;grid-template-columns:125px 1fr;gap:5px 10px;font:12px/1.4 var(--mono);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px}
+.diag-k{color:var(--muted)}.diag-v{color:var(--text);word-break:break-word}
+.diag-h{font:11px var(--mono);text-transform:uppercase;color:var(--acc2);letter-spacing:.05em;margin-top:6px}
+.mbox.wide{width:560px}
 aside.play{width:370px;max-width:44vw;border-left:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;overflow:hidden}
 aside.play.closed{display:none}
 .ph{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -55,6 +64,8 @@ audio{width:100%}
   <div class="mark">🧠</div>
   <div class="t"><b>Model Hub — Local Browser AI</b><span id="cat-meta">Catalog loading… (0 MiB on E171)</span></div>
   <div class="sp"></div>
+  <button onclick="openDiag()">🖥 System</button>
+  <select id="def-dev" style="width:auto;padding:4px 7px;font-size:11.5px" title="Default compute backend" onchange="setDefDev(this.value)"><option value="auto">Default: Auto</option><option value="webgpu">Default: GPU</option><option value="wasm">Default: CPU</option></select>
   <button onclick="openModal('cat-m')">↻ Update catalog</button>
   <button onclick="openModal('add-m')">+ Add model</button>
   <button onclick="openCache()">💾 Cache</button>
@@ -100,6 +111,11 @@ audio{width:100%}
 <div class="modal" id="cache-m"><div class="mbox">
   <div class="ch"><b>Browser Cache Storage</b><button onclick="closeModal('cache-m')">×</button></div>
   <div id="cache-list" class="desc">Scanning…</div>
+</div></div>
+<div class="modal" id="diag-m"><div class="mbox wide">
+  <div class="ch"><b>System &amp; Hardware Diagnostics</b><button onclick="closeModal('diag-m')">×</button></div>
+  <div id="diag-body" class="desc">Collecting…</div>
+  <div class="acts"><button class="pri" onclick="openDiag()">↻ Refresh</button><button onclick="copyDiag()">Copy JSON</button><span class="ptxt" id="diag-msg"></span></div>
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -227,7 +243,21 @@ function setProg(id,pct,txt){
   if(p){p.classList.add('on');p.firstElementChild.style.width=Math.max(0,Math.min(100,pct))+'%'}
   if(t)t.textContent=txt||'';
 }
+const LS_DEV='e171_model_hub_dev_v1';
+let devState={def:'auto',map:{}},lastDiag=null;
+try{const s=localStorage.getItem(LS_DEV);if(s)devState={def:'auto',map:{},...JSON.parse(s)}}catch(e){console.debug(e)}
+function saveDev(){try{localStorage.setItem(LS_DEV,JSON.stringify(devState))}catch(e){console.debug(e)}}
+function devModeOf(m){
+  if(m.engine==='webllm')return 'webgpu';
+  if(m.engine==='tesseract')return 'wasm';
+  const v=devState.map[m.id]||devState.def||'auto';
+  return v==='auto'?(navigator.gpu?'webgpu':'wasm'):v;
+}
+function setDefDev(v){devState.def=v;saveDev();renderGrid()}
+function setModelDev(id,v){devState.map[id]=v;saveDev();renderGrid()}
+
 function renderGrid(){
+  if($('def-dev'))$('def-dev').value=devState.def||'auto';
   const q=($('srch').value||'').trim().toLowerCase();
   const list=(catalog.models||[]).filter(m=>{
     if(curCat!=='all'&&m.category!==curCat)return false;
@@ -236,53 +266,60 @@ function renderGrid(){
   });
   if(!list.length){$('grid').innerHTML='<div class="desc">No models match filter.</div>';return}
   $('grid').innerHTML=list.map(m=>{
-    const key=encodeURIComponent(m.id);
-    const isL=engines.has(m.id),isC=cachedHints.has(m.id);
-    const tags=[m.engine,m.device,m.size_mb?'~'+m.size_mb+' MB':'',m.quant||'',(m.lang||[]).join('/')].filter(Boolean);
+    const key=encodeURIComponent(m.id),jq=JSON.stringify(m.id).replace(/"/g,'&quot;');
+    const rec=engines.get(m.id),isL=!!rec,isC=cachedHints.has(m.id);
+    const want=devModeOf(m),diff=isL&&rec.dev&&rec.dev!==want;
+    const lock=m.engine==='webllm'?'GPU only':(m.engine==='tesseract'?'CPU only':'');
+    const sw=lock?`<div class="dev-sw"><span class="lk">${lock}</span></div>`:
+      `<div class="dev-sw"><button class="${want==='webgpu'?'act':''}" onclick="setModelDev(${jq},'webgpu')" title="Run on WebGPU">GPU</button><button class="${want==='wasm'?'act':''}" onclick="setModelDev(${jq},'wasm')" title="Run on CPU (WASM)">CPU</button></div>`;
+    const tags=[m.engine,m.size_mb?'~'+m.size_mb+' MB':'',m.quant||'',(m.lang||[]).join('/')].filter(Boolean);
+    const runLbl=isL?(diff?`Reload (${want==='webgpu'?'GPU':'CPU'})`:'Open'):`Load (${want==='webgpu'?'GPU':'CPU'})`;
     return `<div class="card${isL?' loaded':''}" data-id="${esc(m.id)}">
       <div class="ch"><b>${esc(m.name)}</b><span class="cat ${esc(m.category)}">${esc(CAT_LABEL[m.category]||m.category)}</span></div>
-      <div class="meta">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
+      <div class="meta">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isL&&rec.dev?`<span class="tag" style="color:var(--ok)">active:${rec.dev==='webgpu'?'GPU':'CPU'}</span>`:''}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
       <div class="desc">${esc(m.desc||'')}</div>
       <div class="prog" id="pr-${key}"><i></i></div>
-      <div class="ptxt" id="pt-${key}">${isL?'Ready in browser memory':''}</div>
+      <div class="ptxt" id="pt-${key}">${isL?(diff?`Loaded on ${rec.dev==='webgpu'?'GPU':'CPU'} — click Reload to switch`:`Ready on ${rec.dev==='webgpu'?'GPU':'CPU'}`):''}</div>
       <div class="acts">
-        <button class="pri" onclick="loadAndRun(${JSON.stringify(m.id).replace(/"/g,'&quot;')})">${isL?'Open':'Load / Run'}</button>
-        ${isL?`<button class="dng" onclick="unloadModel(${JSON.stringify(m.id).replace(/"/g,'&quot;')})">Unload</button>`:''}
+        <button class="pri" onclick="loadAndRun(${jq})">${runLbl}</button>
+        ${isL?`<button class="dng" onclick="unloadModel(${jq})">Unload</button>`:''}${sw}
       </div></div>`;
   }).join('');
 }
 async function loadAndRun(id){
   const m=findModel(id);if(!m)return;
-  const key=encodeURIComponent(id);
-  if(engines.has(id)){openPlay(id);return}
-  setProg(key,3,'Loading engine ('+m.engine+')…');
+  const key=encodeURIComponent(id),dev=devModeOf(m);
+  if(engines.has(id)){
+    const cur=engines.get(id);
+    if(cur.dev===dev){openPlay(id);return}
+    await unloadModel(id);
+  }
+  setProg(key,3,`Loading ${m.engine} on ${dev==='webgpu'?'GPU':'CPU'}…`);
   try{
     if(m.engine==='webllm'){
       if(!navigator.gpu)throw new Error('WebGPU unavailable — use Chrome/Edge on HTTPS or 127.0.0.1');
       if(!webllmMod){webllmMod=await import('https://esm.run/@mlc-ai/web-llm')}
       const eng=await webllmMod.CreateMLCEngine(m.id,{initProgressCallback:r=>setProg(key,(r.progress||0)*100,r.text||'Downloading…')});
-      engines.set(id,{type:'webllm',eng,model:m});
+      engines.set(id,{type:'webllm',eng,dev:'webgpu',model:m});
       try{localStorage.setItem(LS_ACT,JSON.stringify({id:m.id,name:m.name,engine:m.engine,ts:Date.now()}))}catch(e){console.debug(e)}
     }else if(m.engine==='gliner'){
       if(!glinerMod){glinerMod=await import('https://esm.run/gliner')}
       const mp=`https://huggingface.co/${m.id}/resolve/main/${m.onnx_file||'onnx/model_quantized.onnx'}`;
-      let ep=navigator.gpu?'webgpu':'wasm',g;
+      let ep=dev,g;
       const mk=prov=>new glinerMod.Gliner({tokenizerPath:m.id,onnxSettings:{modelPath:mp,executionProvider:prov,fetchBinary:true},transformersSettings:{useBrowserCache:true},maxWidth:12});
       setProg(key,20,`Loading GLiNER (${ep})…`);
       try{g=mk(ep);await g.initialize()}
       catch(e1){if(ep!=='webgpu')throw e1;ep='wasm';setProg(key,35,'WebGPU failed, retrying GLiNER on WASM…');g=mk(ep);await g.initialize()}
-      engines.set(id,{type:'gliner',eng:g,ep,model:m});
+      engines.set(id,{type:'gliner',eng:g,ep,dev:ep,model:m});
     }else if(m.engine==='florence2'){
       if(!tfMod){tfMod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}
-      const dev=navigator.gpu?'webgpu':'wasm';
       const dtype=dev==='webgpu'?{embed_tokens:'fp16',vision_encoder:'fp16',encoder_model:'q4',decoder_model_merged:'q4'}:'q8';
       const pc=p=>{if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''))};
       const mdl=await tfMod.Florence2ForConditionalGeneration.from_pretrained(m.id,{dtype,device:dev,progress_callback:pc});
       const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
-      engines.set(id,{type:'florence2',eng:{mdl,proc,dev},model:m});
+      engines.set(id,{type:'florence2',eng:{mdl,proc,dev},dev,model:m});
     }else if(m.engine==='kokoro'){
       if(!kokoroMod){kokoroMod=await import('https://esm.run/kokoro-js')}
-      const dev=navigator.gpu?'webgpu':'wasm';
       setProg(key,25,`Loading Kokoro-82M (${dev})…`);
       const tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:dev});
       engines.set(id,{type:'kokoro',eng:tts,dev,model:m});
@@ -290,15 +327,17 @@ async function loadAndRun(id){
       if(!tessMod){tessMod=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm')}
       const createW=tessMod.createWorker||(tessMod.default&&tessMod.default.createWorker);
       const w=await createW(m.langs||'rus+eng',1,{logger:l=>{if(l&&typeof l.progress==='number')setProg(key,l.progress*100,l.status||'init')}});
-      engines.set(id,{type:'tesseract',eng:w,model:m});
+      engines.set(id,{type:'tesseract',eng:w,dev:'wasm',model:m});
     }else{
       if(!tfMod){tfMod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}
-      const opts={progress_callback:p=>{
+      const opts={device:dev,progress_callback:p=>{
         if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''));
         else if(p&&p.status)setProg(key,50,p.status);
       }};
-      const pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,opts);
-      engines.set(id,{type:'transformers',eng:pipe,model:m});
+      let usedDev=dev,pipe;
+      try{pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,opts)}
+      catch(e1){if(dev!=='webgpu')throw e1;usedDev='wasm';setProg(key,30,'WebGPU failed, retrying on CPU (WASM)…');pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{...opts,device:'wasm'})}
+      engines.set(id,{type:'transformers',eng:pipe,dev:usedDev,model:m});
     }
     setProg(key,100,'Ready in browser memory');
     await scanCache();renderGrid();openPlay(id);probeCaps();
@@ -315,9 +354,10 @@ async function unloadModel(id){
 }
 
 function openPlay(id){
-  const m=findModel(id);if(!m)return;
+  const m=findModel(id),rec=engines.get(id);if(!m)return;
   activeId=id;$('play').classList.remove('closed');
-  $('p-title').textContent=m.name+' · '+(CAT_LABEL[m.category]||m.category);
+  const dTag=rec&&rec.dev?(rec.dev==='webgpu'?' · GPU':' · CPU'):'';
+  $('p-title').textContent=m.name+' · '+(CAT_LABEL[m.category]||m.category)+dTag;
   const pb=$('pb');
   if(m.category==='text'){
     pb.innerHTML=`<textarea id="in-txt" rows="4" placeholder="Ask something (runs 100% locally on WebGPU)…">Explain what a 3G USB modem running Linux can do in 3 bullets.</textarea>
@@ -497,6 +537,51 @@ function previewSpeech(){
   window.speechSynthesis.cancel();window.speechSynthesis.speak(u);$('p-stat').textContent='WebSpeech offline preview';
 }
 
+async function collectSysDiag(){
+  const d={ts:new Date().toISOString(),secureContext:!!window.isSecureContext,crossOriginIsolated:!!window.crossOriginIsolated,browser:{},cpu:{},ram:{},gpu:{webgpu:null,webgl:null},storage:{},recommendation:''};
+  const ua=navigator.userAgentData;
+  d.browser={platform:ua&&ua.platform||navigator.platform||'?',mobile:ua?ua.mobile:/Mobi/i.test(navigator.userAgent),brands:ua&&ua.brands?ua.brands.map(b=>b.brand+' '+b.version).join(', '):navigator.userAgent.slice(0,90)};
+  if(ua&&ua.getHighEntropyValues){try{const h=await ua.getHighEntropyValues(['architecture','bitness','platformVersion']);d.browser.arch=(h.architecture||'?')+(h.bitness?' '+h.bitness+'-bit':'');d.browser.osVer=h.platformVersion||''}catch(e){console.debug(e)}}
+  d.cpu={threads:navigator.hardwareConcurrency||null,wasm:typeof WebAssembly!=='undefined',sharedArrayBuffer:typeof SharedArrayBuffer!=='undefined',wasmSimd:false};
+  try{d.cpu.wasmSimd=WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){console.debug(e)}
+  d.ram={deviceMemoryGiB:navigator.deviceMemory||null,jsHeapMB:performance.memory?{used:+(performance.memory.usedJSHeapSize/1048576).toFixed(1),total:+(performance.memory.totalJSHeapSize/1048576).toFixed(1),limit:+(performance.memory.jsHeapSizeLimit/1048576).toFixed(0)}:null};
+  if(navigator.gpu){
+    try{
+      const ad=await navigator.gpu.requestAdapter();
+      if(ad){
+        const i=ad.info||{},l=ad.limits||{},f=ad.features?Array.from(ad.features):[];
+        d.gpu.webgpu={vendor:i.vendor||'?',arch:i.architecture||'?',device:i.device||'',desc:i.description||'',f16:f.includes('shader-f16'),subgroups:f.includes('subgroups'),featuresCount:f.length,maxBufMB:l.maxBufferSize?Math.round(l.maxBufferSize/1048576):null,maxStorageMB:l.maxStorageBufferBindingSize?Math.round(l.maxStorageBufferBindingSize/1048576):null};
+      }
+    }catch(e){d.gpu.webgpu={error:e.message}}
+  }
+  try{
+    const gl=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');
+    if(gl){const ext=gl.getExtension('WEBGL_debug_renderer_info');d.gpu.webgl={vendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR),renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)}}
+  }catch(e){console.debug(e)}
+  if(navigator.storage&&navigator.storage.estimate){
+    try{const e=await navigator.storage.estimate(),p=navigator.storage.persisted?await navigator.storage.persisted():false;d.storage={usageMB:+(e.usage/1e6).toFixed(1),quotaMB:+(e.quota/1e6).toFixed(0),persisted:p}}catch(e){console.debug(e)}
+  }
+  if(typeof caches!=='undefined'){try{d.storage.cacheBuckets=(await caches.keys()).length}catch(e){console.debug(e)}}
+  const wg=d.gpu.webgpu&&!d.gpu.webgpu.error;
+  d.recommendation=wg?(d.gpu.webgpu.f16?'WebGPU + f16 OK: Qwen3 1.7B / Florence-2 / Kokoro / GLiNER GPU ready':'WebGPU (no f16): prefer small q4/int8 models or CPU/WASM'):'No WebGPU adapter: use CPU (WASM) — Tesseract, Whisper Tiny, MMS-TTS, MobileBERT, E5';
+  lastDiag=d;return d;
+}
+async function openDiag(){
+  openModal('diag-m');$('diag-msg').textContent='';$('diag-body').innerHTML='Collecting browser &amp; hardware metrics…';
+  const d=await collectSysDiag();
+  const row=(k,v)=>`<span class="diag-k">${esc(k)}</span><span class="diag-v">${esc(v)}</span>`;
+  const wg=d.gpu.webgpu,wl=d.gpu.webgl;
+  $('diag-body').innerHTML=`<div class="diag-h">Recommendation</div><div class="pill ${wg&&!wg.error?'ok':'warn'}" style="display:block;border-radius:7px;padding:7px 9px">${esc(d.recommendation)}</div>
+    <div class="diag-h">Browser &amp; OS</div><div class="diag-grid">${row('Platform',d.browser.platform+(d.browser.arch?' ('+d.browser.arch+')':''))}${row('Brands',d.browser.brands)}${row('SecureContext',d.secureContext?'YES (HTTPS/localhost)':'NO (WebGPU/Cache blocked)')}${row('CrossOriginIso',d.crossOriginIsolated?'YES (WASM threads ON)':'NO (single-thread WASM fallback)')}</div>
+    <div class="diag-h">CPU &amp; Memory</div><div class="diag-grid">${row('CPU threads',d.cpu.threads||'?')}${row('WASM / SIMD',`${d.cpu.wasm?'yes':'no'} / ${d.cpu.wasmSimd?'yes':'no'}`)}${row('SharedArrayBuf',d.cpu.sharedArrayBuffer?'yes':'no')}${row('Device RAM',d.ram.deviceMemoryGiB?'~'+d.ram.deviceMemoryGiB+' GiB (browser-reported)':'unavailable')}${d.ram.jsHeapMB?row('JS Heap',`${d.ram.jsHeapMB.used} / ${d.ram.jsHeapMB.total} MB (limit ${d.ram.jsHeapMB.limit} MB)`):''}</div>
+    <div class="diag-h">GPU</div><div class="diag-grid">${wl?row('WebGL GPU',wl.renderer+' ['+wl.vendor+']'):row('WebGL GPU','unavailable')}${wg&&!wg.error?row('WebGPU',`${wg.vendor} / ${wg.arch} ${wg.desc||''}`)+row('Features',`f16=${wg.f16?'YES':'no'}, subgroups=${wg.subgroups?'YES':'no'} (${wg.featuresCount} total)`)+row('Limits',`maxBuf=${wg.maxBufMB||'?'} MB, maxStorage=${wg.maxStorageMB||'?'} MB`):row('WebGPU',wg&&wg.error?wg.error:'unavailable')}</div>
+    <div class="diag-h">Storage &amp; Cache</div><div class="diag-grid">${row('Quota',d.storage.quotaMB!=null?`${d.storage.usageMB} / ${d.storage.quotaMB} MB`:'unavailable')}${row('Persisted',d.storage.persisted?'YES':'no')}${row('Cache buckets',d.storage.cacheBuckets!=null?d.storage.cacheBuckets:'unavailable')}</div>`;
+}
+async function copyDiag(){
+  if(!lastDiag)await collectSysDiag();
+  try{await navigator.clipboard.writeText(JSON.stringify(lastDiag,null,2));$('diag-msg').textContent='Copied JSON'}
+  catch(e){$('diag-msg').textContent='Copy failed: '+e.message}
+}
 (async()=>{await probeCaps();await loadCatalog();await scanCache();renderGrid()})();
 </script>
 </body>
