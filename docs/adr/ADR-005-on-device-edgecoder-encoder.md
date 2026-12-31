@@ -36,3 +36,4 @@ uses factorized token embeddings (`128`-d → `384`-d) and single-pass encoding 
 | Live `CD1E153M` `e171-mcp-v3` (`13` tools, `enc_embed` `BitNet5` `6L` `T-MAC`) | `zImage-ec-mcp` `MCPC_RUN` COBS | `2.86 s` (`n=5`), **`13.3 MiB` free**, bad-CRC `-32700`, clean `12d1:1436` |
 | Zero-`float` C 56-card semantic RAG (`ec61_6l_fp_i4`) | `edgecoder_bridge.py --search` | `3/4` `TOP-1` (`0.93–0.996`), `4/4` right family `TOP-3` |
 | Looped vs plain `3L` `INT4` (post-hoc & `INT4` QAT, 112 RU/EN queries) | `exp_looped_ec61.py`, `exp_int4_qat_ec61.py` + `e171_edgecoder.c` | `6L`: `0.884` (`46.2 ms`); **`3×1` QAT**: **`0.848`** (`23.4 ms`, `3.06 MiB`); `3×2` stk: `0.723`/`0.607` (`46.5 ms`); `2×3` stk: `0.732`/`0.688` (`46.4 ms`) |
+| Live `CD1E153M` `ec61_3l_i4qat` (`zImage-ec3l` `4.5 MiB`, `-march=armv5te`) | `n=4/5/8/16` via `e171ctl.rt_fetch` | **`1.28 s` (`n=4`), `1.61 s` (`n=5`), `2.61 s` (`n=8`), `5.33 s` (`n=16`)**, **`15.5–15.6 MiB` free**, clean `12d1:1436` |
