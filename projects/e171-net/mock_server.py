@@ -222,31 +222,31 @@ def make_handler(st):
                     "log_tail": "\n".join(st["log_lines"][-20:]) + "\n"}
 
         def _scan_apps(self):
-            base = os.path.join(st["root"], "mnt/apps")
-            if not os.path.isdir(base):
-                return []
-            out = []
-            for d in sorted(os.listdir(base)):
-                mf = os.path.join(base, d, "manifest.json")
-                if os.path.isfile(mf):
-                    try:
-                        j = json.load(open(mf))
-                        if j.get("id") and j.get("entry"):
-                            out.append(j)
-                    except Exception:
-                        pass
+            seen, out = set(), []
+            for base in (os.path.join(st["root"], "mnt/apps"), os.path.join(HERE, "apps")):
+                if not os.path.isdir(base): continue
+                for d in sorted(os.listdir(base)):
+                    mf = os.path.join(base, d, "manifest.json")
+                    if os.path.isfile(mf):
+                        try:
+                            j = json.load(open(mf, encoding="utf-8"))
+                            if j.get("id") and j.get("entry") and j["id"] not in seen:
+                                seen.add(j["id"]); out.append(j)
+                        except Exception:
+                            pass
             return out
 
         def _serve_app(self, rel):
             if ".." in rel or rel.startswith("/"):
                 return self._json(403, {"error": "denied"})
-            base = os.path.realpath(os.path.join(st["root"], "mnt/apps"))
-            full = os.path.realpath(os.path.join(base, rel))
-            if not full.startswith(base + os.sep):
-                return self._json(403, {"error": "denied"})
-            if not os.path.isfile(full):
-                return self._json(404, {"error": "not_found"})
-            return self._send(200, mime_for(full), open(full, "rb").read())
+            for raw_base in (os.path.join(st["root"], "mnt/apps"), os.path.join(HERE, "apps")):
+                base = os.path.realpath(raw_base)
+                full = os.path.realpath(os.path.join(base, rel))
+                if not full.startswith(base + os.sep):
+                    return self._json(403, {"error": "denied"})
+                if os.path.isfile(full):
+                    return self._serve_static(full)
+            return self._json(404, {"error": "not_found"})
 
         def _handle_sse(self):
             q = queue.Queue(maxsize=16)

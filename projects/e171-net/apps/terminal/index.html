@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terminal — Huawei E171 OS</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#152036;--field:#080e1a;--text:#e8eefc;--muted:#8aa0c8;--accent:#4ea1ff;--line:#263654;--ok:#2fd07a;--err:#ff6b81;--warn:#f5b13d;--fs:13.5px}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:var(--fs)/1.4 ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace}
+header{display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs{display:flex;gap:4px;align-items:center;flex:1;min-width:120px;overflow-x:auto}
+.tab{display:flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;background:#ffffff0a;border:1px solid transparent;cursor:pointer;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.tab.act{background:#4ea1ff22;border-color:#4ea1ff66;color:var(--text)}.tab .x{opacity:.6}.tab .x:hover{opacity:1;color:var(--err)}
+button{border:1px solid var(--line);background:#ffffff0d;color:var(--text);border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit;font-size:11.5px}
+button:hover{background:#ffffff1d;border-color:var(--accent)}button.pri{background:var(--accent);color:#06101f;border-color:var(--accent);font-weight:700}
+button.on{border-color:var(--ok);color:var(--ok)}
+.quick{display:none;gap:5px;flex-wrap:wrap;padding:6px 8px;background:#10192b;border-bottom:1px solid var(--line)}
+.quick.open{display:flex}
+.quick button{font-size:11px;padding:2px 7px;background:#182640}
+#out{flex:1;overflow:auto;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#out .pre{white-space:pre;overflow-x:auto}
+#out .cmd{color:var(--accent);cursor:pointer;font-weight:600}
+#out .cmd:hover{text-decoration:underline}
+#out .dim{color:var(--muted)}#out .ok{color:var(--ok)}#out .err{color:var(--err)}#out .warn{color:var(--warn)}
+#pill{position:fixed;right:14px;bottom:52px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);border-radius:999px;padding:3px 11px;font-size:11px;cursor:pointer;display:none}
+#pill.on{display:block}
+#strip{display:none;align-items:center;gap:6px;padding:4px 8px;background:var(--field);border-top:1px solid var(--line);overflow-x:auto;white-space:nowrap}
+#strip.on{display:flex}
+#strip .c{border:1px solid var(--line);border-radius:5px;padding:2px 7px;font-size:11.5px;cursor:pointer;color:var(--text)}
+#strip .c:hover,#strip .c.on{background:var(--accent);color:#06101f;border-color:transparent}
+form.prompt{display:flex;align-items:center;gap:7px;padding:6px 9px;background:var(--field);border-top:1px solid var(--line)}
+.ps{color:var(--ok);font-weight:700;flex:none}.ps.srch{color:var(--warn)}
+.field{position:relative;flex:1;min-width:0;display:flex}
+#in{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--text);font:inherit;z-index:1}
+#ghost{position:absolute;inset:0;pointer-events:none;overflow:hidden;white-space:pre}
+#ghost .a{color:transparent}#ghost .b{color:#50658a}
+</style>
+</head>
+<body>
+<header>
+  <div class="tabs" id="tabs"></div>
+  <button onclick="addTab()" title="New tab">+</button>
+  <button onclick="$('quick').classList.toggle('open')">Quick</button>
+  <button id="async-btn" onclick="toggleAsync()" title="Run commands asynchronously">Sync</button>
+  <button onclick="stepFs(-1)">A-</button>
+  <button onclick="stepFs(1)">A+</button>
+  <button onclick="copyAll()">Copy</button>
+  <button onclick="exportLog()">.log</button>
+  <button onclick="clearTab()">Clear</button>
+</header>
+<div class="quick" id="quick">
+  <button onclick="run('uname -a')">uname -a</button>
+  <button onclick="run('free')">free</button>
+  <button onclick="run('df -h')">df -h</button>
+  <button onclick="run('ps')">ps</button>
+  <button onclick="run('cat /proc/cpu/alignment')">alignment</button>
+  <button onclick="run('dmesg | tail -n 20')">dmesg</button>
+  <button onclick="run('/runtimes/kissfft-q15')">kissfft-q15</button>
+  <button onclick="run('/runtimes/e171-rust-probe info')">rust-probe</button>
+  <button onclick="run('/bin/micropython -c print(6*7)')">micropython</button>
+  <button onclick="run('/runtimes/e171-anomaly')">e171-anomaly</button>
+  <button onclick="run('/runtimes/e171-router')">e171-router</button>
+  <button onclick="run(':mcp tools')">:mcp tools</button>
+</div>
+<div id="out"></div>
+<button id="pill" onclick="$('out').scrollTop=$('out').scrollHeight;$('pill').classList.remove('on')">▼ latest</button>
+<div id="strip"></div>
+<form class="prompt" onsubmit="event.preventDefault();submitIn()">
+  <span class="ps" id="ps">root@e171 #</span>
+  <span class="field">
+    <input id="in" autocomplete="off" spellcheck="false" autofocus placeholder="command, 'help', or ':mcp tools' (Tab/Ctrl+R/↑↓)" oninput="updateGhost()" onkeydown="onKey(event)">
+    <span id="ghost"><span class="a" id="gha"></span><span class="b" id="ghb"></span></span>
+  </span>
+  <button class="pri" type="submit">Run</button>
+</form>
+
+<script>
+const $ = id => document.getElementById(id);
+const LS_H = 'e171_term_hist_v1', LS_FS = 'e171_term_fs';
+const CMDS = ['uname -a', 'free', 'df -h', 'ps', 'dmesg', 'cat /proc/cpu/alignment', '/runtimes/kissfft-q15', '/runtimes/e171-rust-probe info', '/bin/micropython -c print(6*7)', '/runtimes/e171-anomaly', '/runtimes/e171-router', ':mcp tools', ':mcp e171_info {}', ':mcp dsp_fft {}', ':mcp proto_crc16 {"text":"abc"}', 'help', 'clear'];
+let hist = [], hIdx = -1, asyncMode = false, srchMode = false, fs = 13.5, tabs = [], curTab = '';
+try { hist = JSON.parse(localStorage.getItem(LS_H) || '[]'); } catch {}
+try { fs = Number(localStorage.getItem(LS_FS)) || 13.5; document.documentElement.style.setProperty('--fs', fs + 'px'); } catch {}
+
+function tab() { return tabs.find(t => t.id === curTab); }
+function addTab(name) {
+  const id = 't' + Date.now() + Math.floor(Math.random() * 99);
+  tabs.push({ id, name: name || `sh ${tabs.length + 1}`, lines: [{ cls: 'dim', text: 'Huawei E171 Linux 6.1.119 terminal — type "help" or ":mcp tools".' }] });
+  curTab = id; renderTabs(); renderOut(); $('in').focus();
+}
+function closeTab(id, ev) {
+  ev.stopPropagation();
+  if (tabs.length === 1) return clearTab();
+  tabs = tabs.filter(t => t.id !== id);
+  if (curTab === id) curTab = tabs[0].id;
+  renderTabs(); renderOut();
+}
+function renderTabs() {
+  const b = $('tabs'); b.innerHTML = '';
+  tabs.forEach(t => {
+    const d = document.createElement('div'); d.className = 'tab' + (t.id === curTab ? ' act' : '');
+    d.onclick = () => { curTab = t.id; renderTabs(); renderOut(); $('in').focus(); };
+    d.innerHTML = `<span>${t.name}</span><span class="x">×</span>`;
+    d.querySelector('.x').onclick = e => closeTab(t.id, e);
+    b.appendChild(d);
+  });
+}
+function pushLine(cls, text, clickCmd) {
+  const t = tab(); if (!t) return;
+  t.lines.push({ cls, text, clickCmd });
+  if (t.lines.length > 600) t.lines.shift();
+  const out = $('out'), nearBot = out.scrollHeight - out.scrollTop - out.clientHeight < 60;
+  renderOut();
+  if (nearBot) out.scrollTop = out.scrollHeight; else $('pill').classList.add('on');
+}
+function renderOut() {
+  const out = $('out'), t = tab(); out.innerHTML = ''; if (!t) return;
+  t.lines.forEach(l => {
+    const d = document.createElement('div');
+    const isTbl = /\s{2,}/.test(l.text) && l.text.includes('\n');
+    d.className = (l.cls || '') + (isTbl ? ' pre' : '');
+    d.textContent = l.text;
+    if (l.clickCmd) d.onclick = () => { $('in').value = l.clickCmd; updateGhost(); $('in').focus(); };
+    out.appendChild(d);
+  });
+}
+function saveHist(c) {
+  if (hist[hist.length - 1] !== c) { hist.push(c); if (hist.length > 80) hist.shift(); try { localStorage.setItem(LS_H, JSON.stringify(hist)); } catch {} }
+}
+function toggleAsync() { asyncMode = !asyncMode; $('async-btn').textContent = asyncMode ? 'Async' : 'Sync'; $('async-btn').classList.toggle('on', asyncMode); }
+function stepFs(d) { fs = Math.max(10, Math.min(20, fs + d)); document.documentElement.style.setProperty('--fs', fs + 'px'); try { localStorage.setItem(LS_FS, String(fs)); } catch {} }
+function clearTab() { const t = tab(); if (t) t.lines = []; renderOut(); }
+function copyAll() { const t = tab(); if (!t) return; navigator.clipboard.writeText(t.lines.map(l => l.text).join('\n')).catch(() => {}); }
+function exportLog() {
+  const t = tab(); if (!t) return;
+  const u = URL.createObjectURL(new Blob([t.lines.map(l => l.text).join('\n')], { type: 'text/plain' }));
+  const a = document.createElement('a'); a.href = u; a.download = 'e171-terminal.log'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+function updateGhost() {
+  const v = $('in').value;
+  if (srchMode) { $('gha').textContent = ''; $('ghb').textContent = ''; return renderSearch(v); }
+  if (!v) { $('gha').textContent = ''; $('ghb').textContent = ''; return; }
+  const match = [...hist].reverse().concat(CMDS).find(c => c.startsWith(v) && c !== v);
+  if (match) { $('gha').textContent = v; $('ghb').textContent = match.slice(v.length); }
+  else { $('gha').textContent = ''; $('ghb').textContent = ''; }
+}
+function renderSearch(q) {
+  const st = $('strip'); st.innerHTML = ''; st.classList.add('on');
+  const hits = Array.from(new Set([...hist].reverse().filter(c => !q || c.toLowerCase().includes(q.toLowerCase())))).slice(0, 12);
+  if (!hits.length) { st.innerHTML = '<span class="dim">no matches</span>'; return; }
+  hits.forEach((h, i) => {
+    const s = document.createElement('span'); s.className = 'c' + (i === 0 ? ' on' : ''); s.textContent = h;
+    s.onclick = () => { $('in').value = h; exitSearch(); $('in').focus(); };
+    st.appendChild(s);
+  });
+}
+function enterSearch() { srchMode = true; $('ps').textContent = '(reverse-i-search)'; $('ps').classList.add('srch'); renderSearch($('in').value); }
+function exitSearch() { srchMode = false; $('ps').textContent = 'root@e171 #'; $('ps').classList.remove('srch'); $('strip').classList.remove('on'); updateGhost(); }
+function onKey(e) {
+  if (e.ctrlKey && e.key.toLowerCase() === 'r') { e.preventDefault(); enterSearch(); return; }
+  if (e.key === 'Escape' && srchMode) { exitSearch(); return; }
+  if (e.key === 'Tab') {
+    const tail = $('ghb').textContent;
+    if (tail) { e.preventDefault(); $('in').value += tail; updateGhost(); }
+    return;
+  }
+  if (e.key === 'ArrowUp' && hist.length) { e.preventDefault(); hIdx = Math.min(hist.length - 1, hIdx + 1); $('in').value = hist[hist.length - 1 - hIdx]; updateGhost(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); hIdx = Math.max(-1, hIdx - 1); $('in').value = hIdx >= 0 ? hist[hist.length - 1 - hIdx] : ''; updateGhost(); }
+}
+function submitIn() {
+  if (srchMode) { const first = $('strip').querySelector('.c.on'); if (first) $('in').value = first.textContent; exitSearch(); }
+  const c = $('in').value.trim(); if (!c) return;
+  $('in').value = ''; hIdx = -1; updateGhost(); run(c);
+}
+async function run(cmd) {
+  saveHist(cmd);
+  if (cmd === 'clear') return clearTab();
+  pushLine('cmd', `root@e171 # ${cmd}`, cmd);
+  if (cmd === 'help') {
+    pushLine('dim', 'Built-ins:\n  clear                Clear current tab\n  :mcp tools           List all 12 on-device MCP tools\n  :mcp <name> <json>   Call MCP tool (e.g. :mcp proto_crc16 {"text":"abc"})\nDirect exec: /bin/, /runtimes/, /tmp/; others run via chroot /mnt /bin/sh.');
+    return;
+  }
+  if (cmd.startsWith(':mcp ')) return runMcp(cmd.slice(5).trim());
+  const t0 = performance.now();
+  try {
+    const r = await fetch('/api/exec' + (asyncMode ? '?async=1' : ''), { method: 'POST', body: cmd });
+    const j = await r.json();
+    if (!r.ok) { pushLine('err', `HTTP ${r.status}: ${j.error || 'error'}`); return; }
+    if (j.job_id) {
+      pushLine('warn', `[async job ${j.job_id} queued]`);
+      for (let i = 0; i < 60; i++) {
+        await new Promise(res => setTimeout(res, 300));
+        const jr = await (await fetch('/api/exec/' + j.job_id)).json();
+        if (jr.done) { pushLine(jr.rc === 0 ? '' : 'err', (jr.out || '') + `[rc=${jr.rc} ${Math.round(performance.now() - t0)}ms]`); return; }
+      }
+      pushLine('err', '[async job poll timeout]'); return;
+    }
+    pushLine(j.rc === 0 ? '' : 'err', (j.out || '').replace(/\n$/, ''));
+    pushLine(j.rc === 0 ? 'ok' : 'err', `[rc=${j.rc} ${Math.round(performance.now() - t0)}ms]`);
+  } catch (e) { pushLine('err', 'Error: ' + e.message); }
+}
+async function runMcp(rest) {
+  const sp = rest.indexOf(' '), name = sp < 0 ? rest : rest.slice(0, sp), raw = sp < 0 ? '{}' : rest.slice(sp + 1).trim();
+  const payload = name === 'tools' ? { jsonrpc: '2.0', id: 1, method: 'tools/list' } : null;
+  let body = payload;
+  if (!body) {
+    let args = {}; try { args = JSON.parse(raw || '{}'); } catch (e) { pushLine('err', 'Invalid JSON args: ' + e.message); return; }
+    body = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } };
+  }
+  try {
+    const r = await fetch('/api/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    pushLine('dim', JSON.stringify(await r.json(), null, 2));
+  } catch (e) { pushLine('err', 'MCP error: ' + e.message); }
+}
+$('out').addEventListener('scroll', () => {
+  const out = $('out');
+  if (out.scrollHeight - out.scrollTop - out.clientHeight < 60) $('pill').classList.remove('on');
+});
+addTab('main');
+</script>
+</body>
+</html>

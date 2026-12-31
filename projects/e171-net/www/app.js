@@ -438,6 +438,9 @@ function startApp() {
     { label: 'Open MCP Explorer', run: () => { WM.show('mcp'); loadMcpTools(); } },
     { label: 'Open Log Viewer', run: () => { WM.show('logs'); refreshDiag(); } },
     { label: 'Open AI Copilot', run: () => { WM.show('ai'); checkAiWarn(); } },
+    { label: 'Open AI Chat (Full App)', run: () => { WM.show('apps'); $('app-frame').src = '/apps/ai-chat/index.html'; $('app-desc').textContent = 'Streaming Markdown AI Chat + 12-tool MCP'; $('app-open').href = '/apps/ai-chat/index.html'; $('app-open').style.display = 'inline'; } },
+    { label: 'Open File Commander (Full App)', run: () => { WM.show('apps'); $('app-frame').src = '/apps/file-commander/index.html'; $('app-desc').textContent = 'Explorer-style File Manager + /tmp Editor'; $('app-open').href = '/apps/file-commander/index.html'; $('app-open').style.display = 'inline'; } },
+    { label: 'Open Terminal (Full App)', run: () => { WM.show('apps'); $('app-frame').src = '/apps/terminal/index.html'; $('app-desc').textContent = 'Multi-tab Terminal + Ghost + Ctrl+R + :mcp'; $('app-open').href = '/apps/terminal/index.html'; $('app-open').style.display = 'inline'; } },
     { label: 'Open SD Apps', run: () => { WM.show('apps'); loadApps(); } },
     { label: 'Reset Window Layout', run: () => WM.resetLayout() },
     { label: 'Lock Console', run: logout }

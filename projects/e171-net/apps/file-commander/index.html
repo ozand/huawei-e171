@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>File Commander — Huawei E171 OS</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1830;--bg2:#0b1426;--panel:#18233a;--panel2:#1f2d4a;--text:#e8eefc;--muted:#8aa0c8;--accent:#4ea1ff;--line:#2a3a5e;--ok:#4cd07d;--danger:#ff8093;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;background:var(--bg);color:var(--text);font:13px system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none}
+aside.side{width:200px;flex:none;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.side-sec{padding:9px 10px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.tree{flex:1;overflow:auto;padding:0 6px 8px}
+.tnode{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;cursor:pointer;color:var(--text);border:1px solid transparent;margin-bottom:2px}
+.tnode:hover{background:#ffffff10}.tnode.act{background:#2b6fd633;border-color:#2b6fd6aa}
+.tnode .tg{font-size:15px}.tnode .tag{margin-left:auto;font-size:10px;color:var(--muted)}
+.side-f{padding:8px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:6px;padding:7px 9px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+button{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:#ffffff10;color:var(--text);border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit;font-size:12px}
+button:hover{background:#ffffff1f;border-color:var(--accent)}button.pri{background:var(--accent);color:#07101f;border-color:var(--accent);font-weight:600}
+button.dng{color:var(--danger);border-color:#5a2835;background:#2a141b}
+.crumbs{flex:1;min-width:120px;display:flex;align-items:center;gap:2px;overflow:hidden;font-size:12px;color:var(--muted);white-space:nowrap}
+.crumbs .seg{padding:2px 6px;border-radius:5px;cursor:pointer;color:var(--accent)}.crumbs .seg:hover{background:#ffffff14}
+.find{display:flex;align-items:center;gap:5px;height:27px;padding:0 8px;width:140px;border:1px solid var(--line);border-radius:14px;background:#ffffff0c}
+.find input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--text);font:inherit;font-size:12px}
+.work{flex:1;min-height:0;display:flex}
+.listpane{flex:1;min-width:0;display:flex;flex-direction:column}
+.lh{display:flex;padding:5px 12px 5px 40px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted);background:var(--panel2);gap:10px}
+.lh span{cursor:pointer}.lh .n{flex:1}.lh .s{width:76px;text-align:right}
+ul#list{list-style:none;margin:0;padding:0;flex:1;overflow:auto}
+ul#list li{display:flex;align-items:center;gap:9px;padding:7px 12px;cursor:pointer;border-bottom:1px solid #ffffff08}
+ul#list li:hover{background:#ffffff0e}ul#list li.sel{background:#2b6fd64d}
+ul#list .g{width:20px;text-align:center;font-size:16px;flex:none}
+ul#list .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul#list .s{color:var(--muted);font:11.5px var(--mono);width:76px;text-align:right}
+ul#list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;padding:10px;align-content:start}
+ul#list.grid li{flex-direction:column;text-align:center;height:94px;border:1px solid transparent;border-radius:8px;justify-content:center;padding:8px 6px}
+ul#list.grid .g{font-size:30px;width:auto}ul#list.grid .n{white-space:normal;font-size:11.5px;line-height:1.2;word-break:break-word}
+ul#list.grid .s{display:none}
+.editor{width:40%;min-width:240px;border-left:1px solid var(--line);background:var(--bg2);display:none;flex-direction:column}
+.editor.open{display:flex}
+.ed-h{display:flex;align-items:center;gap:6px;padding:7px 9px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
+.ed-h .fn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+#ed-ta{flex:1;width:100%;border:0;outline:none;background:#0a1120;color:var(--text);padding:10px;font:12.5px/1.45 var(--mono);resize:none;user-select:text}
+.ed-f{padding:4px 9px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
+.status{display:flex;align-items:center;gap:10px;padding:4px 10px;background:var(--panel);border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.sp{flex:1}
+.drop{position:fixed;inset:0;z-index:70;display:none;place-items:center;background:#0e1830d9;border:2px dashed var(--accent);pointer-events:none;font-size:16px}
+.drop.on{display:grid}
+.uploads{position:fixed;right:12px;bottom:34px;z-index:60;width:270px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 36px #000c;display:none;overflow:hidden}
+.uploads.on{display:block}.uh{padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;font-weight:600;font-size:12px}
+.uitem{padding:7px 10px;font-size:11.5px;border-bottom:1px solid #ffffff08}
+.uitem .bar{height:4px;margin-top:4px;background:#ffffff14;border-radius:3px;overflow:hidden}
+.uitem .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .12s}
+.ctx{position:fixed;z-index:80;min-width:160px;padding:5px;background:var(--panel2);border:1px solid #ffffff22;border-radius:9px;box-shadow:0 16px 36px #000c;display:none}
+.ctx.on{display:block}.ci{padding:6px 9px;border-radius:6px;cursor:pointer;font-size:12.5px}.ci:hover{background:#ffffff18}.ci.dng{color:var(--danger)}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="side-sec">Locations</div>
+  <div class="tree" id="tree"></div>
+  <div class="side-f" id="side-info">E171 filesystem</div>
+</aside>
+<div class="main">
+  <header>
+    <button onclick="goUp()" title="Parent">↑</button>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="find"><span>🔍</span><input id="q" placeholder="Filter…" oninput="render()"></div>
+    <button onclick="toggleView()" id="view-btn" title="List/Grid">⊞</button>
+    <button onclick="mkDir()">+Dir</button>
+    <button onclick="mkFile()">+File</button>
+    <button class="pri" onclick="$('fup').click()">Upload</button>
+    <input id="fup" type="file" multiple style="display:none" onchange="uploadFiles(this.files);this.value=''">
+    <button onclick="loadDir(cwd)" title="Refresh">↻</button>
+  </header>
+  <div class="work">
+    <div class="listpane">
+      <div class="lh"><span class="n" onclick="setSort('name')">Name ⇅</span><span class="s" onclick="setSort('size')">Size ⇅</span></div>
+      <ul id="list"></ul>
+    </div>
+    <div class="editor" id="editor">
+      <div class="ed-h"><span class="fn" id="ed-name">—</span><button onclick="dlEd()">⬇</button><button class="pri" id="ed-save" onclick="saveEd()">Save</button><button onclick="closeEd()">×</button></div>
+      <textarea id="ed-ta" spellcheck="false" oninput="markDirty()" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='s'){event.preventDefault();saveEd()}"></textarea>
+      <div class="ed-f"><span id="ed-meta">—</span><span id="ed-mode"></span></div>
+    </div>
+  </div>
+  <div class="status"><span id="st-cnt">0 items</span><span id="st-sel"></span><span class="sp"></span><span id="st-rw"></span></div>
+</div>
+<div class="drop" id="drop"><div>📤 Drop files to stream-upload into <b id="drop-dest">/tmp/</b></div></div>
+<div class="uploads" id="uploads"><div class="uh"><span>Uploads</span><button onclick="$('uploads').classList.remove('on')">×</button></div><div id="up-body"></div></div>
+<div class="ctx" id="ctx"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ROOTS = [
+  { p: '/tmp', g: '⚡', t: 'tmp', tag: 'RW' },
+  { p: '/mnt', g: '💾', t: 'microSD', tag: 'RO' },
+  { p: '/mnt/apps', g: '🧩', t: 'SD Apps', tag: 'RO' },
+  { p: '/runtimes', g: '🚀', t: 'Runtimes', tag: 'RO' },
+  { p: '/www', g: '🌐', t: 'Web UI', tag: 'RO' },
+  { p: '/', g: '🗂', t: 'Root /', tag: 'RO' }
+];
+let cwd = '/tmp', entries = [], sortBy = 'name', sortDir = 1, grid = false, sel = null;
+let edPath = '', edDirty = false, dragDepth = 0;
+
+const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : b + ' B';
+const iconFor = e => e.dir ? '📁' : /\.(js|ts|py|c|h|rs|sh|mjs)$/i.test(e.name) ? '📜' : /\.(json|yaml|yml|toml|ini|md|txt|log)$/i.test(e.name) ? '📝' : /\.(html|css|svg)$/i.test(e.name) ? '🌐' : /\.(png|jpg|jpeg|gif|webp)$/i.test(e.name) ? '🖼' : '📦';
+const isText = n => /\.(txt|log|json|md|html|css|js|mjs|py|sh|c|h|rs|yaml|yml|svg|conf|ini)$/i.test(n);
+const isWr = p => p.startsWith('/tmp');
+
+function renderTree() {
+  const t = $('tree'); t.innerHTML = '';
+  ROOTS.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'tnode' + (cwd === r.p ? ' act' : '');
+    d.innerHTML = `<span class="tg">${r.g}</span><span>${r.t}</span><span class="tag">${r.tag}</span>`;
+    d.onclick = () => loadDir(r.p);
+    t.appendChild(d);
+  });
+}
+function renderCrumbs() {
+  const c = $('crumbs'); c.innerHTML = '';
+  const root = document.createElement('span'); root.className = 'seg'; root.textContent = '/'; root.onclick = () => loadDir('/'); c.appendChild(root);
+  let acc = '';
+  cwd.split('/').filter(Boolean).forEach(seg => {
+    acc += '/' + seg; const p = acc;
+    const sp = document.createElement('span'); sp.textContent = '›'; c.appendChild(sp);
+    const s = document.createElement('span'); s.className = 'seg'; s.textContent = seg; s.onclick = () => loadDir(p); c.appendChild(s);
+  });
+}
+async function loadDir(p) {
+  cwd = p || '/'; sel = null; renderTree(); renderCrumbs();
+  $('st-rw').textContent = isWr(cwd) ? 'Writable (/tmp)' : 'Read-only';
+  $('drop-dest').textContent = isWr(cwd) ? cwd : '/tmp/';
+  try {
+    const r = await fetch('/api/files?path=' + encodeURIComponent(cwd));
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    entries = j.entries || []; render();
+  } catch (e) { $('list').innerHTML = `<li style="color:var(--danger)">Error: ${e.message}</li>`; }
+}
+function render() {
+  const f = ($('q').value || '').toLowerCase();
+  const list = $('list'); list.className = grid ? 'grid' : ''; list.innerHTML = '';
+  const arr = entries.filter(e => !f || e.name.toLowerCase().includes(f))
+    .sort((a, b) => (b.dir - a.dir) || sortDir * (sortBy === 'size' ? a.size - b.size : a.name.localeCompare(b.name)));
+  $('st-cnt').textContent = `${arr.length} items`;
+  if (!arr.length) { list.innerHTML = '<li style="color:var(--muted);justify-content:center">(empty folder)</li>'; return; }
+  arr.forEach(e => {
+    const np = (cwd === '/' ? '' : cwd) + '/' + e.name;
+    const li = document.createElement('li'); if (sel && sel.name === e.name) li.classList.add('sel');
+    li.innerHTML = `<span class="g">${iconFor(e)}</span><span class="n">${e.name}</span><span class="s">${e.dir ? 'dir' : fmtSize(e.size)}</span>`;
+    li.onclick = () => { sel = e; $('st-sel').textContent = `${e.name} (${e.dir ? 'dir' : fmtSize(e.size)})`; render(); };
+    li.ondblclick = () => e.dir ? loadDir(np) : openFile(np, e.name);
+    li.oncontextmenu = ev => { ev.preventDefault(); sel = e; render(); openCtx(ev.clientX, ev.clientY, e, np); };
+    list.appendChild(li);
+  });
+}
+function goUp() { const p = cwd.replace(/\/+$/, ''); if (!p || p === '/') return; const i = p.lastIndexOf('/'); loadDir(i <= 0 ? '/' : p.slice(0, i)); }
+function setSort(k) { if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = 1; } render(); }
+function toggleView() { grid = !grid; $('view-btn').textContent = grid ? '☰' : '⊞'; render(); }
+function openCtx(x, y, e, np) {
+  const m = $('ctx'); m.innerHTML = '';
+  const add = (lbl, fn, dng) => { const d = document.createElement('div'); d.className = 'ci' + (dng ? ' dng' : ''); d.textContent = lbl; d.onclick = () => { m.classList.remove('on'); fn(); }; m.appendChild(d); };
+  add(e.dir ? 'Open folder' : 'Open / Preview', () => e.dir ? loadDir(np) : openFile(np, e.name));
+  if (!e.dir) add('Download', () => window.open('/api/file?path=' + encodeURIComponent(np), '_blank'));
+  if (isWr(np)) {
+    add('Rename', async () => { const nn = prompt('New path:', np); if (nn && nn !== np) await mutate('/api/fs/rename', { from: np, to: nn }); });
+    if (!e.dir) add('Duplicate', async () => {
+      const r = await fetch('/api/file?path=' + encodeURIComponent(np));
+      const b = await r.blob();
+      await fetch('/api/upload?path=' + encodeURIComponent(np + '.copy'), { method: 'POST', body: b });
+      loadDir(cwd);
+    });
+    add('Delete', async () => { if (confirm('Delete ' + np + '?')) await mutate('/api/fs/delete', { path: np }); }, true);
+  }
+  m.style.left = Math.min(x, innerWidth - 170) + 'px'; m.style.top = Math.min(y, innerHeight - 160) + 'px';
+  m.classList.add('on');
+}
+document.addEventListener('click', () => $('ctx').classList.remove('on'));
+async function mutate(url, obj) {
+  const r = await fetch(url, { method: 'POST', body: JSON.stringify(obj) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); alert(`Error ${r.status}: ${j.error || 'denied'}`); }
+  else loadDir(cwd);
+}
+async function mkDir() { const n = prompt('New folder name:', isWr(cwd) ? cwd + '/folder' : '/tmp/folder'); if (n) await mutate('/api/fs/mkdir', { path: n }); }
+async function mkFile() {
+  const base = isWr(cwd) ? cwd : '/tmp';
+  const n = prompt('New file path:', base + '/note.txt'); if (!n) return;
+  await fetch('/api/upload?path=' + encodeURIComponent(n), { method: 'POST', body: '' });
+  await loadDir(base); openFile(n, n.split('/').pop());
+}
+async function openFile(p, name) {
+  if (!isText(name)) { window.open('/api/file?path=' + encodeURIComponent(p), '_blank'); return; }
+  const r = await fetch('/api/file?path=' + encodeURIComponent(p));
+  const txt = await r.text();
+  edPath = p; edDirty = false;
+  $('ed-name').textContent = name;
+  $('ed-ta').value = txt;
+  const wr = isWr(p);
+  $('ed-ta').readOnly = !wr; $('ed-save').style.display = wr ? 'inline-flex' : 'none';
+  $('ed-mode').textContent = wr ? 'Editable (Ctrl+S)' : 'Read-only';
+  $('ed-meta').textContent = `${txt.split('\n').length} lines · ${fmtSize(txt.length)}`;
+  $('editor').classList.add('open');
+}
+function markDirty() { edDirty = true; $('ed-meta').textContent = 'Unsaved changes…'; }
+async function saveEd() {
+  if (!edPath || !isWr(edPath)) return;
+  const r = await fetch('/api/upload?path=' + encodeURIComponent(edPath), { method: 'POST', body: $('ed-ta').value });
+  if (r.ok) { edDirty = false; $('ed-meta').textContent = 'Saved ✓'; loadDir(cwd); }
+  else alert('Save failed: HTTP ' + r.status);
+}
+function dlEd() { if (edPath) window.open('/api/file?path=' + encodeURIComponent(edPath), '_blank'); }
+function closeEd() { if (edDirty && !confirm('Discard unsaved edits?')) return; $('editor').classList.remove('open'); }
+function uploadFiles(files) {
+  if (!files || !files.length) return;
+  const destDir = isWr(cwd) ? cwd : '/tmp';
+  $('uploads').classList.add('on');
+  Array.from(files).forEach(file => {
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const target = (destDir === '/tmp' ? '/tmp/' : destDir + '/') + safe;
+    const row = document.createElement('div'); row.className = 'uitem';
+    row.innerHTML = `<div>${safe} <span class="pc">0%</span></div><div class="bar"><i></i></div>`;
+    $('up-body').prepend(row);
+    const bar = row.querySelector('i'), pc = row.querySelector('.pc');
+    const xhr = new XMLHttpRequest(); xhr.timeout = 60000;
+    xhr.open('POST', '/api/upload?path=' + encodeURIComponent(target));
+    xhr.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); bar.style.width = p + '%'; pc.textContent = p + '%'; } };
+    xhr.onload = () => { pc.textContent = xhr.status === 200 ? '✓' : 'ERR ' + xhr.status; if (xhr.status === 200 && isWr(cwd)) loadDir(cwd); };
+    xhr.onerror = () => { pc.textContent = 'ERR'; };
+    xhr.ontimeout = () => { pc.textContent = 'TIMEOUT'; };
+    xhr.send(file);
+  });
+}
+addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('drop').classList.add('on'); });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').classList.remove('on'); } });
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').classList.remove('on'); uploadFiles(e.dataTransfer.files); });
+loadDir('/tmp');
+</script>
+</body>
+</html>

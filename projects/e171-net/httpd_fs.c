@@ -233,47 +233,66 @@ void fs_handle_rename(int cfd, const char *body)
 	send_json(cfd, "200 OK", "{\"ok\":true}");
 }
 
-void fs_handle_apps(int cfd)
+static int scan_apps_dir(const char *root, char *body, int cap, int pos, int *first, char seen[][64], int *nseen)
 {
-	static char body[8192];
-	char mf[512], jbuf[1024], id[64], entry[128];
-	DIR *d = opendir("/mnt/apps");
+	DIR *d = opendir(root);
 	struct dirent *de;
-	int pos, first = 1;
-
-	if (!d) { send_json(cfd, "200 OK", "{\"apps\":[]}"); return; }
-	pos = snprintf(body, sizeof(body), "{\"apps\":[");
-	while ((de = readdir(d)) && pos < (int)sizeof(body) - 1100) {
+	char mf[512], jbuf[1024], id[64], entry[128];
+	if (!d) return pos;
+	while ((de = readdir(d)) && pos < cap - 1100) {
+		int i, dup = 0;
 		if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") || strstr(de->d_name, "..")) continue;
-		snprintf(mf, sizeof(mf), "/mnt/apps/%s/manifest.json", de->d_name);
+		snprintf(mf, sizeof(mf), "%s/%s/manifest.json", root, de->d_name);
 		if (read_small(mf, jbuf, sizeof(jbuf)) <= 0) continue;
 		if (!json_get_str(jbuf, "id", id, sizeof(id)) || !id[0]) continue;
 		if (!json_get_str(jbuf, "entry", entry, sizeof(entry)) || !entry[0]) continue;
 		if (strstr(id, "..") || strstr(entry, "..") || strchr(id, '/')) continue;
-		pos += snprintf(body + pos, sizeof(body) - pos, "%s%s", first ? "" : ",", jbuf);
-		first = 0;
+		for (i = 0; i < *nseen; i++) if (!strcmp(seen[i], id)) { dup = 1; break; }
+		if (dup) continue;
+		if (*nseen < 24) { strncpy(seen[*nseen], id, 63); seen[*nseen][63] = '\0'; (*nseen)++; }
+		pos += snprintf(body + pos, (size_t)(cap - pos), "%s%s", *first ? "" : ",", jbuf);
+		*first = 0;
 	}
 	closedir(d);
-	pos += snprintf(body + pos, sizeof(body) - pos, "]}");
+	return pos;
+}
+
+void fs_handle_apps(int cfd)
+{
+	static char body[16384];
+	char seen[24][64];
+	int pos, first = 1, nseen = 0;
+	pos = snprintf(body, sizeof(body), "{\"apps\":[");
+	pos = scan_apps_dir("/mnt/apps", body, (int)sizeof(body), pos, &first, seen, &nseen);
+	pos = scan_apps_dir("/www/apps", body, (int)sizeof(body), pos, &first, seen, &nseen);
+	pos += snprintf(body + pos, (size_t)((int)sizeof(body) - pos), "]}");
 	send_resp(cfd, "200 OK", "application/json", body, (size_t)pos);
+}
+
+static int try_app_root(const char *root, const char *rel, char *rfull, size_t rcap)
+{
+	char cand[PATH_MAX], rbase[PATH_MAX];
+	if (!realpath(root, rbase)) return 0;
+	snprintf(cand, sizeof(cand), "%s/%s", root, rel);
+	if (!realpath(cand, rfull)) return 0;
+	size_t bl = strlen(rbase);
+	if (strncmp(rfull, rbase, bl) != 0 || rfull[bl] != '/') return -1;
+	(void)rcap;
+	return 1;
 }
 
 void fs_handle_app_file(int cfd, const char *req, const char *rel)
 {
-	char cand[PATH_MAX], rbase[PATH_MAX], rfull[PATH_MAX];
+	char rfull[PATH_MAX];
+	int r;
 	if (!rel || !rel[0] || rel[0] == '/' || strstr(rel, "..")) {
 		send_json(cfd, "403 Forbidden", "{\"error\":\"denied\"}"); return;
 	}
-	if (!realpath("/mnt/apps", rbase)) {
-		send_json(cfd, "404 Not Found", "{\"error\":\"not_found\"}"); return;
-	}
-	snprintf(cand, sizeof(cand), "/mnt/apps/%s", rel);
-	if (!realpath(cand, rfull)) {
-		send_json(cfd, "404 Not Found", "{\"error\":\"not_found\"}"); return;
-	}
-	size_t bl = strlen(rbase);
-	if (strncmp(rfull, rbase, bl) != 0 || rfull[bl] != '/') {
-		send_json(cfd, "403 Forbidden", "{\"error\":\"denied\"}"); return;
-	}
-	fs_serve_static(cfd, req, rfull);
+	r = try_app_root("/mnt/apps", rel, rfull, sizeof(rfull));
+	if (r == -1) { send_json(cfd, "403 Forbidden", "{\"error\":\"denied\"}"); return; }
+	if (r == 1) { fs_serve_static(cfd, req, rfull); return; }
+	r = try_app_root("/www/apps", rel, rfull, sizeof(rfull));
+	if (r == -1) { send_json(cfd, "403 Forbidden", "{\"error\":\"denied\"}"); return; }
+	if (r == 1) { fs_serve_static(cfd, req, rfull); return; }
+	send_json(cfd, "404 Not Found", "{\"error\":\"not_found\"}");
 }

@@ -107,7 +107,7 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
   - `GET /api/events` — authenticated `SSE` stream (`id:`, `system.status`, `fs.changed`, `exec.done`, single-client `last-wins`).
   - `POST /api/exec?async=1` + `GET /api/exec/<job_id>` — non-blocking async jobs (4 slots, 15 s timeout, `waitpid()` reaping).
   - `POST /api/mcp` — proxies JSON-RPC 2.0 directly to on-device Rust `/runtimes/e171-mcp --mode line` (all **12 tools**: `e171_info`, `e171_list`, `proto_crc16`, `proto_encode`, `py_eval`, `java_run`, `dsp_fft`, `sh_run`, `tool_route`, `card_lookup`, `tool_gen`, `dsp_anomaly`), keeping the 4-tool C fallback if absent.
-  - `GET /api/apps` + `GET /apps/<id>/<file>` — read-only `microSD` app catalog (`/mnt/apps/<id>/manifest.json` with `id`, `title`, `entry`, optional `icon`, `description`; `realpath` symlink-escape guard). **Trust model (`#56`):** the UI loads SD apps in `<iframe sandbox="allow-scripts allow-same-origin">` so trusted owner-installed apps can call `/api/*` directly using the active session cookie; do **not** install untrusted third-party HTML apps into `/mnt/apps/` (same-origin scripts share the console's session). Sample app: `apps/hello/`; safe installer (requires `sudo` on `ozx1nano` to mount `LABEL=e171-root`): `sudo bash /home/ozand/.cache/e171-stage2/work/e171-net/install_sd_app.sh`.
+  - `GET /api/apps` + `GET /apps/<id>/<file>` — app catalog checking `microSD` `/mnt/apps/<id>/manifest.json` first and falling back to built-in pre-gzipped `/www/apps/<id>/` (`ai-chat`, `file-commander`, `terminal`). Putting an updated copy in `/mnt/apps/<id>/` overrides the built-in version **without rebuilding `zImage-net`**. `realpath` symlink-escape guard enforced on both roots. **Trust model (`#56`):** the UI loads apps in `<iframe sandbox="allow-scripts allow-same-origin">` so trusted owner-installed apps can call `/api/*` directly using the active session cookie; do **not** install untrusted third-party HTML apps into `/mnt/apps/` (same-origin scripts share the console's session). Safe installer (requires `sudo` on `ozx1nano` to mount `LABEL=e171-root`): `sudo bash /home/ozand/.cache/e171-stage2/work/e171-net/install_sd_app.sh apps/<id>`.
 - **AI Copilot (`#44`):** disabled by default, runs strictly **browser → user endpoint** (Ollama/LM Studio/OpenAI-compatible) with config kept in `localStorage` (`0 MiB` inference RAM on E171) and explicit user confirmation before sending prompts. Note: calling `http://127.0.0.1:...` from `https://...ts.net:8443` may trigger mixed-content/CORS blocks in browsers.
 
 ## Verified Live Results — v3 (`task-4936`, 2026-12-30, `3-3.3.2`)
@@ -130,3 +130,14 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - `[#44 PASS]` `/api/mcp`: **`12` tools** from on-device Rust `e171-mcp --mode line` + live `dsp_fft` (`PEAK_BIN=17`) + `proto_crc16`.
 - `[#45 PASS]` sample app `projects/e171-net/apps/hello/` + `install_sd_app.sh` ready (mounting `/dev/sdb` on `ozx1nano` needs one-time `sudo`).
 - `[#36/#37/#39/#40 PASS]` all prior checks green (`gzip` `2,421 B`, `304`, streaming `256 KiB` at `329.1 KiB/s`, async exec queued in `39 ms` + `SSE`, clean reboot → `12d1:1436`).
+
+## Verified Live Results — v5 Full Apps (`task-5237`, 2026-12-31, `3-3.3.2`)
+
+- `e171-httpd` v5: **`690K`** (`-Os -Wall -Wextra -Werror -static`), `zImage-net`: **`3.2M`** (`3,263,784 B`, includes pre-gzipped `/www/apps/{ai-chat,file-commander,terminal}/`; `/mnt/apps/<id>/` overrides without rebuilding).
+- `GET /api/apps`: **`200`** `['hello', 'terminal', 'file-commander', 'ai-chat']`.
+- `GET /apps/ai-chat/index.html`: **`200`**, `9,185 B` gzip (`28,133 B` raw, `3.06×`).
+- `GET /apps/file-commander/index.html`: **`200`**, `5,733 B` gzip (`16,773 B` raw, `2.93×`).
+- `GET /apps/terminal/index.html`: **`200`**, `4,796 B` gzip (`13,536 B` raw, `2.82×`).
+- `GET /apps/hello/index.html`: **`200`**, `1,533 B` straight off `microSD` (`/mnt/apps/hello/`).
+- Traversal `/apps/ai-chat/../../etc/passwd`: **`403`**.
+- Visual browser QA against `mock_server.py`: **`0` console errors**, all 3 apps verified cleanly.

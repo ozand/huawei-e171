@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Chat — Huawei E171 OS</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f17;--bg2:#0e131d;--panel:#131a26;--field:#0a0e16;--line:#1f2937;--line2:#2b384d;--text:#e6edf3;--muted:#8b98a9;--dim:#5b6675;--accent:#7c5cff;--accent2:#4ea1ff;--ok:#5ad19b;--warn:#ffb454;--err:#ff8a9c;--mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;background:radial-gradient(1200px 500px at 85% -10%,#17244266,transparent),var(--bg);color:var(--text);font:13.5px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+aside{width:220px;flex:none;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column}
+aside.closed{display:none}
+.side-h{padding:10px;border-bottom:1px solid var(--line);display:flex;gap:6px}
+.side-h button{flex:1;background:linear-gradient(135deg,#7c5cff28,#4ea1ff22);border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:6px 8px;cursor:pointer;font-weight:600;font-size:12px}
+.side-h button:hover{border-color:var(--accent2)}
+.chats{flex:1;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:3px}
+.chat-it{display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--muted);border:1px solid transparent}
+.chat-it:hover{background:#ffffff0a;color:var(--text)}
+.chat-it.act{background:#7c5cff22;border-color:#7c5cff66;color:var(--text)}
+.chat-it .tt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-it .dx{opacity:0;border:0;background:none;color:var(--muted);cursor:pointer;padding:0 3px;font-size:13px}
+.chat-it:hover .dx{opacity:.8}.chat-it .dx:hover{color:var(--err)}
+.side-f{padding:8px;border-top:1px solid var(--line);font-size:11px;color:var(--dim)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+header{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.mark{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:#0b0f17;font:700 11px var(--mono);background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 14px #7c5cff44}
+header .t{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+header .t b{font-size:13.5px}header .t span{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.sp{flex:1}.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}.dot.ok{background:var(--ok);box-shadow:0 0 8px #5ad19b88}.dot.err{background:var(--err)}
+.ibtn{border:1px solid var(--line2);background:#ffffff08;color:var(--muted);border-radius:7px;padding:4px 8px;cursor:pointer;font-size:12px}
+.ibtn:hover{color:var(--text);background:#ffffff14}.ibtn.on{border-color:var(--accent2);color:var(--text);background:#4ea1ff20}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.welcome{margin:auto;text-align:center;max-width:440px;color:var(--muted)}
+.welcome h2{color:var(--text);margin:6px 0;font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+.chips button{background:var(--panel);border:1px solid var(--line2);color:var(--text);border-radius:16px;padding:5px 11px;cursor:pointer;font-size:12px}
+.chips button:hover{border-color:var(--accent2)}
+.turn{display:flex;gap:10px;max-width:860px;width:100%;margin:0 auto;align-items:flex-start}
+.turn.me{flex-direction:row-reverse}
+.av{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font:700 11px var(--mono);flex:none}
+.me .av{background:#233554;color:#8cc0ff}.bot .av{background:linear-gradient(135deg,#7c5cff44,#4ea1ff44);color:#c7b8ff}
+.bubble{padding:9px 13px;border-radius:12px;max-width:82%;min-width:40px;word-break:break-word;border:1px solid var(--line)}
+.me .bubble{background:#1b2740;border-color:#2c4066;white-space:pre-wrap}
+.bot .bubble{background:var(--panel)}
+.err .bubble{background:#2a131a;border-color:#612433;color:var(--err)}
+.meta{font:10px var(--mono);color:var(--dim);margin-top:4px;display:flex;gap:8px}
+.cursor{display:inline-block;width:7px;height:14px;background:var(--accent2);vertical-align:-2px;margin-left:2px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}.md p{margin:6px 0}
+.md h1,.md h2,.md h3,.md h4{margin:11px 0 5px;line-height:1.25}.md h1{font-size:1.3em}.md h2{font-size:1.15em}.md h3{font-size:1.05em}
+.md ul,.md ol{margin:6px 0;padding-left:20px}.md li{margin:2px 0}.md a{color:var(--accent2)}
+.md code{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:1px 4px;font:12.5px var(--mono)}
+.md blockquote{margin:6px 0;padding:2px 0 2px 10px;border-left:3px solid var(--accent);color:var(--muted)}
+.md table{border-collapse:collapse;margin:8px 0;font-size:12.5px;display:block;overflow-x:auto}
+.md th,.md td{border:1px solid var(--line2);padding:4px 8px;text-align:left}.md thead th{background:#ffffff0d}
+.codewrap{margin:7px 0;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--field)}
+.codehdr{display:flex;justify-content:space-between;align-items:center;padding:4px 9px;background:#161e2e;font:11px var(--mono);color:var(--muted)}
+.codehdr button{border:1px solid var(--line2);background:#ffffff0a;color:var(--text);border-radius:5px;padding:1px 7px;cursor:pointer;font:10.5px var(--mono)}
+.codewrap pre{margin:0;padding:9px 11px;overflow:auto;font:12.5px/1.45 var(--mono)}
+
+.tool-card{margin:8px 0;background:#101929;border:1px solid #35507a;border-radius:10px;padding:9px 11px;font:12px var(--mono)}
+.tool-card.ok{border-color:#2a6b4f}.tool-card.deny{border-color:#612433;opacity:.75}
+.tool-card .th{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;color:#9cc9ff;font-weight:600}
+.tool-card pre{margin:5px 0;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:6px;overflow:auto;max-height:150px;font-size:11.5px;white-space:pre-wrap}
+.tool-card .tacts{display:flex;gap:6px;margin-top:6px}
+.tool-card .tacts button{border:1px solid var(--line2);border-radius:6px;padding:4px 10px;cursor:pointer;font:600 11.5px var(--mono)}
+.btn-ok{background:#1d5e43;color:#d6ffec;border-color:#2d8a63!important}.btn-no{background:#3b1a23;color:#ffb4c0;border-color:#6e2c3c!important}
+.drawer{position:absolute;top:46px;right:12px;width:320px;max-width:calc(100vw - 24px);max-height:calc(100% - 62px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:11px;padding:13px;box-shadow:0 16px 40px #000b;display:none;z-index:10}
+.drawer.open{display:block}.drawer h4{margin:0 0 8px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.fld{margin:8px 0}.fld label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+.fld input,.fld select,.fld textarea{width:100%;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:6px 8px;font:12px var(--mono);outline:none}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--accent2)}
+.warn{background:#3a2b10;border:1px solid #8a641b;color:var(--warn);border-radius:7px;padding:6px 8px;font-size:11px;margin:6px 0}
+.rowb{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}.rowb button{flex:1;min-width:60px;border:1px solid var(--line2);background:#ffffff0d;color:var(--text);border-radius:7px;padding:5px;cursor:pointer;font:11px var(--mono)}
+.rowb button:hover{border-color:var(--accent2)}
+.comp{padding:10px 14px;background:var(--bg2);border-top:1px solid var(--line)}
+.comp-box{max-width:860px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--field);border:1px solid var(--line2);border-radius:11px;padding:7px 9px}
+.comp-box:focus-within{border-color:var(--accent2)}
+#q{flex:1;background:transparent;border:0;color:var(--text);resize:none;outline:none;font:13.5px/1.4 system-ui,sans-serif;max-height:130px;min-height:24px}
+.send{border:0;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0b0f17;font-weight:700;padding:6px 13px;cursor:pointer;font-size:12.5px}
+.send.stop{background:#e2576b;color:#fff}.send:disabled{opacity:.45;cursor:default}
+.comp-bar{max-width:860px;margin:5px auto 0;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}
+.comp-bar select{background:var(--field);border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:2px 6px;font:11px var(--mono);max-width:210px}
+.tools-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.tbadge{background:#182438;border:1px solid var(--line2);border-radius:5px;padding:2px 6px;font:10.5px var(--mono);color:#9cc9ff;cursor:pointer}
+.tbadge:hover{border-color:var(--accent2)}
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="side-h"><button onclick="newChat()">+ New chat</button></div>
+  <div class="chats" id="chats"></div>
+  <div class="side-f">Saved in browser <code>localStorage</code>. Zero RAM on E171 for LLM.</div>
+</aside>
+<div class="main">
+  <header>
+    <button class="ibtn" title="Toggle sidebar" onclick="document.getElementById('side').classList.toggle('closed')">☰</button>
+    <div class="mark">AI</div>
+    <div class="t"><b>AI Chat</b><span id="sub">Configure endpoint in ⚙</span></div>
+    <div class="sp"></div>
+    <button class="ibtn on" id="mcp-tog" title="Toggle 12-tool E171 MCP" onclick="toggleMcp()">MCP: <span id="mcp-cnt">0</span></button>
+    <button class="ibtn" title="Export Markdown" onclick="exportMd()">⬇ .md</button>
+    <div class="dot" id="dot" title="Endpoint status"></div>
+    <button class="ibtn" title="Settings" onclick="togglePanel('settings')">⚙</button>
+  </header>
+  <div class="drawer" id="settings">
+    <h4>Connection (Browser → LLM)</h4>
+    <div class="warn" id="mc-warn" style="display:none">Mixed content: HTTPS page calling HTTP endpoint may be blocked by browser.</div>
+    <div class="fld"><label>Presets</label><div class="rowb">
+      <button onclick="setPreset('ollama')">Ollama</button>
+      <button onclick="setPreset('lmstudio')">LM Studio</button>
+      <button onclick="setPreset('groq')">Groq</button>
+      <button onclick="setPreset('openai')">OpenAI</button>
+    </div></div>
+    <div class="fld"><label>Base URL (OpenAI-compatible)</label><input id="base" placeholder="http://127.0.0.1:11434/v1" oninput="saveCfg()"></div>
+    <div class="fld"><label>API key (stays in browser only)</label><input id="key" type="password" placeholder="optional for Ollama/LM Studio" oninput="saveCfg()"></div>
+    <div class="fld"><label>Model</label><div class="rowb"><input id="model-in" style="flex:2" placeholder="qwen2.5:7b" oninput="saveCfg()"><button style="flex:1" onclick="fetchModels()">↻ List</button></div></div>
+    <div class="fld"><label>System prompt</label><textarea id="sysp" rows="2" oninput="saveCfg()"></textarea></div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)"><input id="stream-cb" type="checkbox" checked onchange="saveCfg()"> Stream tokens (SSE)</label>
+    <h4 style="margin-top:12px">E171 MCP Tools (/api/mcp)</h4>
+    <div class="tools-list" id="tools-box"><span class="mut">Loading…</span></div>
+  </div>
+  <div id="log"></div>
+  <div class="comp">
+    <div class="comp-box">
+      <textarea id="q" rows="1" placeholder="Ask anything… (Shift+Enter newline, Enter send)" onkeydown="onQKey(event)" oninput="autoGrow(this)"></textarea>
+      <button class="send" id="send-btn" onclick="onSend()">Send</button>
+    </div>
+    <div class="comp-bar">
+      <select id="model-sel" onchange="onModelSel()"></select>
+      <span id="status-txt">Ready</span>
+      <span class="sp"></span>
+      <span>Every MCP call requires your approval</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const LS_CFG = 'e171_chat_cfg_v1', LS_CHATS = 'e171_chat_hist_v1';
+const PRESETS = {
+  ollama: { base: 'http://127.0.0.1:11434/v1', model: 'qwen2.5:7b' },
+  lmstudio: { base: 'http://127.0.0.1:1234/v1', model: 'local-model' },
+  groq: { base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
+  openai: { base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' }
+};
+let cfg = { base: 'http://127.0.0.1:11434/v1', key: '', model: '', sys: 'You are a helpful assistant connected to a Huawei E171 Linux 6.1.119 ARMv5TE device.', stream: true, mcp: true, models: [] };
+let chats = [], curId = '', mcpTools = [], abortCtl = null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function inlineMd(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function renderMd(src) {
+  const parts = String(src || '').split(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g);
+  let out = '';
+  for (let i = 0; i < parts.length; i += 3) {
+    const txt = parts[i] || '';
+    const lines = txt.split('\n');
+    let inUl = false, inOl = false, inTbl = false;
+    const closeAll = () => { if (inUl) { out += '</ul>'; inUl = false; } if (inOl) { out += '</ol>'; inOl = false; } if (inTbl) { out += '</tbody></table>'; inTbl = false; } };
+    for (let j = 0; j < lines.length; j++) {
+      const l = lines[j];
+      if (!l.trim()) { closeAll(); continue; }
+      const hm = l.match(/^(#{1,4})\s+(.+)/);
+      if (hm) { closeAll(); out += `<h${hm[1].length}>${inlineMd(hm[2])}</h${hm[1].length}>`; continue; }
+      if (/^---+$/.test(l.trim())) { closeAll(); out += '<hr>'; continue; }
+      if (/^>\s?/.test(l)) { closeAll(); out += `<blockquote>${inlineMd(l.replace(/^>\s?/, ''))}</blockquote>`; continue; }
+      if (/^\|.+\|$/.test(l.trim())) {
+        if (/^\|[\s|:-]+\|$/.test(l.trim())) continue;
+        const cells = l.trim().slice(1, -1).split('|').map(c => c.trim());
+        if (!inTbl) { closeAll(); out += '<table><thead><tr>' + cells.map(c => `<th>${inlineMd(c)}</th>`).join('') + '</tr></thead><tbody>'; inTbl = true; }
+        else out += '<tr>' + cells.map(c => `<td>${inlineMd(c)}</td>`).join('') + '</tr>';
+        continue;
+      }
+      const ulm = l.match(/^[-*]\s+(.+)/);
+      if (ulm) { if (!inUl) { closeAll(); out += '<ul>'; inUl = true; } out += `<li>${inlineMd(ulm[1])}</li>`; continue; }
+      const olm = l.match(/^\d+\.\s+(.+)/);
+      if (olm) { if (!inOl) { closeAll(); out += '<ol>'; inOl = true; } out += `<li>${inlineMd(olm[1])}</li>`; continue; }
+      closeAll(); out += `<p>${inlineMd(l)}</p>`;
+    }
+    closeAll();
+    if (i + 2 < parts.length) {
+      const lang = esc(parts[i + 1] || 'code'), code = parts[i + 2] || '';
+      out += `<div class="codewrap"><div class="codehdr"><span>${lang}</span><button onclick="copyCode(this)">Copy</button></div><pre><code>${esc(code.replace(/\n$/, ''))}</code></pre></div>`;
+    }
+  }
+  return out;
+}
+function copyCode(btn) {
+  const c = btn.closest('.codewrap').querySelector('code').textContent;
+  navigator.clipboard.writeText(c).then(() => { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200); }).catch(() => {});
+}
+function autoGrow(el) { el.style.height = 'auto'; el.style.height = Math.min(130, el.scrollHeight) + 'px'; }
+function togglePanel(id) { $(id).classList.toggle('open'); }
+function saveCfg() {
+  cfg.base = $('base').value.trim().replace(/\/+$/, '');
+  cfg.key = $('key').value.trim();
+  cfg.model = $('model-in').value.trim();
+  cfg.sys = $('sysp').value;
+  cfg.stream = $('stream-cb').checked;
+  try { localStorage.setItem(LS_CFG, JSON.stringify(cfg)); } catch {}
+  $('mc-warn').style.display = (location.protocol === 'https:' && cfg.base.startsWith('http://')) ? 'block' : 'none';
+  $('sub').textContent = `${cfg.model || 'no model'} · ${cfg.base.replace(/^https?:\/\//, '')}`;
+  syncModelSel();
+}
+function setPreset(k) { const p = PRESETS[k]; if (!p) return; $('base').value = p.base; $('model-in').value = p.model; saveCfg(); fetchModels(); }
+function syncModelSel() {
+  const sel = $('model-sel'); sel.innerHTML = '';
+  const list = Array.from(new Set([cfg.model, ...(cfg.models || [])].filter(Boolean)));
+  if (!list.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'Set model in ⚙'; sel.appendChild(o); return; }
+  list.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; if (m === cfg.model) o.selected = true; sel.appendChild(o); });
+}
+function onModelSel() { $('model-in').value = $('model-sel').value; saveCfg(); }
+async function fetchModels() {
+  if (!cfg.base) return;
+  $('status-txt').textContent = 'Fetching models…';
+  try {
+    const hdr = {}; if (cfg.key) hdr.Authorization = 'Bearer ' + cfg.key;
+    const r = await fetch(cfg.base + '/models', { headers: hdr });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    cfg.models = (j.data || j.models || []).map(x => x.id || x.name).filter(Boolean).slice(0, 40);
+    if (!cfg.model && cfg.models.length) { cfg.model = cfg.models[0]; $('model-in').value = cfg.model; }
+    $('dot').className = 'dot ok'; $('status-txt').textContent = `${cfg.models.length} models`;
+    saveCfg();
+  } catch (e) { $('dot').className = 'dot err'; $('status-txt').textContent = 'Models err: ' + e.message; }
+}
+
+function saveChats() { try { localStorage.setItem(LS_CHATS, JSON.stringify(chats.slice(0, 30))); } catch {} }
+function curChat() { return chats.find(c => c.id === curId) || null; }
+function newChat() {
+  const c = { id: 'c' + Date.now(), title: 'New chat', msgs: [] };
+  chats.unshift(c); curId = c.id; saveChats(); renderSide(); renderLog(); $('q').focus();
+}
+function delChat(id, ev) {
+  ev.stopPropagation();
+  chats = chats.filter(c => c.id !== id);
+  if (curId === id) curId = chats[0] ? chats[0].id : '';
+  if (!chats.length) return newChat();
+  saveChats(); renderSide(); renderLog();
+}
+function renderSide() {
+  const box = $('chats'); box.innerHTML = '';
+  chats.forEach(c => {
+    const d = document.createElement('div'); d.className = 'chat-it' + (c.id === curId ? ' act' : '');
+    d.onclick = () => { curId = c.id; renderSide(); renderLog(); };
+    d.innerHTML = `<span class="tt">${esc(c.title)}</span><button class="dx" title="Delete">×</button>`;
+    d.querySelector('.dx').onclick = e => delChat(c.id, e);
+    box.appendChild(d);
+  });
+}
+function renderLog() {
+  const box = $('log'), c = curChat(); box.innerHTML = '';
+  if (!c || !c.msgs.length) {
+    box.innerHTML = `<div class="welcome"><div class="mark" style="margin:0 auto;width:36px;height:36px;font-size:15px">AI</div><h2>Huawei E171 AI Chat</h2><p>Streaming Markdown chat connected to your own LLM endpoint (Ollama, LM Studio, Groq, OpenAI) with optional <b>12-tool E171 MCP</b> execution and approval cards.</p><div class="chips"><button onclick="askChip('Check E171 status using MCP e171_info')">Check E171 status</button><button onclick="askChip('Run ARMv5TE DSP FFT benchmark via MCP dsp_fft')">Run DSP FFT</button><button onclick="askChip('List files on E171 using MCP e171_list')">List E171 files</button><button onclick="askChip('Explain how to run MicroPython on E171')">MicroPython tips</button></div></div>`;
+    return;
+  }
+  c.msgs.forEach((m, idx) => {
+    if (m.role === 'tool_req') return box.appendChild(makeToolCard(m, idx));
+    const t = document.createElement('div');
+    t.className = 'turn ' + (m.role === 'user' ? 'me' : m.role === 'err' ? 'err' : 'bot');
+    const av = m.role === 'user' ? 'U' : m.role === 'err' ? '!' : 'AI';
+    const bHtml = m.role === 'assistant' ? `<div class="md">${renderMd(m.content)}${m.streaming ? '<span class="cursor"></span>' : ''}</div>` : esc(m.content);
+    t.innerHTML = `<div class="av">${av}</div><div class="bubble">${bHtml}<div class="meta"><span>${esc(m.ts || '')}</span>${m.meta ? `<span>${esc(m.meta)}</span>` : ''}</div></div>`;
+    box.appendChild(t);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+function makeToolCard(m, idx) {
+  const el = document.createElement('div');
+  el.className = 'turn bot';
+  const cls = m.state === 'done' ? 'ok' : m.state === 'denied' ? 'deny' : '';
+  const acts = m.state === 'pending'
+    ? `<div class="tacts"><button class="btn-ok" onclick="approveTool(${idx},true)">Approve &amp; Run</button><button class="btn-no" onclick="approveTool(${idx},false)">Deny</button></div>`
+    : '';
+  const res = m.result ? `<pre>${esc(m.result)}</pre>` : '';
+  el.innerHTML = `<div class="av">⚙</div><div class="tool-card ${cls}" style="max-width:82%;flex:1"><div class="th"><span>MCP tool: ${esc(m.tool)}</span><span>${esc(m.state)}</span></div><pre>${esc(JSON.stringify(m.args || {}, null, 2))}</pre>${res}${acts}</div>`;
+  return el;
+}
+function askChip(txt) { $('q').value = txt; onSend(); }
+function onQKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); } }
+function toggleMcp() { cfg.mcp = !cfg.mcp; $('mcp-tog').classList.toggle('on', cfg.mcp); saveCfg(); }
+async function loadMcp() {
+  try {
+    const r = await fetch('/api/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+    if (!r.ok) return;
+    const j = await r.json();
+    mcpTools = (j.result && j.result.tools) || [];
+    $('mcp-cnt').textContent = String(mcpTools.length);
+    const box = $('tools-box'); box.innerHTML = '';
+    mcpTools.forEach(t => {
+      const b = document.createElement('span'); b.className = 'tbadge'; b.textContent = t.name; b.title = t.description || '';
+      b.onclick = () => { $('q').value = `Call MCP tool ${t.name} with {}`; $('q').focus(); };
+      box.appendChild(b);
+    });
+  } catch {}
+}
+function exportMd() {
+  const c = curChat(); if (!c) return;
+  const md = `# ${c.title}\n\n` + c.msgs.map(m => `### ${m.role}\n\n${m.content || (m.tool ? `Tool ${m.tool}: ${m.result || m.state}` : '')}\n`).join('\n');
+  const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+  const a = document.createElement('a'); a.href = url; a.download = (c.title.replace(/[^a-z0-9_-]+/gi, '_') || 'chat') + '.md'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function setBusy(busy) {
+  const b = $('send-btn');
+  if (busy) { b.textContent = 'Stop'; b.classList.add('stop'); }
+  else { b.textContent = 'Send'; b.classList.remove('stop'); }
+}
+async function onSend() {
+  if (abortCtl) { abortCtl.abort(); return; }
+  const txt = $('q').value.trim(); if (!txt) return;
+  if (!cfg.base || !cfg.model) { togglePanel('settings'); $('status-txt').textContent = 'Set endpoint & model first'; return; }
+  const c = curChat(); if (!c) return;
+  if (!c.msgs.length) c.title = txt.slice(0, 32);
+  c.msgs.push({ role: 'user', content: txt, ts: new Date().toLocaleTimeString() });
+  $('q').value = ''; autoGrow($('q')); saveChats(); renderSide(); renderLog();
+  await runCompletion(c);
+}
+async function runCompletion(c) {
+  const sysParts = [cfg.sys];
+  if (cfg.mcp && mcpTools.length) {
+    sysParts.push('You can invoke E171 hardware tools via MCP. To call a tool, respond ONLY with JSON: {"mcp_tool":"<name>","arguments":{...}}. Available tools: ' + mcpTools.map(t => `${t.name} (${t.description || ''})`).join('; '));
+  }
+  const messages = [{ role: 'system', content: sysParts.join('\n') }];
+  c.msgs.forEach(m => {
+    if (m.role === 'user' || m.role === 'assistant') messages.push({ role: m.role, content: m.content });
+    else if (m.role === 'tool_req' && m.state === 'done') messages.push({ role: 'user', content: `[MCP ${m.tool} result]\n${m.result}` });
+  });
+  const botMsg = { role: 'assistant', content: '', streaming: true, ts: new Date().toLocaleTimeString() };
+  c.msgs.push(botMsg); renderLog();
+  abortCtl = new AbortController(); setBusy(true); $('status-txt').textContent = 'Thinking…';
+  const t0 = performance.now();
+  try {
+    const hdr = { 'Content-Type': 'application/json' }; if (cfg.key) hdr.Authorization = 'Bearer ' + cfg.key;
+    const r = await fetch(cfg.base + '/chat/completions', {
+      method: 'POST', headers: hdr, signal: abortCtl.signal,
+      body: JSON.stringify({ model: cfg.model, messages, stream: !!cfg.stream })
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const ct = r.headers.get('content-type') || '';
+    if (cfg.stream && ct.includes('text/event-stream') && r.body) {
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+      while (true) {
+        const { value, done } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n'); buf = lines.pop() || '';
+        for (const ln of lines) {
+          if (!ln.startsWith('data:')) continue;
+          const payload = ln.slice(5).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const j = JSON.parse(payload);
+            const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+            if (delta) { botMsg.content += delta; renderLog(); }
+          } catch {}
+        }
+      }
+    } else {
+      const j = await r.json();
+      botMsg.content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || JSON.stringify(j);
+    }
+    botMsg.streaming = false; botMsg.meta = `${Math.round(performance.now() - t0)} ms`;
+    $('dot').className = 'dot ok'; $('status-txt').textContent = 'Ready';
+    // Detect inline MCP tool request JSON
+    const trimmed = botMsg.content.trim().replace(/^```json\s*|\s*```$/g, '').trim();
+    if (cfg.mcp && trimmed.startsWith('{') && trimmed.includes('"mcp_tool"')) {
+      try {
+        const tc = JSON.parse(trimmed);
+        if (tc.mcp_tool) {
+          c.msgs.pop();
+          c.msgs.push({ role: 'tool_req', tool: tc.mcp_tool, args: tc.arguments || {}, state: 'pending' });
+          $('status-txt').textContent = 'Waiting approval for ' + tc.mcp_tool;
+        }
+      } catch {}
+    }
+  } catch (e) {
+    botMsg.streaming = false;
+    if (e.name === 'AbortError') { botMsg.meta = 'stopped'; $('status-txt').textContent = 'Stopped'; }
+    else { botMsg.role = 'err'; botMsg.content = e.message; $('dot').className = 'dot err'; $('status-txt').textContent = 'Error'; }
+  } finally {
+    abortCtl = null; setBusy(false); saveChats(); renderLog();
+  }
+}
+async function approveTool(idx, yes) {
+  const c = curChat(); if (!c) return;
+  const m = c.msgs[idx]; if (!m || m.role !== 'tool_req') return;
+  if (!yes) { m.state = 'denied'; saveChats(); renderLog(); $('status-txt').textContent = 'Tool denied'; return; }
+  m.state = 'running'; renderLog();
+  try {
+    const r = await fetch('/api/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: Date.now() % 10000, method: 'tools/call', params: { name: m.tool, arguments: m.args || {} } }) });
+    const j = await r.json();
+    m.state = 'done'; m.result = JSON.stringify(j.result || j.error || j, null, 2);
+    saveChats(); renderLog();
+    await runCompletion(c);
+  } catch (e) { m.state = 'done'; m.result = 'Error: ' + e.message; saveChats(); renderLog(); }
+}
+(function boot() {
+  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem(LS_CFG) || '{}')); } catch {}
+  try { chats = JSON.parse(localStorage.getItem(LS_CHATS) || '[]'); } catch {}
+  $('base').value = cfg.base; $('key').value = cfg.key; $('model-in').value = cfg.model;
+  $('sysp').value = cfg.sys; $('stream-cb').checked = !!cfg.stream;
+  $('mcp-tog').classList.toggle('on', !!cfg.mcp);
+  saveCfg();
+  if (!chats.length) newChat(); else { curId = chats[0].id; renderSide(); renderLog(); }
+  loadMcp();
+})();
+</script>
+</body>
+</html>

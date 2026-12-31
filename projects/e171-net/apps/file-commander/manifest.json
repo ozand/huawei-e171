@@ -1,0 +1,7 @@
+{
+  "id": "file-commander",
+  "title": "File Commander",
+  "entry": "index.html",
+  "icon": "📂",
+  "description": "Explorer-style file manager with folder tree, grid/list view, streaming drag-and-drop upload, context menu, and /tmp code editor"
+}

@@ -57,6 +57,27 @@ file /www/$f.gz $WWW_STAGE/$f.gz 0644 0 0
 "
     fi
 done
+# Pre-gzip built-in apps into /www/apps/<id>/ (/mnt/apps/<id>/ overrides at runtime)
+if test -d "$NETD/apps"; then
+    WWW_LIST+="dir /www/apps 0755 0 0
+"
+    for adir in "$NETD/apps"/*; do
+        test -d "$adir" || continue
+        aid=$(basename "$adir")
+        mkdir -p "$WWW_STAGE/apps/$aid"
+        WWW_LIST+="dir /www/apps/$aid 0755 0 0
+"
+        for af in "$adir"/*; do
+            test -f "$af" || continue
+            an=$(basename "$af")
+            cp "$af" "$WWW_STAGE/apps/$aid/$an"
+            gzip -9 -k -f "$WWW_STAGE/apps/$aid/$an"
+            WWW_LIST+="file /www/apps/$aid/$an $WWW_STAGE/apps/$aid/$an 0644 0 0
+file /www/apps/$aid/$an.gz $WWW_STAGE/apps/$aid/$an.gz 0644 0 0
+"
+        done
+    done
+fi
 ls -lh "$WWW_STAGE"
 
 cat > "$OUT/initramfs_net.list" <<EOF

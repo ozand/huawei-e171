@@ -1,0 +1,7 @@
+{
+  "id": "terminal",
+  "title": "Terminal",
+  "entry": "index.html",
+  "icon": "💻",
+  "description": "Multi-tab terminal with ghost completion, Ctrl+R search, async jobs, quick runtimes drawer, and :mcp command runner"
+}

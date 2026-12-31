@@ -1,0 +1,7 @@
+{
+  "id": "ai-chat",
+  "title": "AI Chat",
+  "entry": "index.html",
+  "icon": "🤖",
+  "description": "Streaming Markdown AI chat with multi-session history, provider presets, and 12-tool E171 MCP approval cards"
+}
