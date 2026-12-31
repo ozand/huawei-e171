@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "updated": "2026-12-31",
   "models": [
     { "id": "SmolLM2-360M-Instruct-q4f16_1-MLC", "name": "SmolLM2 360M Instruct", "category": "text", "engine": "webllm", "device": "WebGPU", "size_mb": 250, "quant": "q4f16", "lang": ["en"], "desc": "Ultra-fast tiny instruct model for quick summaries and tests." },
@@ -8,14 +8,22 @@
     { "id": "Llama-3.2-1B-Instruct-q4f16_1-MLC", "name": "Llama 3.2 1B Instruct", "category": "text", "engine": "webllm", "device": "WebGPU", "size_mb": 720, "quant": "q4f16", "lang": ["en"], "desc": "Solid 1B general assistant running 100% locally in WebGPU." },
     { "id": "Qwen3-1.7B-q4f16_1-MLC", "name": "Qwen3 1.7B", "category": "text", "engine": "webllm", "device": "WebGPU", "size_mb": 1150, "quant": "q4f16", "lang": ["en", "ru", "zh"], "desc": "Strongest small multilingual local LLM for discrete/modern iGPU." },
 
-    { "id": "onnx-community/gliner_small-v2.1", "name": "GLiNER Small v2.1 (NER)", "category": "classifier", "engine": "transformers", "task": "token-classification", "device": "WASM/WebGPU", "size_mb": 170, "quant": "fp32/int8", "lang": ["en"], "desc": "GLiNER-style zero-shot entity extractor (custom labels at runtime)." },
-    { "id": "onnx-community/gliner_multi-v2.1", "name": "GLiNER Multi v2.1 (RU/EN)", "category": "classifier", "engine": "transformers", "task": "token-classification", "device": "WASM/WebGPU", "size_mb": 310, "quant": "int8", "lang": ["ru", "en", "multi"], "desc": "Multilingual GLiNER-family entity extraction (RU/EN/EU)." },
+    { "id": "onnx-community/gliner_small-v2.1", "name": "GLiNER Small v2.1 (NER)", "category": "classifier", "engine": "gliner", "onnx_file": "onnx/model_quantized.onnx", "device": "WebGPU/WASM", "size_mb": 170, "quant": "int8", "lang": ["en"], "desc": "GLiNER zero-shot entity extractor via dedicated gliner.js + ORT Web." },
+    { "id": "onnx-community/gliner_multi-v2.1", "name": "GLiNER Multi v2.1 (RU/EN)", "category": "classifier", "engine": "gliner", "onnx_file": "onnx/model_quantized.onnx", "device": "WebGPU/WASM", "size_mb": 260, "quant": "int8", "lang": ["ru", "en", "multi"], "desc": "Multilingual GLiNER entity extraction (RU/EN/EU) via gliner.js." },
+    { "id": "Xenova/distilbert-base-multilingual-cased-ner-hrl", "name": "DistilBERT Multi NER", "category": "classifier", "engine": "transformers", "task": "token-classification", "device": "WASM/WebGPU", "size_mb": 135, "quant": "int8", "lang": ["ru", "en", "multi"], "desc": "Classic BIO token-classification NER (PER/ORG/LOC) in Transformers.js." },
     { "id": "Xenova/mobilebert-uncased-mnli", "name": "MobileBERT Zero-Shot", "category": "classifier", "engine": "transformers", "task": "zero-shot-classification", "device": "WASM", "size_mb": 100, "quant": "int8", "lang": ["en"], "desc": "Fast zero-shot intent/topic classifier for arbitrary labels." },
     { "id": "Xenova/multilingual-e5-small", "name": "Multilingual E5 Small", "category": "classifier", "engine": "transformers", "task": "feature-extraction", "device": "WASM/WebGPU", "size_mb": 120, "quant": "int8", "lang": ["ru", "en", "multi"], "desc": "Compact semantic embeddings for RU/EN retrieval & similarity." },
 
     { "id": "Xenova/vit-gpt2-image-captioning", "name": "ViT-GPT2 Captioning", "category": "vision", "engine": "transformers", "task": "image-to-text", "device": "WASM/WebGPU", "size_mb": 260, "quant": "int8", "lang": ["en"], "desc": "Generates concise captions for uploaded photos or diagrams." },
-    { "id": "Xenova/yolos-tiny", "name": "YOLOS Tiny Detector", "category": "vision", "engine": "transformers", "task": "object-detection", "device": "WASM/WebGPU", "size_mb": 26, "quant": "int8", "lang": ["en"], "desc": "Tiny fast object detector returning bounding boxes and scores." },
-    { "id": "onnx-community/Florence-2-base-ft", "name": "Florence-2 Base (VLM)", "category": "vision", "engine": "transformers", "task": "image-to-text", "device": "WebGPU", "size_mb": 390, "quant": "q4", "lang": ["en"], "desc": "Compact multimodal vision-language model (OCR, caption, OD)." },
+    { "id": "Xenova/yolos-tiny", "name": "YOLOS Tiny Detector", "category": "vision", "engine": "transformers", "task": "object-detection", "device": "WASM/WebGPU", "size_mb": 26, "quant": "int8", "lang": ["en"], "desc": "Tiny fast object detector returning bounding boxes & canvas overlay." },
+    { "id": "onnx-community/Florence-2-base-ft", "name": "Florence-2 Base (VLM)", "category": "vision", "engine": "florence2", "device": "WebGPU", "size_mb": 390, "quant": "fp16/q4", "lang": ["en"], "desc": "Multimodal VLM (caption, detailed caption, OCR, OD) via AutoProcessor." },
+
+    { "id": "tesseract-rus-eng", "name": "Tesseract OCR v5 (RU+EN)", "category": "doc", "engine": "tesseract", "langs": "rus+eng", "device": "WASM", "size_mb": 18, "quant": "lstm", "lang": ["ru", "en"], "desc": "Full-page Russian + English OCR right in browser WASM (tesseract.js)." },
+    { "id": "Xenova/trocr-small-printed", "name": "TrOCR Small Printed", "category": "doc", "engine": "transformers", "task": "image-to-text", "device": "WASM/WebGPU", "size_mb": 65, "quant": "int8", "lang": ["en"], "desc": "Transformer OCR for cropped single lines of printed text." },
+    { "id": "Xenova/trocr-small-handwritten", "name": "TrOCR Small Handwritten", "category": "doc", "engine": "transformers", "task": "image-to-text", "device": "WASM/WebGPU", "size_mb": 65, "quant": "int8", "lang": ["en"], "desc": "Transformer OCR for cropped single lines of handwritten text." },
+    { "id": "Xenova/table-transformer-detection", "name": "Table Transformer Detect", "category": "doc", "engine": "transformers", "task": "object-detection", "device": "WASM/WebGPU", "size_mb": 115, "quant": "int8", "lang": ["any"], "desc": "Detects table bounding boxes in scans, invoices, and PDF pages." },
+    { "id": "Xenova/table-transformer-structure-recognition", "name": "Table Structure Recognizer", "category": "doc", "engine": "transformers", "task": "object-detection", "device": "WASM/WebGPU", "size_mb": 115, "quant": "int8", "lang": ["any"], "desc": "Recognizes table rows, columns, headers, and spanning cells." },
+    { "id": "Xenova/donut-base-finetuned-docvqa", "name": "Donut DocVQA (OCR-free)", "category": "doc", "engine": "transformers", "task": "document-question-answering", "device": "WASM/WebGPU", "size_mb": 220, "quant": "int8", "lang": ["en"], "desc": "Answers questions directly from invoice/form images without OCR." },
 
     { "id": "Xenova/whisper-tiny", "name": "Whisper Tiny (Multi STT)", "category": "stt", "engine": "transformers", "task": "automatic-speech-recognition", "device": "WASM/WebGPU", "size_mb": 75, "quant": "q8", "lang": ["ru", "en", "multi"], "desc": "Fast multilingual speech-to-text from mic or uploaded audio." },
     { "id": "onnx-community/whisper-tiny.en", "name": "Whisper Tiny EN (Fast)", "category": "stt", "engine": "transformers", "task": "automatic-speech-recognition", "device": "WASM/WebGPU", "size_mb": 45, "quant": "q8", "lang": ["en"], "desc": "Smallest English ASR model for instant browser transcription." },
@@ -23,6 +31,6 @@
 
     { "id": "Xenova/mms-tts-rus", "name": "MMS-TTS Russian", "category": "tts", "engine": "transformers", "task": "text-to-speech", "device": "WASM", "size_mb": 38, "quant": "fp32", "lang": ["ru"], "desc": "Compact offline Russian neural speech synthesis in the browser." },
     { "id": "Xenova/mms-tts-eng", "name": "MMS-TTS English", "category": "tts", "engine": "transformers", "task": "text-to-speech", "device": "WASM", "size_mb": 38, "quant": "fp32", "lang": ["en"], "desc": "Compact offline English neural speech synthesis in the browser." },
-    { "id": "onnx-community/Kokoro-82M-v1.0-ONNX", "name": "Kokoro 82M TTS", "category": "tts", "engine": "transformers", "task": "text-to-speech", "device": "WebGPU/WASM", "size_mb": 92, "quant": "q8", "lang": ["en"], "desc": "High-quality lightweight open neural TTS (82M params)." }
+    { "id": "onnx-community/Kokoro-82M-v1.0-ONNX", "name": "Kokoro 82M TTS", "category": "tts", "engine": "kokoro", "device": "WebGPU/WASM", "size_mb": 92, "quant": "q8", "lang": ["en"], "desc": "High-quality neural TTS with multi-voice selector via kokoro-js." }
   ]
 }

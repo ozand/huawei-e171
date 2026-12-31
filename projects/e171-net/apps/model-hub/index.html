@@ -28,7 +28,7 @@ button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disab
 .card:hover{border-color:var(--line2)}.card.loaded{border-color:#2c7a52;box-shadow:0 0 0 1px #2c7a5244}
 .ch{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
 .ch b{font-size:13.5px}.cat{font:10px var(--mono);text-transform:uppercase;padding:2px 6px;border-radius:5px;letter-spacing:.04em}
-.cat.text{background:#312e81;color:#c7d2fe}.cat.classifier{background:#164e63;color:#a5f3fc}.cat.vision{background:#581c87;color:#e9d5ff}.cat.stt{background:#14532d;color:#bbf7d0}.cat.tts{background:#7c2d12;color:#fed7aa}
+.cat.text{background:#312e81;color:#c7d2fe}.cat.classifier{background:#164e63;color:#a5f3fc}.cat.vision{background:#581c87;color:#e9d5ff}.cat.doc{background:#713f12;color:#fef08a}.cat.stt{background:#14532d;color:#bbf7d0}.cat.tts{background:#7c2d12;color:#fed7aa}
 .meta{display:flex;gap:5px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted)}
 .tag{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .desc{color:var(--muted);font-size:12px;flex:1}
@@ -46,7 +46,7 @@ pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:
 .chips{display:flex;flex-wrap:wrap;gap:5px}.chip{background:#192942;border:1px solid #2e4c78;border-radius:6px;padding:2px 7px;font:11.5px var(--mono);color:#bae6fd}
 .modal{display:none;position:fixed;inset:0;background:#000a;z-index:50;align-items:center;justify-content:center}
 .modal.on{display:flex}.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:15px;width:440px;max-width:92vw;max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
-img.prev{max-width:100%;max-height:170px;border-radius:7px;border:1px solid var(--line);object-fit:contain;background:#000}
+img.prev,canvas.prev{max-width:100%;max-height:240px;border-radius:7px;border:1px solid var(--line);object-fit:contain;background:#000}
 audio{width:100%}
 </style>
 </head>
@@ -66,6 +66,7 @@ audio{width:100%}
   <button class="tab" data-cat="text" onclick="setCat('text')">Text / LLM</button>
   <button class="tab" data-cat="classifier" onclick="setCat('classifier')">Classifiers / GLiNER</button>
   <button class="tab" data-cat="vision" onclick="setCat('vision')">Vision / VLM</button>
+  <button class="tab" data-cat="doc" onclick="setCat('doc')">OCR &amp; Tables</button>
   <button class="tab" data-cat="stt" onclick="setCat('stt')">Audio → Text (STT)</button>
   <button class="tab" data-cat="tts" onclick="setCat('tts')">Text → Audio (TTS)</button>
   <input class="srch" id="srch" placeholder="Search model / lang…" oninput="renderGrid()">
@@ -89,8 +90,8 @@ audio{width:100%}
   <div class="ch"><b>Add Custom Model</b><button onclick="closeModal('add-m')">×</button></div>
   <input id="nm-id" placeholder="Hugging Face / MLC ID (e.g. onnx-community/gliner_small-v2.1)">
   <input id="nm-name" placeholder="Display name">
-  <select id="nm-cat"><option value="text">Text / LLM</option><option value="classifier">Classifier / GLiNER</option><option value="vision">Vision / VLM</option><option value="stt">Audio → Text (STT)</option><option value="tts">Text → Audio (TTS)</option></select>
-  <select id="nm-eng"><option value="transformers">Transformers.js (ONNX)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
+  <select id="nm-cat"><option value="text">Text / LLM</option><option value="classifier">Classifier / GLiNER</option><option value="vision">Vision / VLM</option><option value="doc">OCR &amp; Tables</option><option value="stt">Audio → Text (STT)</option><option value="tts">Text → Audio (TTS)</option></select>
+  <select id="nm-eng"><option value="transformers">Transformers.js (ONNX)</option><option value="gliner">gliner.js (GLiNER ONNX)</option><option value="florence2">Florence-2 (AutoProcessor)</option><option value="tesseract">Tesseract.js (OCR WASM)</option><option value="kokoro">kokoro-js (TTS)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
   <input id="nm-task" placeholder="task (e.g. token-classification, zero-shot-classification, image-to-text)">
   <input id="nm-sz" type="number" placeholder="Size MB (e.g. 120)">
   <input id="nm-desc" placeholder="Short description">
@@ -103,11 +104,11 @@ audio{width:100%}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS_CAT='e171_model_hub_cat_v1',LS_ACT='e171_model_hub_active_v1';
-const CAT_LABEL={text:'Text/LLM',classifier:'Classifier/GLiNER',vision:'Vision/VLM',stt:'STT',tts:'TTS'};
+const LS_CAT='e171_model_hub_cat_v2',LS_ACT='e171_model_hub_active_v1';
+const CAT_LABEL={text:'Text/LLM',classifier:'Classifier/GLiNER',vision:'Vision/VLM',doc:'OCR/Table',stt:'STT',tts:'TTS'};
 let catalog={version:'0',updated:'',models:[]},curCat='all',activeId='',stopReq=false;
 const engines=new Map(),cachedHints=new Set();
-let tfMod=null,webllmMod=null,mediaRec=null,micChunks=[],lastAudioUrl='',lastImgUrl='';
+let tfMod=null,webllmMod=null,glinerMod=null,kokoroMod=null,tessMod=null,mediaRec=null,micChunks=[],lastAudioUrl='',lastImgUrl='';
 
 function openModal(id){$(id).classList.add('on')}
 function closeModal(id){$(id).classList.remove('on')}
@@ -254,16 +255,42 @@ async function loadAndRun(id){
   const m=findModel(id);if(!m)return;
   const key=encodeURIComponent(id);
   if(engines.has(id)){openPlay(id);return}
-  setProg(key,2,'Loading runtime ('+m.engine+')…');
+  setProg(key,3,'Loading engine ('+m.engine+')…');
   try{
     if(m.engine==='webllm'){
       if(!navigator.gpu)throw new Error('WebGPU unavailable — use Chrome/Edge on HTTPS or 127.0.0.1');
       if(!webllmMod){webllmMod=await import('https://esm.run/@mlc-ai/web-llm')}
-      const eng=await webllmMod.CreateMLCEngine(m.id,{
-        initProgressCallback:r=>setProg(key,(r.progress||0)*100,r.text||'Downloading…')
-      });
+      const eng=await webllmMod.CreateMLCEngine(m.id,{initProgressCallback:r=>setProg(key,(r.progress||0)*100,r.text||'Downloading…')});
       engines.set(id,{type:'webllm',eng,model:m});
       try{localStorage.setItem(LS_ACT,JSON.stringify({id:m.id,name:m.name,engine:m.engine,ts:Date.now()}))}catch(e){console.debug(e)}
+    }else if(m.engine==='gliner'){
+      if(!glinerMod){glinerMod=await import('https://esm.run/gliner')}
+      const mp=`https://huggingface.co/${m.id}/resolve/main/${m.onnx_file||'onnx/model_quantized.onnx'}`;
+      let ep=navigator.gpu?'webgpu':'wasm',g;
+      const mk=prov=>new glinerMod.Gliner({tokenizerPath:m.id,onnxSettings:{modelPath:mp,executionProvider:prov,fetchBinary:true},transformersSettings:{useBrowserCache:true},maxWidth:12});
+      setProg(key,20,`Loading GLiNER (${ep})…`);
+      try{g=mk(ep);await g.initialize()}
+      catch(e1){if(ep!=='webgpu')throw e1;ep='wasm';setProg(key,35,'WebGPU failed, retrying GLiNER on WASM…');g=mk(ep);await g.initialize()}
+      engines.set(id,{type:'gliner',eng:g,ep,model:m});
+    }else if(m.engine==='florence2'){
+      if(!tfMod){tfMod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}
+      const dev=navigator.gpu?'webgpu':'wasm';
+      const dtype=dev==='webgpu'?{embed_tokens:'fp16',vision_encoder:'fp16',encoder_model:'q4',decoder_model_merged:'q4'}:'q8';
+      const pc=p=>{if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''))};
+      const mdl=await tfMod.Florence2ForConditionalGeneration.from_pretrained(m.id,{dtype,device:dev,progress_callback:pc});
+      const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
+      engines.set(id,{type:'florence2',eng:{mdl,proc,dev},model:m});
+    }else if(m.engine==='kokoro'){
+      if(!kokoroMod){kokoroMod=await import('https://esm.run/kokoro-js')}
+      const dev=navigator.gpu?'webgpu':'wasm';
+      setProg(key,25,`Loading Kokoro-82M (${dev})…`);
+      const tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:dev});
+      engines.set(id,{type:'kokoro',eng:tts,dev,model:m});
+    }else if(m.engine==='tesseract'){
+      if(!tessMod){tessMod=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm')}
+      const createW=tessMod.createWorker||(tessMod.default&&tessMod.default.createWorker);
+      const w=await createW(m.langs||'rus+eng',1,{logger:l=>{if(l&&typeof l.progress==='number')setProg(key,l.progress*100,l.status||'init')}});
+      engines.set(id,{type:'tesseract',eng:w,model:m});
     }else{
       if(!tfMod){tfMod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}
       const opts={progress_callback:p=>{
@@ -276,13 +303,13 @@ async function loadAndRun(id){
     setProg(key,100,'Ready in browser memory');
     await scanCache();renderGrid();openPlay(id);probeCaps();
   }catch(e){
-    const hint=/gliner/i.test(m.id)?' (GLiNER span ONNX needs gliner.js runtime; try MobileBERT Zero-Shot or E5 for direct Transformers.js)':''
-    setProg(key,0,'Load error: '+e.message+hint);
+    setProg(key,0,'Load error: '+e.message);
   }
 }
 async function unloadModel(id){
   const rec=engines.get(id);
   if(rec&&rec.type==='webllm'&&rec.eng&&rec.eng.unload){try{await rec.eng.unload()}catch(e){console.debug(e)}}
+  if(rec&&rec.type==='tesseract'&&rec.eng&&rec.eng.terminate){try{await rec.eng.terminate()}catch(e){console.debug(e)}}
   engines.delete(id);renderGrid();
   if(activeId===id){activeId='';$('pb').innerHTML='<div class="desc">Model unloaded from browser memory.</div>'}
 }
@@ -302,17 +329,22 @@ function openPlay(id){
       <input id="in-lbl" placeholder="Labels (comma-separated)" value="${esc(defL)}">
       <div class="acts"><button class="pri" onclick="runClassifier()">Run</button><span class="ptxt" id="p-stat"></span></div>
       <div class="chips" id="p-chips"></div><pre id="p-out"></pre>`;
-  }else if(m.category==='vision'){
+  }else if(m.category==='vision'||m.category==='doc'){
+    const f2=m.engine==='florence2'?`<select id="in-task"><option value="<MORE_DETAILED_CAPTION>">Detailed caption</option><option value="<CAPTION>">Short caption</option><option value="<OCR>">OCR text</option><option value="<OD>">Object detection</option></select>`:'';
+    const dq=m.task==='document-question-answering'?`<input id="in-q" placeholder="Question about document…" value="What is the invoice number?">`:'';
     pb.innerHTML=`<input id="in-img" type="file" accept="image/*" onchange="prevImg(this.files[0])">
-      <img id="p-img" class="prev" style="display:none">
-      <div class="acts"><button class="pri" onclick="runVision()">Analyze image</button><span class="ptxt" id="p-stat"></span></div>
+      ${f2}${dq}
+      <img id="p-img" class="prev" style="display:none"><canvas id="p-cv" class="prev" style="display:none"></canvas>
+      <div class="acts"><button class="pri" onclick="runVision()">${m.category==='doc'?'Recognize':'Analyze image'}</button><span class="ptxt" id="p-stat"></span></div>
       <pre id="p-out"></pre>`;
   }else if(m.category==='stt'){
     pb.innerHTML=`<div class="acts"><button id="mic-btn" onclick="toggleMic()">● Record mic</button><button onclick="$('in-aud').click()">Upload audio</button><span class="ptxt" id="p-stat"></span></div>
       <input id="in-aud" type="file" accept="audio/*" style="display:none" onchange="runSttFile(this.files[0]);this.value=''">
       <audio id="p-aud" controls style="display:none"></audio><pre id="p-out"></pre>`;
   }else if(m.category==='tts'){
-    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Text to synthesize…">Привет! Локальная модель работает прямо в браузере.</textarea>
+    const defT=m.id.includes('rus')?'Привет! Локальная модель работает прямо в браузере.':'Hello! Local neural speech synthesis is running inside your browser.';
+    const vs=m.engine==='kokoro'?`<select id="in-voice"><option value="af_heart">af_heart (US F)</option><option value="af_bella">af_bella (US F)</option><option value="am_adam">am_adam (US M)</option><option value="am_michael">am_michael (US M)</option><option value="bf_emma">bf_emma (UK F)</option><option value="bm_george">bm_george (UK M)</option></select>`:'';
+    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Text to synthesize…">${esc(defT)}</textarea>${vs}
       <div class="acts"><button class="pri" onclick="runTts()">Synthesize (neural)</button><button onclick="previewSpeech()">Instant WebSpeech</button><span class="ptxt" id="p-stat"></span></div>
       <audio id="p-aud" controls style="display:none"></audio><div id="p-dl"></div>`;
   }
@@ -339,7 +371,15 @@ async function runClassifier(){
   const labels=$('in-lbl').value.split(',').map(s=>s.trim()).filter(Boolean);
   $('p-stat').textContent='Running…';$('p-chips').innerHTML='';$('p-out').textContent='';
   try{
-    const t=rec.model.task;let res;
+    let res;
+    if(rec.type==='gliner'){
+      const ents=labels.length?labels:['person','device','location'];
+      res=await rec.eng.inference({texts:[text],entities:ents,flatNer:true,threshold:0.3});
+      const flat=Array.isArray(res[0])?res[0]:(Array.isArray(res)?res:[]);
+      $('p-chips').innerHTML=flat.map(x=>`<span class="chip">${esc(x.label||x.entity||'?')}: ${esc(x.spanText||x.text||'')}${x.score!=null?' ('+(x.score*100).toFixed(0)+'%)':''}</span>`).join('')||'<span class="chip">no entities</span>';
+      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent=`Done (${rec.ep}, ${flat.length} spans)`;return;
+    }
+    const t=rec.model.task;
     if(t==='zero-shot-classification'){
       res=await rec.eng(text,labels.length?labels:['general']);
       $('p-chips').innerHTML=(res.labels||[]).map((l,i)=>`<span class="chip">${esc(l)}: ${((res.scores[i]||0)*100).toFixed(1)}%</span>`).join('');
@@ -359,11 +399,52 @@ function prevImg(f){
   if(!f)return;if(lastImgUrl)URL.revokeObjectURL(lastImgUrl);
   lastImgUrl=URL.createObjectURL(f);$('p-img').src=lastImgUrl;$('p-img').style.display='block';
 }
+async function drawBoxes(imgEl,boxes){
+  const cv=$('p-cv');if(!cv||!imgEl)return;
+  cv.width=imgEl.naturalWidth||imgEl.width;cv.height=imgEl.naturalHeight||imgEl.height;
+  const ctx=cv.getContext('2d');ctx.drawImage(imgEl,0,0);
+  const cols=['#38bdf8','#4ade80','#fbbf24','#fb7185','#a78bfa','#2dd4bf'];
+  boxes.forEach((b,i)=>{
+    const bx=b.box||b;const col=cols[i%cols.length];
+    ctx.strokeStyle=col;ctx.lineWidth=Math.max(2,cv.width/300);
+    ctx.strokeRect(bx.xmin,bx.ymin,bx.xmax-bx.xmin,bx.ymax-bx.ymin);
+    const lbl=`${b.label||'obj'} ${b.score!=null?(b.score*100).toFixed(0)+'%':''}`;
+    ctx.fillStyle=col;ctx.font=`bold ${Math.max(12,Math.round(cv.width/48))}px sans-serif`;
+    ctx.fillText(lbl,bx.xmin+3,Math.max(14,bx.ymin+14));
+  });
+  cv.style.display='block';imgEl.style.display='none';
+}
 async function runVision(){
   const rec=engines.get(activeId);if(!rec||!lastImgUrl){$('p-stat').textContent='Choose an image first';return}
-  $('p-stat').textContent='Analyzing…';
-  try{const res=await rec.eng(lastImgUrl);$('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done'}
-  catch(e){$('p-stat').textContent='Error: '+e.message}
+  $('p-stat').textContent='Running…';$('p-cv').style.display='none';$('p-img').style.display='block';
+  try{
+    if(rec.type==='tesseract'){
+      const out=await rec.eng.recognize(lastImgUrl);
+      $('p-out').textContent=(out.data&&out.data.text)||'';$('p-stat').textContent=`Done (conf ${(out.data&&out.data.confidence)||0}%)`;
+    }else if(rec.type==='florence2'){
+      const task=$('in-task')?$('in-task').value:'<MORE_DETAILED_CAPTION>';
+      const img=await tfMod.load_image(lastImgUrl);
+      const {mdl,proc}=rec.eng;
+      const prompts=proc.construct_prompts(task);
+      const inputs=await proc(img,prompts);
+      const ids=await mdl.generate({...inputs,max_new_tokens:256});
+      const txt=proc.batch_decode(ids,{skip_special_tokens:false})[0];
+      const post=proc.post_process_generation(txt,task,img.size);
+      $('p-out').textContent=JSON.stringify(post,null,2);$('p-stat').textContent='Done ('+task+')';
+    }else if(rec.model.task==='document-question-answering'){
+      const q=$('in-q')?$('in-q').value.trim():'What is the title?';
+      const res=await rec.eng(lastImgUrl,q);
+      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done';
+    }else if(rec.model.task==='object-detection'){
+      const thr=rec.model.id.includes('table-transformer')?0.65:0.4;
+      const res=await rec.eng(lastImgUrl,{threshold:thr});
+      if(Array.isArray(res)&&res.length)await drawBoxes($('p-img'),res);
+      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent=`Done (${Array.isArray(res)?res.length:0} boxes)`;
+    }else{
+      const res=await rec.eng(lastImgUrl);
+      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done';
+    }
+  }catch(e){$('p-stat').textContent='Error: '+e.message}
 }
 async function runSttFile(f){
   const rec=engines.get(activeId);if(!rec||!f)return;
@@ -397,13 +478,17 @@ async function runTts(){
   const txt=$('in-txt').value.trim();if(!txt)return;
   $('p-stat').textContent='Synthesizing…';
   try{
-    const out=await rec.eng(txt);
-    const wav=encodeWav(out.audio||new Float32Array(),out.sampling_rate||16000);
+    let out;
+    if(rec.type==='kokoro'){
+      const voice=$('in-voice')?$('in-voice').value:'af_heart';
+      out=await rec.eng.generate(txt,{voice});
+    }else out=await rec.eng(txt);
+    const wav=encodeWav(out.audio||new Float32Array(),out.sampling_rate||24000);
     if(lastAudioUrl)URL.revokeObjectURL(lastAudioUrl);
     lastAudioUrl=URL.createObjectURL(wav);
     $('p-aud').src=lastAudioUrl;$('p-aud').style.display='block';
     $('p-dl').innerHTML=`<a class="pill ok" href="${lastAudioUrl}" download="e171-tts.wav">Download WAV</a>`;
-    $('p-stat').textContent=`Done (${out.sampling_rate||16000} Hz)`;
+    $('p-stat').textContent=`Done (${out.sampling_rate||24000} Hz)`;
   }catch(e){$('p-stat').textContent='Error: '+e.message}
 }
 function previewSpeech(){

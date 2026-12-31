@@ -142,13 +142,21 @@ sudo tailscale serve --bg --https=8443 http://169.254.7.2:80
 - Traversal `/apps/ai-chat/../../etc/passwd`: **`403`**.
 - Visual browser QA against `mock_server.py`: **`0` console errors**, all 3 apps verified cleanly.
 
-## Model Hub (`apps/model-hub/`, Local Browser AI)
+## Model Hub (`apps/model-hub/`, Local Browser AI — v2.0.0)
 
-Separate built-in web app (`/apps/model-hub/index.html`, overridable via `/mnt/apps/model-hub/`) with an updatable `catalog.json` (**18 curated models**, 5 categories: **Text / LLM**, **Classifiers / GLiNER**, **Vision / VLM**, **Audio → Text (STT)**, **Text → Audio (TTS)**).
+Separate built-in web app (`/apps/model-hub/index.html`, overridable via `/mnt/apps/model-hub/`) with an updatable `catalog.json` (**25 HF/MLC-verified models**, **6 categories**: **Text / LLM**, **Classifiers / GLiNER**, **Vision / VLM**, **OCR & Tables**, **Audio → Text (STT)**, **Text → Audio (TTS)**) across **6 dedicated browser inference engines**:
 
-- **Zero E171 RAM/CPU for inference:** models download and run **inside the browser** (`WebLLM` / `WebGPU` or `Transformers.js` / `ONNX`).
-- **Zero external requests on startup:** runtimes load lazily via dynamic `import()` only on explicit user click (`Load / Run`).
-- **Updatable catalog:** bundled `./catalog.json` (overridable via `microSD` `/mnt/apps/model-hub/catalog.json`, remote JSON URL, Import/Export JSON, `+ Add model`, Reset).
-- **Hardware & cache diagnostics:** `isSecureContext`, `navigator.gpu` (`shader-f16`), `deviceMemory`, `navigator.storage.estimate()`, Cache Storage inspector/delete, and per-category Playground (`text`, `classifier`, `vision`, `stt` mic/file, `tts` neural + instant Web Speech preview).
-- **Local visual QA (`mock_server.py`):** `0` console errors, `0` external requests on load, `18` cards across `5` tabs (`5/4/3/3/3`), `gliner` search (`2`), `node --check` OK, `test_mock.py` OK.
-- **Verified live on E171 (`task-5368`, 2026-12-31, `3-3.3.2`, RAM-only):** `zImage-net` v6 (`3,284,576 B`), `GET /api/apps -> 200 ['hello', 'terminal', 'model-hub', 'file-commander', 'ai-chat']`, `index.html` (`9,222 B` gz / `27,284 B` raw), `catalog.json` (`1,419 B` gz / `5,352 B` raw, `18` models), `manifest.json` (`221 B` gz / `227 B` raw), traversal `403`.
+| Engine | Runtime (lazy `import()` on click) | Models |
+|---|---|---|
+| `webllm` | `@mlc-ai/web-llm` (`WebGPU`) | SmolLM2 360M, Qwen2.5 0.5B, Qwen3 0.6B, Llama 3.2 1B, Qwen3 1.7B |
+| `gliner` | `gliner@0.0.19` (`ONNX Runtime Web`, `WebGPU→WASM`) | GLiNER Small v2.1, GLiNER Multi v2.1 (RU/EN) |
+| `florence2` | `Florence2ForConditionalGeneration` + `AutoProcessor` | Florence-2 Base (`<MORE_DETAILED_CAPTION>`, `<CAPTION>`, `<OCR>`, `<OD>`) |
+| `tesseract` | `tesseract.js@5` (`WASM`) | Tesseract OCR v5 (`rus+eng`, full page) |
+| `kokoro` | `kokoro-js@1.2.1` (`WebGPU/WASM`) | Kokoro 82M TTS (multi-voice selector) |
+| `transformers` | `@huggingface/transformers@3` (`ONNX`) | DistilBERT Multi NER, MobileBERT Zero-Shot, Multilingual E5, ViT-GPT2, YOLOS Tiny, TrOCR Printed/Handwritten, Table Transformer Detect & Structure Recognition (`<canvas>` bbox overlay), Donut DocVQA, Whisper Tiny/Base, MMS-TTS RU/EN |
+
+- **Zero E171 RAM/CPU for inference:** models download and run **inside the browser**.
+- **Zero external requests on startup:** engines load lazily via dynamic `import()` only on explicit user click (`Load / Run`).
+- **Updatable catalog:** bundled `./catalog.json` (overridable via `microSD` `/mnt/apps/model-hub/catalog.json`, remote JSON URL, Import/Export JSON, `+ Add model`, Reset; `localStorage` key bumped to `v2`).
+- **Local checks (`mock_server.py`):** `NODE_CHECK_OK`, `MOCK_SMOKE_PASS`, visual QA `0` console errors, `0` external requests on load, `25` cards (`5/5/3/6/3/3`), `index.html` `11,281 B` gz (`34,152 B` raw), `catalog.json` `1,923 B` gz (`7,515 B` raw).
+- **Verified live on E171 (`task-5368`, v1 `v6`, 2026-12-31, `3-3.3.2`, RAM-only):** `GET /api/apps -> 200 ['hello', 'terminal', 'model-hub', 'file-commander', 'ai-chat']`, traversal `403`. (`zImage-net` v7 with Model Hub v2.0.0 is built at `3,289,384 B`; live re-boot deferred while another `run_stage2.py` process holds `/dev/ttyUSB2`.)
