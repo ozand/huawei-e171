@@ -479,7 +479,11 @@ static int forward_encoder(const EModel *m, const uint32_t *ids, uint32_t n,
     }
 
     const int32_t att_scale = scale_att_q16(hd);
-    for (uint32_t l = 0; l < m->cfg.n_layers; l++) {
+    const uint32_t loop_count = (m->cfg.flags & 0xFFu) ? (m->cfg.flags & 0xFFu) : 1u;
+    const uint32_t loop_style = (m->cfg.flags >> 8) & 1u; /* 0=block, 1=stack */
+    const uint32_t total_steps = m->cfg.n_layers * loop_count;
+    for (uint32_t step = 0; step < total_steps; step++) {
+        uint32_t l = loop_style ? (step % m->cfg.n_layers) : (step / loop_count);
         const ELayer *ly = &m->layers[l];
         for (uint32_t i = 0; i < n; i++) {
             int32_t xs = quant_act_i8(x + (size_t)i * h, xq, h);
