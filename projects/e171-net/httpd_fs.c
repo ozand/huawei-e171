@@ -43,9 +43,11 @@ void fs_serve_static(int cfd, const char *req, const char *disk_path)
 	snprintf(etag, sizeof(etag), "\"%llx-%llx%s\"",
 		 (unsigned long long)st.st_size,
 		 (unsigned long long)st.st_mtime, use_gz ? "-gz" : "");
-	if (hdr_val(req, "If-None-Match", inm, sizeof(inm)) && !strcmp(inm, etag)) {
-		snprintf(extra, sizeof(extra), "ETag: %s\r\nVary: Accept-Encoding\r\n", etag);
-		send_resp_hdr(cfd, "304 Not Modified", ctype, extra, "", 0);
+	if (hdr_val(req, "If-None-Match", inm, sizeof(inm)) && strstr(inm, etag)) {
+		snprintf(extra, sizeof(extra),
+			 "HTTP/1.1 304 Not Modified\r\nETag: %s\r\nVary: Accept-Encoding\r\nConnection: close\r\n\r\n",
+			 etag);
+		{ ssize_t r = write(cfd, extra, strlen(extra)); (void)r; }
 		return;
 	}
 	fd = open(use_gz ? gz_path : disk_path, O_RDONLY);

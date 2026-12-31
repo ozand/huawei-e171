@@ -6,6 +6,7 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -68,21 +69,11 @@ static void mdns_handle(int mfd)
 	sendto(mfd, tx, (size_t)pos, 0, (struct sockaddr *)&mcast, sizeof(mcast));
 }
 
-static int handle_conn(int cfd, uint32_t peer_ip)
+static int handle_conn_hdr(int cfd, uint32_t peer_ip, char *req, size_t got, size_t hdr_end)
 {
-	static char req[REQ_BODY_MAX + 1];
-	size_t got = 0, hdr_end = 0, clen = 0;
+	size_t clen = 0;
 	char method[16], target[512], path[256], query[256], *qmark, *cl, *body;
 
-	while (got < REQ_HDR_MAX) {
-		ssize_t n = read(cfd, req + got, REQ_HDR_MAX - got);
-		if (n <= 0) break;
-		got += (size_t)n;
-		req[got] = '\0';
-		char *e = strstr(req, "\r\n\r\n");
-		if (e) { hdr_end = (size_t)(e + 4 - req); break; }
-	}
-	if (!hdr_end) return 0;
 	if (sscanf(req, "%15s %511s", method, target) != 2) return 0;
 	cl = strcasestr(req, "\r\nContent-Length:");
 	if (cl) clen = strtoul(cl + 17, NULL, 10);
@@ -165,14 +156,52 @@ static int handle_conn(int cfd, uint32_t peer_ip)
 	return 0;
 }
 
+#define MAX_PEND 8
+struct pend_ent { int fd; uint32_t ip; time_t ts; };
+static struct pend_ent g_pend[MAX_PEND];
+
+static void pend_add(int fd, uint32_t ip)
+{
+	int i, old = 0;
+	time_t now = time(NULL);
+	for (i = 0; i < MAX_PEND; i++) {
+		if (g_pend[i].fd < 0) { old = i; break; }
+		if (g_pend[i].ts < g_pend[old].ts) old = i;
+	}
+	if (g_pend[old].fd >= 0) close(g_pend[old].fd);
+	g_pend[old].fd = fd; g_pend[old].ip = ip; g_pend[old].ts = now;
+}
+
+static void pend_serve(int i)
+{
+	static char req[REQ_BODY_MAX + 1];
+	int cfd = g_pend[i].fd;
+	uint32_t ip = g_pend[i].ip;
+	size_t got = 0, hdr_end = 0;
+	g_pend[i].fd = -1;
+	struct timeval tv = { .tv_sec = 5, .tv_usec = 0 };
+	setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+	while (got < REQ_HDR_MAX) {
+		ssize_t n = read(cfd, req + got, REQ_HDR_MAX - got);
+		if (n <= 0) break;
+		got += (size_t)n;
+		req[got] = '\0';
+		char *e = strstr(req, "\r\n\r\n");
+		if (e) { hdr_end = (size_t)(e + 4 - req); break; }
+	}
+	if (!hdr_end || !handle_conn_hdr(cfd, ip, req, got, hdr_end)) close(cfd);
+}
+
 int main(void)
 {
-	int sfd, mfd, yes = 1;
+	int sfd, mfd, yes = 1, i;
 	struct sockaddr_in a;
-	struct pollfd pfds[6];
-	int job_idx[4];
+	struct pollfd pfds[2 + 4 + MAX_PEND];
+	int job_idx[4], pend_idx[MAX_PEND];
 
 	signal(SIGPIPE, SIG_IGN);
+	for (i = 0; i < MAX_PEND; i++) g_pend[i].fd = -1;
 	auth_init();
 	exec_init();
 	sfd = socket(AF_INET, SOCK_STREAM, 0);
@@ -181,11 +210,12 @@ int main(void)
 	memset(&a, 0, sizeof(a));
 	a.sin_family = AF_INET; a.sin_port = htons(80); a.sin_addr.s_addr = INADDR_ANY;
 	if (bind(sfd, (struct sockaddr *)&a, sizeof(a)) < 0) return 2;
-	if (listen(sfd, 8) < 0) return 3;
+	if (listen(sfd, 16) < 0) return 3;
 	mfd = mdns_open();
 
 	for (;;) {
-		int nfds = 0, jbase, jn, i_m = -1;
+		int nfds = 0, jbase, jn, pbase, pn = 0, i_m = -1;
+		time_t now = time(NULL);
 		pfds[nfds].fd = sfd; pfds[nfds].events = POLLIN; pfds[nfds].revents = 0; nfds++;
 		if (mfd >= 0) {
 			i_m = nfds;
@@ -194,22 +224,28 @@ int main(void)
 		jbase = nfds;
 		jn = exec_fill_pollfds(&pfds[jbase], 4, job_idx);
 		nfds += jn;
+		pbase = nfds;
+		for (i = 0; i < MAX_PEND; i++) {
+			if (g_pend[i].fd < 0) continue;
+			if (now - g_pend[i].ts > 10) { close(g_pend[i].fd); g_pend[i].fd = -1; continue; }
+			pfds[nfds].fd = g_pend[i].fd; pfds[nfds].events = POLLIN; pfds[nfds].revents = 0;
+			pend_idx[pn++] = i; nfds++;
+		}
 
 		int pr = poll(pfds, (nfds_t)nfds, 1000);
 		sse_tick();
 		if (pr <= 0) continue;
 		if (jn > 0) exec_on_poll(&pfds[jbase], jn, job_idx);
 		if (i_m >= 0 && (pfds[i_m].revents & POLLIN)) mdns_handle(mfd);
+		for (i = 0; i < pn; i++) {
+			if (pfds[pbase + i].revents & (POLLIN | POLLHUP | POLLERR))
+				pend_serve(pend_idx[i]);
+		}
 		if (pfds[0].revents & POLLIN) {
 			struct sockaddr_in pa;
 			socklen_t pl = sizeof(pa);
 			int cfd = accept(sfd, (struct sockaddr *)&pa, &pl);
-			if (cfd >= 0) {
-				struct timeval tv = { .tv_sec = 8, .tv_usec = 0 };
-				setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-				setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-				if (!handle_conn(cfd, pa.sin_addr.s_addr)) close(cfd);
-			}
+			if (cfd >= 0) pend_add(cfd, pa.sin_addr.s_addr);
 		}
 	}
 	return 0;
