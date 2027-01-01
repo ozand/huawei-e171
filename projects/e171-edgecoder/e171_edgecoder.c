@@ -215,11 +215,11 @@ static void build_tmac_lut_5(int32_t tbl[243], int32_t x0, int32_t x1, int32_t x
 
 #if defined(__ARM_FEATURE_DSP)
 static inline int32_t smlabb(int32_t acc, int32_t a, int32_t b) {
-    __asm__ volatile("smlabb %0, %1, %2, %3" : "=r"(acc) : "r"(a), "r"(b), "0"(acc));
+    __asm__("smlabb %0, %1, %2, %3" : "=r"(acc) : "r"(a), "r"(b), "0"(acc));
     return acc;
 }
 static inline int32_t smlatt(int32_t acc, int32_t a, int32_t b) {
-    __asm__ volatile("smlatt %0, %1, %2, %3" : "=r"(acc) : "r"(a), "r"(b), "0"(acc));
+    __asm__("smlatt %0, %1, %2, %3" : "=r"(acc) : "r"(a), "r"(b), "0"(acc));
     return acc;
 }
 #endif
@@ -278,15 +278,18 @@ static void matmul_linear_q16(int32_t *out, const int8_t *xq, int32_t xs_q16,
             int32_t acc = 0;
             uint32_t j = 0;
 #if defined(__ARM_FEATURE_DSP)
+            const uint32_t *wr32 = (const uint32_t *)wr;
             for (; j + 3u < np; j += 4u) {
-                int32_t w0 = INT4_PAIR_LUT[wr[j + 0]];
-                int32_t w1 = INT4_PAIR_LUT[wr[j + 1]];
-                int32_t w2 = INT4_PAIR_LUT[wr[j + 2]];
-                int32_t w3 = INT4_PAIR_LUT[wr[j + 3]];
-                acc = smlabb(acc, w0, xp[j + 0]); acc = smlatt(acc, w0, xp[j + 0]);
-                acc = smlabb(acc, w1, xp[j + 1]); acc = smlatt(acc, w1, xp[j + 1]);
-                acc = smlabb(acc, w2, xp[j + 2]); acc = smlatt(acc, w2, xp[j + 2]);
-                acc = smlabb(acc, w3, xp[j + 3]); acc = smlatt(acc, w3, xp[j + 3]);
+                uint32_t w4 = wr32[j >> 2];
+                int32_t w0 = INT4_PAIR_LUT[w4 & 0xFFu];
+                int32_t w1 = INT4_PAIR_LUT[(w4 >> 8) & 0xFFu];
+                int32_t w2 = INT4_PAIR_LUT[(w4 >> 16) & 0xFFu];
+                int32_t w3 = INT4_PAIR_LUT[w4 >> 24];
+                int32_t x0 = xp[j + 0], x1 = xp[j + 1], x2 = xp[j + 2], x3 = xp[j + 3];
+                acc = smlabb(acc, w0, x0); acc = smlatt(acc, w0, x0);
+                acc = smlabb(acc, w1, x1); acc = smlatt(acc, w1, x1);
+                acc = smlabb(acc, w2, x2); acc = smlatt(acc, w2, x2);
+                acc = smlabb(acc, w3, x3); acc = smlatt(acc, w3, x3);
             }
             for (; j < np; j++) {
                 int32_t w0 = INT4_PAIR_LUT[wr[j]];

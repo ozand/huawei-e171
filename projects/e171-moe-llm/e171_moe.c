@@ -930,7 +930,103 @@ static int run_gen(const char *model_path, const char *emb_s, const char *tok_pa
     return 0;
 }
 
+/* H3.1 / H3.2: byte-prefix Trie constraint over allowed {"action":"<name>" strings */
+static int trie_allows(const char *const *pats, int npats, const uint8_t *buf, int len) {
+    for (int i = 0; i < npats; i++) {
+        size_t pl = strlen(pats[i]);
+        if ((size_t)len <= pl && memcmp(pats[i], buf, (size_t)len) == 0) return 1;
+    }
+    return 0;
+}
+
+static int trie_done(const char *const *pats, int npats, const uint8_t *buf, int len) {
+    for (int i = 0; i < npats; i++) {
+        if ((size_t)len == strlen(pats[i]) && memcmp(pats[i], buf, (size_t)len) == 0) return 1;
+    }
+    return 0;
+}
+
+static int run_trie_gen(const char *model_path, const char *emb_s, const char *tok_path,
+                        const char *allow_spec, const char *prompt, int max_new) {
+    static char pat_store[64][64];
+    const char *pats[64];
+    int npats = 0;
+    FILE *af = fopen(allow_spec, "r");
+    if (af) {
+        char line[64];
+        while (npats < 64 && fgets(line, sizeof(line), af)) {
+            size_t l = strlen(line);
+            while (l && (line[l - 1] == '\n' || line[l - 1] == '\r')) line[--l] = '\0';
+            if (l > 0) { snprintf(pat_store[npats], 64, "{\"action\":\"%s\"", line); pats[npats] = pat_store[npats]; npats++; }
+        }
+        fclose(af);
+    } else {
+        const char *p = allow_spec;
+        while (*p && npats < 64) {
+            const char *c = strchr(p, ',');
+            size_t l = c ? (size_t)(c - p) : strlen(p);
+            if (l > 0 && l < 48) {
+                char nm[48]; memcpy(nm, p, l); nm[l] = '\0';
+                snprintf(pat_store[npats], 64, "{\"action\":\"%s\"", nm);
+                pats[npats] = pat_store[npats]; npats++;
+            }
+            if (!c) break;
+            p = c + 1;
+        }
+    }
+    if (npats == 0) return run_gen(model_path, emb_s, tok_path, prompt, max_new);
+    const char *emb_path = strcmp(emb_s, "-") == 0 ? NULL : emb_s;
+    MoeModel m; if (load_model(model_path, emb_path, &m) != 0) return 1;
+    Etok tok; if (etok_load(tok_path, &tok) != 0) { free_model(&m); return 1; }
+    RunState s; if (alloc_state(&m, &s) != 0) { etok_free(&tok); free_model(&m); return 1; }
+    char lowered[256], wrapped[272];
+    lowercase_utf8_prompt(lowered, prompt, sizeof(lowered));
+    snprintf(wrapped, sizeof(wrapped), "U: %s\nA: ", lowered);
+    uint32_t ids[256]; ids[0] = ETOK_BOS;
+    int n_prompt = 1 + etok_encode(&tok, wrapped, ids + 1, 250);
+    if (n_prompt >= (int)m.cfg.max_seq_len) n_prompt = (int)m.cfg.max_seq_len - 1;
+    uint64_t t0 = now_us();
+    for (int i = 0; i < n_prompt; i++) forward_token(&m, &s, ids[i], (uint32_t)i, NULL);
+    uint64_t prefill_us = now_us() - t0;
+    uint8_t out_bytes[512], tmp[512]; int out_pos = 0, gen_toks = 0, action_locked = 0;
+    uint32_t pos = (uint32_t)n_prompt;
+    uint64_t t1 = now_us();
+    for (int step = 0; step < max_new && pos < m.cfg.max_seq_len; step++) {
+        uint32_t best = 0; int found = 0;
+        for (uint32_t v = 0; v < m.cfg.vocab_size; v++) {
+            if (!action_locked) {
+                if (v == ETOK_EOS || v == ETOK_PAD || v == ETOK_BOS) continue;
+                memcpy(tmp, out_bytes, (size_t)out_pos);
+                int npos = etok_decode_one(&tok, v, tmp, out_pos, (int)sizeof(tmp) - 1);
+                if (npos == out_pos || !trie_allows(pats, npats, tmp, npos)) continue;
+            }
+            if (!found || s.logits[v] > s.logits[best]) { best = v; found = 1; }
+        }
+        if (!found || best == ETOK_EOS || best == ETOK_PAD) break;
+        out_pos = etok_decode_one(&tok, best, out_bytes, out_pos, (int)sizeof(out_bytes) - 1);
+        if (!action_locked && trie_done(pats, npats, out_bytes, out_pos)) action_locked = 1;
+        gen_toks++;
+        if (step + 1 < max_new && pos + 1 < m.cfg.max_seq_len) forward_token(&m, &s, best, pos++, NULL);
+    }
+    uint64_t decode_us = now_us() - t1;
+    out_bytes[out_pos] = 0;
+    printf("GEN=%s|PROMPT_TOKS=%d|TOKS=%d|PREFILL_US=%llu|DECODE_US=%llu|PER_TOK_US=%llu|MEM_FREE_KB=%ld\n",
+           (const char *)out_bytes, n_prompt, gen_toks, (unsigned long long)prefill_us,
+           (unsigned long long)decode_us, (unsigned long long)(gen_toks ? decode_us / (uint64_t)gen_toks : 0), read_mem_kb("MemFree:"));
+    free_state(&s); etok_free(&tok); free_model(&m);
+    return 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc >= 8 && strcmp(argv[1], "--trie-gen") == 0) {
+        char joined[256]; size_t jpos = 0;
+        for (int i = 6; i < argc - 1 && jpos + 1 < sizeof(joined); i++) {
+            if (i > 6 && jpos + 1 < sizeof(joined)) joined[jpos++] = ' ';
+            for (const char *p = argv[i]; *p && jpos + 1 < sizeof(joined); p++) joined[jpos++] = *p;
+        }
+        joined[jpos] = '\0';
+        return run_trie_gen(argv[2], argv[3], argv[4], argv[5], joined, atoi(argv[argc - 1]));
+    }
     if (argc >= 7 && strcmp(argv[1], "--gen") == 0) {
         char joined[256];
         size_t jpos = 0;

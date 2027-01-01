@@ -146,7 +146,7 @@ static int predict_router(const RouterModel *m, const char *text, int32_t *score
     uint32_t cps[MAX_CHARS];
     uint8_t gram[MAX_N * 4];
     int n_cps = decode_utf8_norm(text, cps, MAX_CHARS);
-    uint32_t buckets[MAX_CHARS * (MAX_N - MIN_N + 1)];
+    uint32_t buckets[MAX_CHARS * (MAX_N - MIN_N + 1) + 128];
     int nb = 0;
 
     for (int n = MIN_N; n <= MAX_N; n++) {
@@ -154,6 +154,29 @@ static int predict_router(const RouterModel *m, const char *text, int32_t *score
             size_t len = 0;
             for (int k = 0; k < n; k++) len += encode_utf8(cps[i + k], gram + len);
             buckets[nb++] = fnv1a_32(gram, len) % m->cfg.n_buckets;
+        }
+    }
+    /* H1.2: when flags (pad0) bit 0 is set, add salted word unigrams + bigrams (x2 weight) */
+    if (m->cfg.pad0 & 1u) {
+        uint8_t wbuf[128], prev[128], pair[260];
+        size_t plen = 0;
+        int i = 0;
+        while (i < n_cps && nb + 4 < (int)(sizeof(buckets) / sizeof(buckets[0]))) {
+            while (i < n_cps && cps[i] == ' ') i++;
+            size_t wl = 0;
+            while (i < n_cps && cps[i] != ' ' && wl + 4 < sizeof(wbuf)) {
+                wl += encode_utf8(cps[i++], wbuf + wl);
+            }
+            if (wl > 0) {
+                uint32_t hw = (fnv1a_32(wbuf, wl) ^ 0x57310001u) % m->cfg.n_buckets;
+                buckets[nb++] = hw; buckets[nb++] = hw;
+                if (plen > 0 && plen + 1 + wl < sizeof(pair)) {
+                    memcpy(pair, prev, plen); pair[plen] = ' '; memcpy(pair + plen + 1, wbuf, wl);
+                    uint32_t hb = (fnv1a_32(pair, plen + 1 + wl) ^ 0x57320002u) % m->cfg.n_buckets;
+                    buckets[nb++] = hb; buckets[nb++] = hb;
+                }
+                memcpy(prev, wbuf, wl); plen = wl;
+            }
         }
     }
     int32_t cnt = (nb > 0) ? nb : 1;
