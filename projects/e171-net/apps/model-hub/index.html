@@ -151,6 +151,7 @@ audio{width:100%}
           <option value="wasm">WASM (CPU)</option>
         </select>
       </label>
+      <label style="flex-direction:row;align-items:center;gap:7px;cursor:pointer;padding:2px 0"><input type="checkbox" id="show-dev-sw" style="width:auto;min-height:0" onchange="setShowSw(this.checked)"><span id="lbl-show-sw">Show GPU/CPU on cards</span></label>
       <button type="button" onclick="toggleLang()" id="lang-btn">Lang: RU</button>
       <button type="button" onclick="closeTools();openModal('cat-m')" id="btn-cat">Update catalog</button>
       <button type="button" onclick="closeTools();openModal('add-m')" id="btn-add">+ Add model</button>
@@ -233,7 +234,7 @@ audio{width:100%}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const LS_CAT='e171_model_hub_cat_v4',LS_DEV='e171_model_hub_dev_v1',LS_LANG='e171_mh_lang_v1';
+const LS_CAT='e171_model_hub_cat_v4',LS_DEV='e171_model_hub_dev_v1',LS_LANG='e171_mh_lang_v1',LS_GPU_FAIL='e171_mh_gpu_fail_v1';
 const TF_CDN='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
 const VALID_CATS=['all','text','classifier','vision','doc','stt','tts'];
 const VALID_SORTS=['def','sz-asc','sz-desc','name'];
@@ -241,15 +242,21 @@ const VALID_FLTS=['ru','any','laptop','fast','loaded','cached'];
 const CAT_LABEL={text:'Text',classifier:'NER',vision:'Vision',doc:'OCR/Table',stt:'STT',tts:'TTS'};
 const ENG_TIP={webllm:'WebLLM (WebGPU MLC)',gliner:'gliner.js (ONNX Runtime Web)',florence2:'Florence-2 (AutoProcessor, v4.4)',vlm_chat:'VLM Chat (Idefics3 / LFM2-VL, v4.4)',tesseract:'Tesseract.js v5 (WASM CPU OCR)',kokoro:'kokoro-js v1.2 (ONNX TTS)',transformers:'Transformers.js v4.4 (ONNX)'};
 const I18N={
-  ru:{tools:'Инструменты ▾',defDev:'Бэкенд по умолчанию',updCat:'Обновить каталог',addMod:'+ Добавить модель',cache:'Кэш хранилища',unloadAll:'Выгрузить все',play:'Playground',all:'Все',text:'Текст',classifier:'GLiNER / NER',vision:'Вижн',doc:'OCR и таблицы',srch:'Поиск модели / языка…',langFree:'Без языка',loaded:'Загружено',cached:'В кэше',list:'☰ Список',grid:'▦ Сетка',clearFlt:'Сбросить фильтры и поиск',noMatch:'Нет моделей по выбранным фильтрам.',shown:(a,b)=>`${a} из ${b}`,load:'Загрузить',open:'Открыть',reload:'Перезагрузить',cancel:'Отмена',retry:'Повтор',tryCpu:'На CPU',unload:'Выгрузить',heavyAsk:'Тяжёлая (>400 МБ). Точно загрузить?',confirmQ:'Точно?',del:'Удалить',remove:'Убрать',emptyPlay:'Выберите модель и нажмите Load (GPU/CPU). Движки грузятся только по клику — 0 запросов на старте.',starter:'Быстрый старт под это устройство:'},
-  en:{tools:'Tools ▾',defDev:'Default backend',updCat:'Update catalog',addMod:'+ Add model',cache:'Cache storage',unloadAll:'Unload all',play:'Playground',all:'All',text:'Text',classifier:'GLiNER / NER',vision:'Vision',doc:'OCR & Tables',srch:'Search model / lang…',langFree:'Lang-free',loaded:'Loaded',cached:'Cached',list:'☰ List',grid:'▦ Grid',clearFlt:'Clear filters & search',noMatch:'No models match current filter.',shown:(a,b)=>`${a} of ${b}`,load:'Load',open:'Open',reload:'Reload',cancel:'Cancel',retry:'Retry',tryCpu:'Try CPU',unload:'Unload',heavyAsk:'Heavy (>400 MB). Load anyway?',confirmQ:'Confirm?',del:'Delete',remove:'Remove',emptyPlay:'Pick a model and click Load (GPU/CPU). Engines load lazily on click — 0 startup requests.',starter:'Quick start for this device:'}
+  ru:{tools:'Инструменты ▾',defDev:'Бэкенд по умолчанию',showSw:'Показывать GPU/CPU на карточках',updCat:'Обновить каталог',addMod:'+ Добавить модель',cache:'Кэш хранилища',unloadAll:'Выгрузить все',play:'Playground',all:'Все',text:'Текст',classifier:'GLiNER / NER',vision:'Вижн',doc:'OCR и таблицы',srch:'Поиск модели / языка…',langFree:'Без языка',loaded:'Загружено',cached:'В кэше',list:'☰ Список',grid:'▦ Сетка',clearFlt:'Сбросить фильтры и поиск',noMatch:'Нет моделей по выбранным фильтрам.',shown:(a,b)=>`${a} из ${b}`,load:'Загрузить',open:'Открыть',reload:'Перезагрузить',cancel:'Отмена',retry:'Повтор',tryCpu:'На CPU',unload:'Выгрузить',heavyAsk:'Тяжёлая (>400 МБ). Точно загрузить?',confirmQ:'Точно?',del:'Удалить',remove:'Убрать',fitOk:'Подойдёт',fitHeavy:'Тяжёлая',fitNoGpu:'Нужен WebGPU',autoTipCpu:'Автовыбор: процессор (надёжнее / быстрее старт)',autoTipGpu:'Автовыбор: видеокарта (WebGPU)',autoTipFail:'Видеокарта ранее дала сбой — автовыбор: процессор',emptyPlay:'Выберите модель и нажмите «Загрузить». Движок и видеокарта/процессор подбираются автоматически — 0 запросов на старте.',starter:'Быстрый старт под это устройство:'},
+  en:{tools:'Tools ▾',defDev:'Default backend',showSw:'Show GPU/CPU on cards',updCat:'Update catalog',addMod:'+ Add model',cache:'Cache storage',unloadAll:'Unload all',play:'Playground',all:'All',text:'Text',classifier:'GLiNER / NER',vision:'Vision',doc:'OCR & Tables',srch:'Search model / lang…',langFree:'Lang-free',loaded:'Loaded',cached:'Cached',list:'☰ List',grid:'▦ Grid',clearFlt:'Clear filters & search',noMatch:'No models match current filter.',shown:(a,b)=>`${a} of ${b}`,load:'Load',open:'Open',reload:'Reload',cancel:'Cancel',retry:'Retry',tryCpu:'Try CPU',unload:'Unload',heavyAsk:'Heavy (>400 MB). Load anyway?',confirmQ:'Confirm?',del:'Delete',remove:'Remove',fitOk:'Good fit',fitHeavy:'Heavy',fitNoGpu:'Needs WebGPU',autoTipCpu:'Auto: CPU (more reliable / instant start)',autoTipGpu:'Auto: GPU (WebGPU)',autoTipFail:'GPU failed earlier — auto: CPU',emptyPlay:'Pick a model and click Load. Backend (GPU/CPU) is chosen automatically — 0 startup requests.',starter:'Quick start for this device:'}
 };
 let lang=(()=>{try{return localStorage.getItem(LS_LANG)||'ru'}catch(e){return 'ru'}})();
 const t=k=>(I18N[lang]||I18N.en)[k]??I18N.en[k]??k;
 
 let catalog={version:'0',updated:'',models:[]},bundledCat=null,curCat='all',activeId='',stopReq=false,listView=false;
-let devState={def:'auto',map:{}},lastDiag=null,lastModalFocus=null,srchTimer=null;
-try{const s=localStorage.getItem(LS_DEV);if(s)devState={def:'auto',map:{},...JSON.parse(s)}}catch(e){console.debug(e)}
+let devState={def:'auto',map:{},showSw:false},lastDiag=null,lastModalFocus=null,srchTimer=null;
+let hwInfo={hasGpu:false,gpuClass:'cpu-only',f16:false,isSw:false,ram:0};
+let gpuFailed={};
+try{const s=localStorage.getItem(LS_DEV);if(s)devState={def:'auto',map:{},showSw:false,...JSON.parse(s)}}catch(e){console.debug(e)}
+try{const g=localStorage.getItem(LS_GPU_FAIL);if(g)gpuFailed=JSON.parse(g)||{}}catch(e){console.debug(e)}
+function markGpuFail(id){gpuFailed[id]=Date.now();try{localStorage.setItem(LS_GPU_FAIL,JSON.stringify(gpuFailed))}catch(e){console.debug(e)}}
+function clearGpuFail(id){if(gpuFailed[id]){delete gpuFailed[id];try{localStorage.setItem(LS_GPU_FAIL,JSON.stringify(gpuFailed))}catch(e){console.debug(e)}}}
+function setShowSw(v){devState.showSw=!!v;saveDev();renderGrid()}
 const engines=new Map(),inFlight=new Map(),heavyAck=new Set(),cachedHints=new Set(),flts=new Set();
 let cacheIndex=[];
 let tfMod=null,webllmMod=null,glinerMod=null,kokoroMod=null,tessMod=null,mediaRec=null,micChunks=[],lastAudioUrl='',lastImgUrl='';
@@ -258,8 +265,25 @@ function saveDev(){try{localStorage.setItem(LS_DEV,JSON.stringify(devState))}cat
 function devModeOf(m){
   if(m.engine==='webllm')return 'webgpu';
   if(m.engine==='tesseract')return 'wasm';
-  const v=devState.map[m.id]||m.default_dev||devState.def||'auto';
-  return v==='auto'?(navigator.gpu?'webgpu':'wasm'):v;
+  if(devState.map[m.id])return devState.map[m.id];
+  if(devState.def&&devState.def!=='auto')return devState.def;
+  if(m.default_dev==='wasm')return 'wasm';
+  if(gpuFailed[m.id])return 'wasm';
+  if(!hwInfo.hasGpu||hwInfo.isSw)return 'wasm';
+  if((m.size_mb||0)<=120&&hwInfo.gpuClass!=='discrete')return 'wasm';
+  return 'webgpu';
+}
+function fitInfo(m){
+  if(m.engine==='webllm'&&(!window.isSecureContext||!hwInfo.hasGpu||hwInfo.isSw))return {cls:'heavy',txt:t('fitNoGpu')};
+  if(m.tier==='heavy'||(hwInfo.gpuClass!=='discrete'&&(m.size_mb||0)>400))return {cls:'heavy',txt:t('fitHeavy')};
+  if(!hwInfo.hasGpu&&(m.size_mb||0)>250)return {cls:'heavy',txt:t('fitHeavy')};
+  return {cls:'ok',txt:t('fitOk')};
+}
+function autoTip(m,want){
+  if(m.engine==='webllm')return 'WebGPU';
+  if(m.engine==='tesseract')return t('autoTipCpu');
+  if(gpuFailed[m.id]&&want==='wasm')return t('autoTipFail');
+  return want==='webgpu'?t('autoTipGpu'):t('autoTipCpu');
 }
 function setDefDev(v){devState.def=v;saveDev();renderGrid()}
 function setModelDev(id,v){devState.map[id]=v;saveDev();renderGrid()}
@@ -268,6 +292,8 @@ function toggleLang(){lang=lang==='ru'?'en':'ru';try{localStorage.setItem(LS_LAN
 function applyLang(){
   document.documentElement.lang=lang;
   $('lbl-tools').textContent=t('tools');$('lbl-def-dev').textContent=t('defDev');
+  if($('lbl-show-sw'))$('lbl-show-sw').textContent=t('showSw');
+  if($('show-dev-sw'))$('show-dev-sw').checked=!!devState.showSw;
   $('btn-cat').textContent=t('updCat');$('btn-add').textContent=t('addMod');
   $('btn-cache').textContent=t('cache');$('btn-unload-all').textContent=t('unloadAll');
   $('lang-btn').textContent=lang==='ru'?'Language: English':'Язык: Русский';
@@ -323,15 +349,21 @@ function cmpVer(a,b){
 }
 async function probeCaps(){
   const p=$('sys-pill');
+  hwInfo={hasGpu:false,gpuClass:'cpu-only',f16:false,isSw:false,ram:navigator.deviceMemory||0};
   if(!window.isSecureContext){p.className='pill err';p.textContent='HTTP insecure';p.title='Cache/WebGPU blocked — open over HTTPS or http://127.0.0.1';return}
-  let gpuTxt='CPU/WASM',cls='warn';
+  let gpuTxt='CPU/WASM',cls='warn',glName='';
+  try{const gl=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');if(gl){const ext=gl.getExtension('WEBGL_debug_renderer_info');glName=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):''}}catch(e){console.debug(e)}
   if(navigator.gpu){
     try{
       const ad=await navigator.gpu.requestAdapter();
       if(ad){
         const f16=ad.features&&ad.features.has('shader-f16');
-        const v=(ad.info&&ad.info.vendor)||'GPU';
-        gpuTxt=v+(f16?' +f16':'');cls='ok';
+        const i=ad.info||{},gn=glName+' '+(i.vendor||'')+' '+(i.architecture||'')+' '+(i.description||'');
+        const isSw=/swiftshader|llvmpipe|software/i.test(gn);
+        const isDisc=/rtx|gtx|radeon\s+rx|geforce/i.test(gn)&&!isSw;
+        const isIgpu=/intel|iris|uhd|arc\s+graphics|radeon\(tm\)|780m|680m|vega|apple\s+m/i.test(gn)&&!isDisc&&!isSw;
+        hwInfo={hasGpu:!isSw,gpuClass:isSw?'cpu-only':(isDisc?'discrete':(isIgpu?'integrated':'webgpu')),f16:!!f16,isSw,ram:navigator.deviceMemory||0};
+        gpuTxt=(i.vendor||'GPU')+(f16?' +f16':'');cls=isSw?'warn':'ok';
       }
     }catch(e){console.debug(e)}
   }
@@ -575,21 +607,22 @@ function renderGrid(){
   $('grid').innerHTML=list.map(m=>{
     const key=encodeURIComponent(m.id),rec=engines.get(m.id),inf=inFlight.get(m.id);
     const isL=!!rec,isBusy=!!(inf&&inf.busy),isC=cachedHints.has(m.id),want=devModeOf(m),diff=isL&&rec.dev&&rec.dev!==want;
+    const fit=fitInfo(m),tip=autoTip(m,want),showSw=!!devState.showSw;
     const lock=m.engine==='webllm'?'GPU only':(m.engine==='tesseract'?'CPU only':'');
-    const sw=lock?`<div class="dev-sw" role="group" aria-label="Backend"><span class="lk">${lock}</span></div>`:
-      `<div class="dev-sw" role="group" aria-label="Backend for ${esc(m.name)}"><button type="button" aria-pressed="${want==='webgpu'}" class="${want==='webgpu'?'act':''}" data-act="dev" data-dev="webgpu">GPU</button><button type="button" aria-pressed="${want==='wasm'}" class="${want==='wasm'?'act':''}" data-act="dev" data-dev="wasm">CPU</button></div>`;
+    const sw=!showSw?'':(lock?`<div class="dev-sw" role="group" aria-label="Backend"><span class="lk">${lock}</span></div>`:
+      `<div class="dev-sw" role="group" aria-label="Backend for ${esc(m.name)}"><button type="button" aria-pressed="${want==='webgpu'}" class="${want==='webgpu'?'act':''}" data-act="dev" data-dev="webgpu">GPU</button><button type="button" aria-pressed="${want==='wasm'}" class="${want==='wasm'?'act':''}" data-act="dev" data-dev="wasm">CPU</button></div>`);
     const cues=[];
     if((m.lang||[]).includes('ru'))cues.push('<span class="tag ru">RU</span>');
     if(m.size_mb)cues.push(`<span class="tag">~${m.size_mb} MB</span>`);
-    cues.push(`<span class="tag" title="${esc(ENG_TIP[m.engine]||m.engine)}">${esc(m.engine)}</span>`);
     if(isL&&rec.dev)cues.push(`<span class="tag ok">${rec.dev==='webgpu'?'GPU':'CPU'}</span>`);
-    else if(isC)cues.push(`<span class="tag ok">cached</span>`);
-    else if(m.tier==='heavy')cues.push(`<span class="tag heavy">HEAVY</span>`);
+    else if(isC)cues.push(`<span class="tag ok">${t('cached')}</span>`);
+    else cues.push(`<span class="tag ${fit.cls}" title="${esc(tip)}">${esc(fit.txt)}</span>`);
     const pPct=inf?Math.round(Math.max(0,Math.min(100,inf.pct||0))):0;
     const pShow=inf&&(isBusy||inf.pct>0);
     const pTxt=inf?inf.txt:(isL?(diff?`${rec.dev==='webgpu'?'GPU':'CPU'} → ${t('reload')}`:''):'');
     const pCls=inf?(inf.kind==='err'?' err':(inf.kind==='warn'?' warn':(inf.kind==='ok'?' ok':''))):'';
-    const actLbl=isBusy?'…':(isL?(diff?`${t('reload')} (${want==='webgpu'?'GPU':'CPU'})`:t('open')):`${t('load')} (${want==='webgpu'?'GPU':'CPU'})`);
+    const devSuffix=showSw?` (${want==='webgpu'?'GPU':'CPU'})`:'';
+    const actLbl=isBusy?'…':(isL?(diff?`${t('reload')}${devSuffix}`:t('open')):`${t('load')}${devSuffix}`);
     const errBtns=(inf&&inf.kind==='err'&&!isBusy)?`<button type="button" data-act="load">${t('retry')}</button>${want==='webgpu'&&!lock?`<button type="button" data-act="try-cpu">${t('tryCpu')}</button>`:''}`:'';
     const cancelBtn=isBusy?`<button type="button" class="warn-b" data-act="cancel">${t('cancel')}</button>`:'';
     const unloadBtn=isL&&!isBusy?`<button type="button" class="dng" data-act="unload">${t('unload')}</button>`:'';
@@ -600,7 +633,7 @@ function renderGrid(){
       <div class="prog${pShow?' on':''}" id="pr-${key}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pPct}" aria-label="${esc(m.name)} progress"><i style="width:${pPct}%"></i></div>
       <div class="ptxt${pCls}" id="pt-${key}">${esc(pTxt)}</div>
       <div class="acts">
-        <button type="button" class="pri" data-act="load"${isBusy?' disabled':''}>${actLbl}</button>
+        <button type="button" class="pri" data-act="load" title="${esc(tip)}"${isBusy?' disabled':''}>${actLbl}</button>
         ${cancelBtn}${errBtns}
         <button type="button" data-act="copy" aria-label="Copy model ID ${esc(m.id)}" title="Copy ID: ${esc(m.id)}">⧉</button>
         ${unloadBtn}${sw}
@@ -652,7 +685,7 @@ async function loadAndRun(id){
       let ep=dev,g;const mk=prov=>new glinerMod.Gliner({tokenizerPath:m.id,onnxSettings:{modelPath:mp,executionProvider:prov,fetchBinary:true},transformersSettings:{useBrowserCache:true},maxWidth:12});
       cb(20,`Loading GLiNER (${ep})…`);
       try{g=mk(ep);await g.initialize()}
-      catch(e1){if(ep!=='webgpu')throw e1;ep='wasm';cb(35,'WebGPU failed → retrying CPU (WASM)…');g=mk(ep);await g.initialize()}
+      catch(e1){if(ep!=='webgpu')throw e1;markGpuFail(id);ep='wasm';cb(35,'WebGPU failed → retrying CPU (WASM)…');g=mk(ep);await g.initialize()}
       if(inf.cancelled){try{g.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'gliner',eng:g,ep,dev:ep,model:m});
     }else if(m.engine==='florence2'){
@@ -661,7 +694,7 @@ async function loadAndRun(id){
       let usedDev=dev,mdl;
       const loadF2=dv=>tfMod.Florence2ForConditionalGeneration.from_pretrained(m.id,{dtype:dv==='webgpu'?{embed_tokens:'fp16',vision_encoder:'fp16',encoder_model:'q4',decoder_model_merged:'q4'}:'q8',device:dv,progress_callback:pc});
       try{mdl=await loadF2(usedDev)}
-      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');mdl=await loadF2('wasm')}
+      catch(e1){if(usedDev!=='webgpu')throw e1;markGpuFail(id);usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');mdl=await loadF2('wasm')}
       const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
       if(inf.cancelled){try{await mdl.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'florence2',eng:{mdl,proc},dev:usedDev,model:m});
@@ -672,7 +705,7 @@ async function loadAndRun(id){
       const getDt=dv=>m.onnx_dtype?(m.onnx_dtype[dv]||m.onnx_dtype):'q8';
       let usedDev=dev,mdl;
       try{mdl=await Cls.from_pretrained(m.id,{dtype:getDt(usedDev),device:usedDev,progress_callback:pc})}
-      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');mdl=await Cls.from_pretrained(m.id,{dtype:getDt('wasm'),device:'wasm',progress_callback:pc})}
+      catch(e1){if(usedDev!=='webgpu')throw e1;markGpuFail(id);usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');mdl=await Cls.from_pretrained(m.id,{dtype:getDt('wasm'),device:'wasm',progress_callback:pc})}
       const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
       if(inf.cancelled){try{await mdl.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'vlm_chat',eng:{mdl,proc},dev:usedDev,model:m});
@@ -680,7 +713,7 @@ async function loadAndRun(id){
       if(!kokoroMod)kokoroMod=await import('https://esm.run/kokoro-js');
       let usedDev=dev,tts;cb(25,`Loading Kokoro-82M (${usedDev})…`);
       try{tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:usedDev})}
-      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(35,'WebGPU failed → retrying CPU (WASM)…');tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:'wasm'})}
+      catch(e1){if(usedDev!=='webgpu')throw e1;markGpuFail(id);usedDev='wasm';cb(35,'WebGPU failed → retrying CPU (WASM)…');tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:'wasm'})}
       if(inf.cancelled){try{await tts.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'kokoro',eng:tts,dev:usedDev,model:m});
     }else if(m.engine==='tesseract'){
@@ -695,14 +728,16 @@ async function loadAndRun(id){
       const pc=p=>{if(p&&typeof p.progress==='number')cb(p.progress,`${p.file||''} ${Math.round(p.progress)}%`.trim());else if(p&&p.status)cb(50,p.status)};
       let usedDev=dev,pipe;
       try{pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{device:usedDev,...(getDt(usedDev)?{dtype:getDt(usedDev)}:{}),progress_callback:pc})}
-      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{device:'wasm',...(getDt('wasm')?{dtype:getDt('wasm')}:{}),progress_callback:pc})}
+      catch(e1){if(usedDev!=='webgpu')throw e1;markGpuFail(id);usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{device:'wasm',...(getDt('wasm')?{dtype:getDt('wasm')}:{}),progress_callback:pc})}
       if(inf.cancelled){try{await pipe.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'transformers',eng:pipe,dev:usedDev,model:m});
     }
+    const finalRec=engines.get(id);if(finalRec&&finalRec.dev==='webgpu')clearGpuFail(id);
     inFlight.delete(id);heavyAck.delete(id);
     await scanCache();renderGrid();openPlay(id);probeCaps();
   }catch(e){
     if(inf.cancelled)return;
+    if(dev==='webgpu'&&m.engine!=='webllm')markGpuFail(id);
     inf.busy=false;inf.pct=0;inf.kind='err';inf.txt='Error: '+e.message;
     renderGrid();
   }
@@ -741,7 +776,9 @@ function openPlay(id){
   const dTag=rec&&rec.dev?(rec.dev==='webgpu'?' · GPU':' · CPU'):'';
   $('p-title').textContent=m.name+dTag;
   const pb=$('pb'),qTag=m.quant?`<span class="tag">${esc(m.quant)}</span>`:'',lTag=(m.lang||[]).length?`<span class="tag">${esc(m.lang.join('/'))}</span>`:'';
-  const info=`<div class="meta">${qTag}${lTag}<span class="tag">${esc(m.engine)}</span></div>`;
+  const altDev=(rec&&rec.dev&&m.engine!=='webllm'&&m.engine!=='tesseract')?(rec.dev==='webgpu'?'wasm':'webgpu'):'';
+  const swBtn=altDev?`<button type="button" style="min-height:24px;padding:2px 8px;margin-left:auto" onclick="setModelDev(${JSON.stringify(m.id).replace(/"/g,'&quot;')},'${altDev}');loadAndRun(${JSON.stringify(m.id).replace(/"/g,'&quot;')})">↺ ${altDev==='webgpu'?'GPU':'CPU'}</button>`:'';
+  const info=`<div class="meta" style="align-items:center">${qTag}${lTag}<span class="tag">${esc(m.engine)}</span>${swBtn}</div>`;
   if(m.category==='text'){
     pb.innerHTML=`${info}<label class="fl">Prompt<textarea id="in-txt" rows="4" placeholder="Ask something…">Explain what a 3G USB modem running Linux can do in 3 bullets.</textarea></label>
       <div class="acts"><button type="button" class="pri" onclick="runText()">Generate</button><button type="button" onclick="stopReq=true">Stop</button><span class="ptxt" id="p-stat"></span></div>
