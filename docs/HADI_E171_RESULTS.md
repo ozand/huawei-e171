@@ -64,3 +64,13 @@ All quality and latency numbers below were measured **directly on live Huawei E1
 - Images: `zImage-hadi-ec` (`4.7 MiB`), `zImage-hadi-r` (`7.1 MiB`), `CONFIG_ARCH_MULTI_V5=y`, `CONFIG_CPU_ARM926T=y`, `# CONFIG_VFP is not set`.
 - Runner/scorer: [run_hadi_live.py](../projects/e171-tool-cascade/run_hadi_live.py), [score_hadi_live.py](../projects/e171-tool-cascade/score_hadi_live.py), [hadirun_all.c](../projects/e171-tool-cascade/hadirun_all.c).
 - Raw commits: `8b9f0a5`, `28804c1`, `745cf98`.
+
+## Shared `11/56` Error Analysis (`r2` + `QM2 full`)
+
+Across `hard_56`, **11/56** queries missed `TOP-1` on both `r2` and `QM2 full` (`#01, #04, #15` in `hard_16`; `8` in blind `hard_40`):
+- **`8/11`** were already inside **`QM2 full` `TOP-5`**, and **`2/11`** (`requests.run`, `scheduler.setActive`) were solved **`TOP-1`** by `ECHYB hybrid_rrf`.
+- **`6/11`** had low `r2` margin (`3,053–14,138 < 18,000`), confirming margin-gated escalation catches the majority of ambiguous queries.
+- Root-cause categories (no `hard_40` wording fed back into training):
+  1. Intra-family action pairs (`parserTest.{getState,start,stop}`, `tasks.{get,getBatch,getLogs}`, `scheduler.{setActive,upsert}`, `requests.{run,batch}`).
+  2. Broad colloquial lifecycle/cleanup/alias synonyms not yet covered in the static 27-group list.
+  3. Ambiguous multi-domain requests requiring semantic vector tie-breaking (`ec61_3l_nce_mrl`).

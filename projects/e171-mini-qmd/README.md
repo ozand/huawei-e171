@@ -28,3 +28,12 @@ zero-RAM `pread()` slice retrieval), built in pure zero-`float`, zero-`libm` C f
   - `QMD_GET #af5c6a 0:72`: **`152 µs`**; `QMD_GET config.get` (`230 B`): **`92 µs`**.
   - `SEARCH RU` (`"список задач"`): **`152 µs`** (all top-3 `tasks.*`); `SEARCH EN` (`"restart daemon"`): **`91 µs`** (`TOP-1: #e0b0fc server.restart`).
   - Clean `BYE_WDT_RESET` → stock **`12d1:1436`**.
+
+## H2 Upgrade (`e171-mini-qmd-v2` & Universal `-DQMD_NO_BUILTIN_SYN`, 2027-01-01)
+- Added RU/EN suffix stemmer, UTF-8 char 4-grams, `BM25F` (`action ×2.5`), weighted `RRF` (`--wb/--wv/--k`), `--vec-q16` direct `EdgeCoder` input, and external **`--syn-file <path>`** (`build_mini_qmd_v2.py` exports `aparser56_v2_nce.syn`, `2,999 B`, `141` entries).
+- Universal binary **`e171-mini-qmd-univ`** (`-DQMD_NO_BUILTIN_SYN`, `495 KiB` stripped `ARMv5TE`) ships **zero** built-in domain synonyms and now lives in clean `zImage-runtime` (`ADR-006`).
+- **Live `CD1E153M` (`hard_56` = `hard_16` + blind `hard_40`, `aparser56_v2_nce.qmdx` `78.5 KiB`):**
+  - `QM2 nosyn` (stem+4g): `miss = 0/56` (down from `5/16`!), `TOP-1 = 29/56 (51.8%)`, **`TOP-5 = 49/56 (87.5%)`**, `442 µs` pure.
+  - **`QM2 full` (+synonyms):** **`TOP-1 = 32/56 (57.1%)`**, `hard_40 = 22/40 (55.0%)`, **`TOP-5 = 49/56 (87.5%)`**, **`1,404 µs`** pure, `14.0 MiB` free.
+  - **`ECHYB hybrid_rrf` (`wb=1, wv=2, k=30` + live `ec61_3l_nce_mrl`):** `hard_16 = 11/16 (68.8%)`, `hard_56 = 32/56 (57.1%)` T1 / **`49/56 (87.5%)`** T5 (`≥ max(QM2, ec3l)`).
+- See [`docs/HADI_E171_RESULTS.md`](../../docs/HADI_E171_RESULTS.md) and [`ADR-006`](../../docs/adr/ADR-006-platform-runtime-vs-aparser-bundle.md).

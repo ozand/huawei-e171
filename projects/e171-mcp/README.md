@@ -58,4 +58,11 @@ Reuses [`../cardputer-sidecar/e171-sidecar-proto/`](../cardputer-sidecar/e171-si
     - Corrupted CRC -> JSON-RPC **`-32700` `CrcMismatch { rx: 34263, calc: 41853 }`**.
   - `proto_encode("abc")`: `len=7 chunks=1 hex=06616263514a00`.
   - `py_eval("print(6*7)")`: `42`; `java_run("HelloE171")`: `JAVA_HELLO_E171_OK`, `42`, `E171_JVM_RET=0`.
+
+## `ADR-006` Cascade Update (`15` Tools, Live `CD1E153M` 2027-01-01)
+
+- Added **`qmd_search`** (calls universal `e171-mini-qmd-univ` with optional external `--syn-file`) and **`tool_cascade`** (`r2` → `QM2 full` fallback on low margin, default `margin_threshold=18000`, optional `ids` → `ec61_3l_nce_mrl` `hybrid_rrf`). Model lookups prefer `/mnt/apps/aparser/` (`microSD`) before `/apps/`.
+- Binary: **`908 KiB`** static `ARMv5TE` (`no dynamic section`, `SHA-256: fad237560fb4fddecb8f00ba5e4f4344eef1be19e5aac01ee14b53ab60692434`), `cargo test: 4/4` pass.
+- **Live `zImage-runtime` (`2.91 MiB`):** `/apps:` empty, `MemFree=14,684 kB`, `MCPC_RUN tools/list` **`0.31 s`** (`15` tools), `BAD_CRC -32700`, clean `12d1:1436`.
+- **Live `zImage-aparser` (`5.55 MiB`, [`test_mcp_cascade_ram.py`](test_mcp_cascade_ram.py)):** `MemFree=15,468 kB`, `qmd_search` (`1,526 µs` pure, external `.syn`), `tool_cascade` fast-path (`"tier":"r2","action":"tasks.control","margin":114780`), low-margin fallback (**`"tier":"qm2","action":"config.get","router_top1":"config.update"`**), optional `hybrid_rrf` (`4.31 s`), `BAD_CRC -32700`, clean `12d1:1436`.
   - `unknown_tool("nope")`: `isError: true`; clean `REBOOT` -> `12d1:1436`.

@@ -12,7 +12,14 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#ifndef QMD_NO_BUILTIN_SYN
 #include "mini_qmd_syn.h"
+#endif
+
+#define MAX_EXT_SYN 256
+typedef struct { char pref[48]; uint32_t canon_h; } ExtSyn;
+static ExtSyn EXT_SYNS[MAX_EXT_SYN];
+static size_t EXT_SYN_COUNT = 0;
 
 #define EQMD_MAGIC   0x45514D44u
 #define EQMD_VERSION 1u
@@ -107,19 +114,55 @@ static void add_term_score(const EqmdIdx *idx, uint32_t h, uint32_t wt_q8, uint3
     }
 }
 
+static int load_syn_file(const char *path) {
+    FILE *f = fopen(path, "r"); if (!f) return -1;
+    char line[128]; EXT_SYN_COUNT = 0;
+    while (EXT_SYN_COUNT < MAX_EXT_SYN && fgets(line, sizeof(line), f)) {
+        size_t l = strlen(line);
+        while (l && (line[l - 1] == '\n' || line[l - 1] == '\r')) line[--l] = '\0';
+        char *tab = strchr(line, '\t'); if (!tab || tab == line) continue;
+        *tab++ = '\0'; if (!*tab) continue;
+        uint8_t lp[48], lc[48];
+        size_t pl = lower_utf8((const uint8_t *)line, strlen(line), lp, sizeof(lp));
+        if (pl == 0) continue;
+        memcpy(EXT_SYNS[EXT_SYN_COUNT].pref, lp, pl + 1);
+        if (tab[0] == '0' && (tab[1] == 'x' || tab[1] == 'X')) {
+            EXT_SYNS[EXT_SYN_COUNT].canon_h = (uint32_t)strtoul(tab, NULL, 16);
+        } else {
+            size_t cl = lower_utf8((const uint8_t *)tab, strlen(tab), lc, sizeof(lc));
+            EXT_SYNS[EXT_SYN_COUNT].canon_h = fnv1a_raw(lc, cl) ^ 0x33330001u;
+        }
+        EXT_SYN_COUNT++;
+    }
+    fclose(f); return 0;
+}
+
 static void expand_word(const EqmdIdx *idx, const uint8_t *w, size_t len, uint32_t lex[MAX_DOCS], int use_syn, int use_4g) {
     uint8_t st[128];
     size_t sl = stem_word(w, len, st);
     add_term_score(idx, fnv1a_raw(w, len), 256u, lex);
     add_term_score(idx, fnv1a_raw(st, sl) ^ 0x55550001u, 218u, lex);
     if (use_syn) {
-        for (size_t i = 0; i < QMD_SYN_COUNT; i++) {
-            size_t pl = strlen(QMD_SYNS[i].pref);
-            if ((len >= pl && memcmp(w, QMD_SYNS[i].pref, pl) == 0) ||
-                (sl >= pl && memcmp(st, QMD_SYNS[i].pref, pl) == 0)) {
-                add_term_score(idx, QMD_SYNS[i].canon_h, 179u, lex);
+        if (EXT_SYN_COUNT > 0) {
+            for (size_t i = 0; i < EXT_SYN_COUNT; i++) {
+                size_t pl = strlen(EXT_SYNS[i].pref);
+                if ((len >= pl && memcmp(w, EXT_SYNS[i].pref, pl) == 0) ||
+                    (sl >= pl && memcmp(st, EXT_SYNS[i].pref, pl) == 0)) {
+                    add_term_score(idx, EXT_SYNS[i].canon_h, 179u, lex);
+                }
             }
         }
+#ifndef QMD_NO_BUILTIN_SYN
+        else {
+            for (size_t i = 0; i < QMD_SYN_COUNT; i++) {
+                size_t pl = strlen(QMD_SYNS[i].pref);
+                if ((len >= pl && memcmp(w, QMD_SYNS[i].pref, pl) == 0) ||
+                    (sl >= pl && memcmp(st, QMD_SYNS[i].pref, pl) == 0)) {
+                    add_term_score(idx, QMD_SYNS[i].canon_h, 179u, lex);
+                }
+            }
+        }
+#endif
     }
     if (use_4g) {
         size_t off[64], nc = 0;
@@ -243,7 +286,7 @@ static void score_v2(const EqmdIdx *idx, const char *q, const int8_t *qv, uint32
 
 int main(int argc, char **argv) {
     if (argc < 4 || strcmp(argv[1], "--search") != 0) {
-        fprintf(stderr, "Usage: %s --search <idx.qmdx> <query> [--vec-q16 csv] [--wb N] [--wv N] [--k N] [--nosyn] [--no4g] [-n TOPK]\n", argv[0]);
+        fprintf(stderr, "Usage: %s --search <idx.qmdx> <query> [--syn-file f.syn] [--vec-q16 csv] [--wb N] [--wv N] [--k N] [--nosyn] [--no4g] [-n TOPK]\n", argv[0]);
         return 2;
     }
     EqmdIdx idx; if (load_eqmd(argv[2], &idx) != 0) { fprintf(stderr, "load failed\n"); return 1; }
@@ -254,6 +297,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--wb") == 0 && i + 1 < argc) wb = (uint32_t)atoi(argv[++i]);
         else if (strcmp(argv[i], "--wv") == 0 && i + 1 < argc) wv = (uint32_t)atoi(argv[++i]);
         else if (strcmp(argv[i], "--k") == 0 && i + 1 < argc) k_rrf = (uint32_t)atoi(argv[++i]);
+        else if (strcmp(argv[i], "--syn-file") == 0 && i + 1 < argc) { if (load_syn_file(argv[++i]) != 0) { fprintf(stderr, "syn-file failed\n"); return 1; } }
         else if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) topk = atoi(argv[++i]);
         else if (strcmp(argv[i], "--nosyn") == 0) use_syn = 0;
         else if (strcmp(argv[i], "--no4g") == 0) use_4g = 0;

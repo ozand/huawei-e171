@@ -34,9 +34,9 @@ Two findings converged after live `CD1E153M` HADI testing (`zImage-hadi-ec` `4.7
 |---|---|---|
 | `r2 → QM2 full` (`20%` gate) beats standalone `r2` on `hard_56` at `< 10 ms` avg | Live `CD1E153M` `zImage-hadi-r` (`30c7b3d`) | passing (`41/56 = 73.2%`, `5.6 ms` avg) |
 | `BitNet5` `moe5` degrades `r1` on live hardware | Live `CD1E153M` `hra moe5` (`30c7b3d`) | passing (`9/16` vs `11/16`) |
-| `build_runtime_zimage.sh` default omits `/apps/*.bin` and `e171-mini-qmd-v2` | `bash -n` + inspect generated `initramfs_rt.list` | passing (syntax checked; live repack not yet run) |
-| `build_runtime_zimage.sh --bundle aparser` emits separate `zImage-aparser` | `./build_runtime_zimage.sh --bundle aparser` on `ozx1nano` | not yet run |
-| `mini-QMD v2` loads synonyms from external `.qmdx` / file | deferred non-goal | not yet written |
+| `build_runtime_zimage.sh` default emits clean `zImage-runtime` (`0` `/apps/*`, universal `e171-mini-qmd-univ`) | Live `CD1E153M` `zImage-runtime` (`2.91 MiB`, `SHA-256: 73f1c7bb...e885`) | passing (`/apps:` empty, `14.3 MiB` free, `15` MCP tools, `BAD_CRC -32700`) |
+| `build_runtime_zimage.sh --bundle aparser` emits lean `zImage-aparser` with `e171-mcp` COBS cascade | Live `CD1E153M` `zImage-aparser` (`5.55 MiB`, `SHA-256: c8cac2a9...5235`) | passing (`15.1 MiB` free, `r2`, `qm2` rescue `config.update→config.get`, `hybrid_rrf`, `BAD_CRC -32700`) |
+| `mini-QMD v2` loads synonyms externally via `--syn-file` (`-DQMD_NO_BUILTIN_SYN`) | `e171-mini-qmd-univ` (`495K`, `strings` check + live `qmd_search`) | passing (`CLEAN_ZERO_BUILTIN_SYN`, `1,526 µs` pure) |
 
 ## References
 - [HADI_E171_RESULTS.md](../HADI_E171_RESULTS.md)

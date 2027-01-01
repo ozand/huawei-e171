@@ -177,7 +177,13 @@ def build_v2_index(out_path: str, cards_vec_json: str, syn_h_path: str) -> dict:
                 f.write(f'    {{"{pref}", 0x{ch:08X}u}},\n')
         f.write("};\n")
         f.write("#define QMD_SYN_COUNT (sizeof(QMD_SYNS) / sizeof(QMD_SYNS[0]))\n")
-    return {"bytes": sz, "docs": n, "terms": len(sorted_hashes), "postings": pidx, "vec_dim": vec_dim}
+    syn_txt = os.path.splitext(out_path)[0] + ".syn"
+    with open(syn_txt, "w", encoding="utf-8") as f:
+        for pref, canons in sorted(SYN_MAP.items()):
+            for c in canons:
+                ch = BM.fnv1a_32(c) ^ 0x33330001
+                f.write(f"{pref}\t0x{ch:08X}\n")
+    return {"bytes": sz, "docs": n, "terms": len(sorted_hashes), "postings": pidx, "vec_dim": vec_dim, "syn_file": syn_txt}
 
 
 if __name__ == "__main__":

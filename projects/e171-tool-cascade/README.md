@@ -38,7 +38,13 @@ End-to-end showcase combining the verified techniques for `ARM926EJ-S`
 | `moe_int8_d128` (`e171-moe-llm`, `n=20`) | `1.10 MiB` | `1.100` | `0.550` | `0.550` | `0.550` |
 
 ## Deployed Bundle & Live Status
-`zImage-runtime` (`4.1 MiB`, built with `e171-moe-v5`) now ships the **56-method Qwen-distilled bundle** (`router_56.bin` `898.0 KiB`, `model_bitnet5_loop2_56.bin` `454.5 KiB`, `tok_56.bin` `1.6 KiB`, `cards.bin` `7.5 KiB`). Verified live on `CD1E153M` (`3-3.3.2`, `13.5–14.2 MiB` free RAM) via `MCPC_RUN` COBS (`>64 B` frames — avoids the `64 B` USB bulk limit of raw `RUN`): `tool_route` (`config.get`, `tasks.clearCompleted`, `tasks.getLogs`), `tool_gen` (`scheduler.setActive` `active:false` at `13.6 tok/s`; `13.9 tok/s` on `config`), `card_lookup` (`458–550 µs`), `dsp_anomaly` (`18 µs/frame`), bad-CRC `-32700`.
+Per [`ADR-006`](../../docs/adr/ADR-006-platform-runtime-vs-aparser-bundle.md), the clean platform image **`zImage-runtime` (`3.0 MiB`)** no longer bundles private A-Parser weights. Use `microSD` (`/mnt/apps/aparser/`) or `./build_runtime_zimage.sh --bundle aparser` → **`zImage-aparser` (`6.2 MiB`)**.
+
+**Live `CD1E153M` HADI default (2027-01-01, [`docs/HADI_E171_RESULTS.md`](../../docs/HADI_E171_RESULTS.md)):**
+- **`r2` (`r56s_8k_wb.bin`, `898 KiB`) → `QM2 full` (`78.5 KiB`) at lowest-margin `20%` gate:** **`41/56 (73.2%)`**, blind `hard_40 = 29/40 (72.5%)`, **`5.6 ms` avg** (`137×` faster than `r2 → echyb` at identical `41/56`) + deterministic `slot_extract.py`.
+- `BitNet5` (`e171-moe`) retired from A-Parser method selection (`moe5` `9/16` vs `r1` `11/16`; duplicate `"` suffix bug after byte-Trie lock).
+
+*(Previous 2026-12-30 baseline verified `e171-moe-v5` over `MCPC_RUN` COBS at `13.5–14.2 MiB` free RAM, `tool_route`, `tool_gen` `13.6–13.9 tok/s`, `card_lookup` `458–550 µs`, `dsp_anomaly` `18 µs/frame`, bad-CRC `-32700`.)*
 
 ### Live A-Parser `1.2.4012` `POST /API/v2` Verification (Read-Only)
 End-to-end `E171 (MCPC_RUN COBS)` → `cascade_bridge.py` (`slot_extract.py`) → live A-Parser `POST /API/v2` (IP/password supplied via env, never committed):

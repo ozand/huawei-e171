@@ -36,3 +36,12 @@ arm-linux-gnueabi-gcc -O3 -march=armv5te -mtune=arm926ej-s \
 - **Live Huawei E171 (`3-3.3.2`, RAM-boot `zImage-ai-bench` `2.3 MiB`, `495 KiB` static `ARMv5TE` ELF, clean `REBOOT` → `12d1:1436`):**
   - `ROUTER_BENCH label=dsp_fft iters=1000 total_us=37475 per_req_us=37 mem_free_kb=21276 sink=1000`
   - `status` → `sys_status`, `reboot` → `reboot_stock`.
+
+## H1 Upgrade (`e171-router-v3`, Live `CD1E153M` 2027-01-01)
+- Added backward-compatible `pad0 & 1u` flag in `e171_router.c` (salted word unigrams + bigrams, `×2` weight).
+- On `hard_56` (`hard_16` + strictly disjoint blind `hard_40`, `zImage-hadi-r` `7.1 MiB`, `898 KiB` model):
+  - `r0` (base `router_56`): `33/56 (58.9%)`, `hard_40 = 23/40 (57.5%)`, `183 µs`.
+  - `r1` (`r56s_8k`, colloquial distill): `39/56 (69.6%)`, `hard_40 = 28/40 (70.0%)`, `183 µs`.
+  - **`r2` (`r56s_8k_wb`, word+bigram `8K`):** **`40/56 (71.4%)`**, **`hard_40 = 29/40 (72.5%)`**, **`213 µs`**, `6.54×` margin separation (`mgn_ok_med=83,657` vs `mgn_bad_med=12,785`).
+  - `r3` (`r56s_16k_wb`, `1.75 MiB`): `39/56 (69.6%)`, rejected (keep `8K`).
+- See [`docs/HADI_E171_RESULTS.md`](../../docs/HADI_E171_RESULTS.md) and [`ADR-006`](../../docs/adr/ADR-006-platform-runtime-vs-aparser-bundle.md).

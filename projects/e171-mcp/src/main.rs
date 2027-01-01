@@ -80,6 +80,80 @@ fn run_cmd(prog: &str, args: &[&str]) -> Result<String, String> {
     }
 }
 
+fn first_existing<'a>(cands: &[&'a str]) -> Option<&'a str> {
+    cands.iter().copied().find(|p| std::path::Path::new(p).exists())
+}
+
+fn parse_router_margin(out: &str) -> (String, i32) {
+    let line = out.lines().next().unwrap_or("").trim();
+    let (label, rest) = match line.split_once('|') {
+        Some(p) => p,
+        None => return (line.to_string(), 0),
+    };
+    let mut s1: i32 = i32::MIN;
+    let mut s2: i32 = i32::MIN;
+    let mut cnt = 0usize;
+    for tok in rest.split(',') {
+        if let Ok(v) = tok.trim().parse::<i32>() {
+            cnt += 1;
+            if v > s1 {
+                s2 = s1;
+                s1 = v;
+            } else if v > s2 {
+                s2 = v;
+            }
+        }
+    }
+    let mgn = if cnt >= 2 { s1.saturating_sub(s2) } else { 0 };
+    (label.to_string(), mgn)
+}
+
+fn parse_qmd_top5(out: &str) -> Vec<String> {
+    let mut res = Vec::new();
+    for line in out.lines() {
+        let b = line.as_bytes();
+        if b.len() >= 4 && b[0] >= b'1' && b[0] <= b'5' && b[1] == b'.' && b[2] == b' ' {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() >= 3 {
+                res.push(parts[2].to_string());
+            }
+        }
+    }
+    res
+}
+
+fn run_qmd_search(query: &str, vec_q16: Option<&str>) -> Result<String, String> {
+    let bin = first_existing(&["/bin/e171-mini-qmd", "/runtimes/e171-mini-qmd", "/bin/qm2"])
+        .ok_or_else(|| "e171-mini-qmd binary not found".to_string())?;
+    let idx = first_existing(&[
+        "/mnt/apps/aparser/aparser56_v2_nce.qmdx",
+        "/mnt/aparser56_v2_nce.qmdx",
+        "/apps/aparser56_v2_nce.qmdx",
+    ])
+    .ok_or_else(|| "aparser56_v2_nce.qmdx not found".to_string())?;
+    let mut args = vec!["--search", idx, query];
+    let syn = first_existing(&[
+        "/mnt/apps/aparser/aparser56_v2_nce.syn",
+        "/mnt/aparser56_v2_nce.syn",
+        "/apps/aparser56_v2_nce.syn",
+    ]);
+    if let Some(sf) = syn {
+        args.push("--syn-file");
+        args.push(sf);
+    }
+    if let Some(vq) = vec_q16 {
+        args.push("--vec-q16");
+        args.push(vq);
+        args.push("--wb");
+        args.push("1");
+        args.push("--wv");
+        args.push("2");
+        args.push("--k");
+        args.push("30");
+    }
+    run_cmd(bin, &args)
+}
+
 fn call_tool(name: &str, args_obj: &str) -> Result<String, String> {
     match name {
         "e171_info" => Ok(state_text()),
@@ -126,7 +200,78 @@ fn call_tool(name: &str, args_obj: &str) -> Result<String, String> {
         "tool_route" => {
             let q = extract_string_field(args_obj, "query")
                 .ok_or_else(|| "missing string arg 'query'".to_string())?;
-            run_cmd("/bin/e171-router", &["/apps/router.bin", &q])
+            let rp = first_existing(&[
+                "/mnt/apps/aparser/router.bin",
+                "/mnt/apps/aparser/r56s_8k_wb.bin",
+                "/apps/router.bin",
+            ])
+            .ok_or_else(|| "router.bin not found".to_string())?;
+            run_cmd("/bin/e171-router", &[rp, &q])
+        }
+        "qmd_search" => {
+            let q = extract_string_field(args_obj, "query")
+                .ok_or_else(|| "missing string arg 'query'".to_string())?;
+            run_qmd_search(&q, None)
+        }
+        "tool_cascade" => {
+            let q = extract_string_field(args_obj, "query")
+                .ok_or_else(|| "missing string arg 'query'".to_string())?;
+            let thr = extract_raw_field(args_obj, "margin_threshold")
+                .and_then(|s| s.parse::<i32>().ok())
+                .unwrap_or(18_000);
+            let rp = first_existing(&[
+                "/mnt/apps/aparser/router.bin",
+                "/mnt/apps/aparser/r56s_8k_wb.bin",
+                "/apps/router.bin",
+            ])
+            .ok_or_else(|| "router.bin not found".to_string())?;
+            let r_out = run_cmd("/bin/e171-router", &[rp, &q])?;
+            let (r_top1, margin) = parse_router_margin(&r_out);
+            let ids_opt = extract_string_field(args_obj, "ids");
+            if margin >= thr && ids_opt.is_none() {
+                return Ok(format!(
+                    "{{\"tier\":\"r2\",\"action\":{},\"margin\":{},\"fallback\":false}}",
+                    json_str(&r_top1), margin
+                ));
+            }
+            if let Some(ids) = ids_opt {
+                if !ids.bytes().all(|b| b.is_ascii_digit() || b == b',') {
+                    return Err("ids must be comma-separated uint32".to_string());
+                }
+                let ec_bin = first_existing(&["/bin/e171-edgecoder", "/runtimes/e171-edgecoder"])
+                    .ok_or_else(|| "e171-edgecoder not found".to_string())?;
+                let ec_m = first_existing(&[
+                    "/mnt/apps/aparser/ec61_3l_nce_mrl_int4.bin",
+                    "/apps/ec61_3l_nce_mrl_int4.bin",
+                    "/apps/edgecoder.bin",
+                ])
+                .ok_or_else(|| "edgecoder model not found".to_string())?;
+                let ec_e = first_existing(&[
+                    "/mnt/apps/aparser/ec61_3l_nce_mrl.emb",
+                    "/apps/ec61_3l_nce_mrl.emb",
+                    "/apps/edgecoder.emb",
+                ])
+                .unwrap_or("-");
+                let ec_out = run_cmd(ec_bin, &["--embed", ec_m, ec_e, &ids])?;
+                let vec = ec_out.split_once("|VEC=").map(|x| x.1.trim())
+                    .ok_or_else(|| "missing |VEC= from edgecoder".to_string())?;
+                let q_out = run_qmd_search(&q, Some(vec))?;
+                let t5 = parse_qmd_top5(&q_out);
+                let act = t5.first().cloned().unwrap_or_else(|| r_top1.clone());
+                let t5j: Vec<String> = t5.iter().map(|s| json_str(s)).collect();
+                return Ok(format!(
+                    "{{\"tier\":\"hybrid_rrf\",\"action\":{},\"router_top1\":{},\"margin\":{},\"fallback\":true,\"top5\":[{}]}}",
+                    json_str(&act), json_str(&r_top1), margin, t5j.join(",")
+                ));
+            }
+            let q_out = run_qmd_search(&q, None)?;
+            let t5 = parse_qmd_top5(&q_out);
+            let act = t5.first().cloned().unwrap_or_else(|| r_top1.clone());
+            let t5j: Vec<String> = t5.iter().map(|s| json_str(s)).collect();
+            Ok(format!(
+                "{{\"tier\":\"qm2\",\"action\":{},\"router_top1\":{},\"margin\":{},\"fallback\":true,\"top5\":[{}]}}",
+                json_str(&act), json_str(&r_top1), margin, t5j.join(",")
+            ))
         }
         "card_lookup" => {
             let action = extract_string_field(args_obj, "action")
@@ -156,14 +301,22 @@ fn call_tool(name: &str, args_obj: &str) -> Result<String, String> {
             if !ids.bytes().all(|b| b.is_ascii_digit() || b == b',') {
                 return Err("ids must be comma-separated uint32".to_string());
             }
-            let emb = if std::path::Path::new("/mnt/edgecoder.emb").exists() {
-                "/mnt/edgecoder.emb"
-            } else if std::path::Path::new("/apps/edgecoder.emb").exists() {
-                "/apps/edgecoder.emb"
-            } else {
-                "-"
-            };
-            run_cmd("/runtimes/e171-edgecoder", &["--embed", "/apps/edgecoder.bin", emb, &ids])
+            let ec_bin = first_existing(&["/bin/e171-edgecoder", "/runtimes/e171-edgecoder"])
+                .ok_or_else(|| "e171-edgecoder not found".to_string())?;
+            let mp = first_existing(&[
+                "/mnt/apps/aparser/ec61_3l_nce_mrl_int4.bin",
+                "/apps/ec61_3l_nce_mrl_int4.bin",
+                "/apps/edgecoder.bin",
+            ])
+            .ok_or_else(|| "edgecoder model not found".to_string())?;
+            let emb = first_existing(&[
+                "/mnt/apps/aparser/ec61_3l_nce_mrl.emb",
+                "/mnt/edgecoder.emb",
+                "/apps/ec61_3l_nce_mrl.emb",
+                "/apps/edgecoder.emb",
+            ])
+            .unwrap_or("-");
+            run_cmd(ec_bin, &["--embed", mp, emb, &ids])
         }
         _ => Err(format!("unknown tool: {}", name)),
     }
@@ -183,7 +336,9 @@ const TOOLS_JSON: &str = concat!(
     r#"{"name":"card_lookup","description":"Read OpenAPI 3.1.0 card for an A-Parser method via ECDX pread()","inputSchema":{"type":"object","properties":{"action":{"type":"string"}},"required":["action"]}},"#,
     r#"{"name":"tool_gen","description":"Generate A-Parser JSON tool-call via Level-2 bitnet5 loop2 MoE","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},"#,
     r#"{"name":"dsp_anomaly","description":"Classify Q15 spectral/telemetry frame (or run 500-iter bench) via ARMv5TE MLP","inputSchema":{"type":"object","properties":{"features":{"type":"string"}}}},"#,
-    r#"{"name":"enc_embed","description":"Run EdgeCoder DeBERTa-v2 encoder on host-tokenized comma-separated IDs","inputSchema":{"type":"object","properties":{"ids":{"type":"string"}},"required":["ids"]}}"#,
+    r#"{"name":"enc_embed","description":"Run EdgeCoder DeBERTa-v2 encoder on host-tokenized comma-separated IDs","inputSchema":{"type":"object","properties":{"ids":{"type":"string"}},"required":["ids"]}},"#,
+    r#"{"name":"qmd_search","description":"Search mini-QMD v2 index (BM25F + RU/EN stem + optional external --syn-file)","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},"#,
+    r#"{"name":"tool_cascade","description":"ADR-006 cascade: r2 router -> QM2 full fallback on low margin (optional ids for hybrid_rrf)","inputSchema":{"type":"object","properties":{"query":{"type":"string"},"margin_threshold":{"type":"integer"},"ids":{"type":"string"}},"required":["query"]}}"#,
     r#"]}"#
 );
 
@@ -376,5 +531,16 @@ mod tests {
         let dlen = decode_frame(&wire[..wlen], &mut dec).unwrap();
         let resp = handle_request(core::str::from_utf8(&dec[..dlen]).unwrap()).unwrap();
         assert_eq!(resp, r#"{"jsonrpc":"2.0","id":7,"result":{}}"#);
+    }
+
+    #[test]
+    fn cascade_parsers_and_tools_list() {
+        let (lbl, mgn) = parse_router_margin("tasks.control|100,25000,4000\n");
+        assert_eq!(lbl, "tasks.control");
+        assert_eq!(mgn, 21000);
+        let t5 = parse_qmd_top5("QMD2_OK mode=bm25f_v2 us=440\n1. #abc tasks.get rrf=10 lex=5 vec=0\n2. #def tasks.list rrf=8 lex=4 vec=0\n");
+        assert_eq!(t5, vec!["tasks.get", "tasks.list"]);
+        let tl = handle_request(r#"{"jsonrpc":"2.0","id":8,"method":"tools/list"}"#).unwrap();
+        assert!(tl.contains("\"qmd_search\"") && tl.contains("\"tool_cascade\""));
     }
 }

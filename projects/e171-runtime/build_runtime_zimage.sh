@@ -47,6 +47,9 @@ fi
 if test -f "$ART/e171-edgecoder-v2"; then
     ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-edgecoder $ART/e171-edgecoder-v2 0755 0 0"
 fi
+if test -f "$ART/e171-mini-qmd-univ"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-mini-qmd $ART/e171-mini-qmd-univ 0755 0 0"
+fi
 if test -f "$ART/e171-card"; then
     ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-card $ART/e171-card 0755 0 0"
 fi
@@ -56,30 +59,37 @@ fi
 if test -f "$ART/e171-fft-anomaly"; then
     ML_LINES="${ML_LINES}"$'\n'"file /runtimes/e171-fft-anomaly $ART/e171-fft-anomaly 0755 0 0"
 fi
-# ADR-006: keep default zImage-runtime clean of domain-specific A-Parser models
-# and mini-QMD hardcoded synonyms (mini_qmd_syn.h). Use --bundle aparser for RAM-only
-# private builds or place models on microSD (/mnt/apps/aparser/).
+# ADR-006: keep default zImage-runtime clean of domain-specific A-Parser models.
+# e171-mini-qmd-univ is compiled with -DQMD_NO_BUILTIN_SYN (zero built-in synonyms);
+# pass --syn-file /mnt/apps/aparser/aparser56_v2_nce.syn at runtime or use --bundle aparser.
 OUT_NAME="zImage-runtime"
 LIST_PATH="$OUT/initramfs_rt.list"
 if test "$BUNDLE" = "aparser"; then
     OUT_NAME="zImage-aparser"
     LIST_PATH="$OUT/initramfs_aparser.list"
-    if test -f "$ART/e171-mini-qmd-v2"; then
-        ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-mini-qmd $ART/e171-mini-qmd-v2 0755 0 0"
-    fi
-    for pair in \
-        "router.bin:$ROOT/work/hadi2/r56s_8k_wb.bin" \
-        "aparser56_v2_nce.qmdx:$ROOT/work/hadi2/aparser56_v2_nce.qmdx" \
-        "ec61_3l_nce_mrl_int4.bin:$ROOT/work/hadi2/ec61_3l_nce_mrl_int4.bin" \
-        "ec61_3l_nce_mrl.emb:$ROOT/work/hadi2/ec61_3l_nce_mrl.emb"; do
-        dst="${pair%%:*}"; src="${pair#*:}"
-        if test -f "$src"; then
-            ML_LINES="${ML_LINES}"$'\n'"file /apps/$dst $src 0644 0 0"
-        fi
-    done
-fi
-
-cat > "$LIST_PATH" <<EOF
+    QMD_BIN="$ART/e171-mini-qmd-univ"
+    if ! test -f "$QMD_BIN"; then QMD_BIN="$ART/e171-mini-qmd-v2"; fi
+    cat > "$LIST_PATH" <<EOF
+dir /bin 0755 0 0
+dir /dev 0755 0 0
+dir /runtimes 0755 0 0
+dir /apps 0755 0 0
+nod /dev/console 0600 0 0 c 5 1
+nod /dev/e171log 0600 0 0 c 10 120
+nod /dev/e171cmd 0600 0 0 c 10 121
+$MCP_LINE
+file /bin/e171-router $ART/e171-router-v3 0755 0 0
+file /bin/e171-edgecoder $ART/e171-edgecoder-v2 0755 0 0
+file /bin/e171-mini-qmd $QMD_BIN 0755 0 0
+file /apps/router.bin $ROOT/work/hadi2/r56s_8k_wb.bin 0644 0 0
+file /apps/aparser56_v2_nce.qmdx $ROOT/work/hadi2/aparser56_v2_nce.qmdx 0644 0 0
+file /apps/aparser56_v2_nce.syn $ROOT/work/hadi2/aparser56_v2_nce.syn 0644 0 0
+file /apps/ec61_3l_nce_mrl_int4.bin $ROOT/work/hadi2/ec61_3l_nce_mrl_int4.bin 0644 0 0
+file /apps/ec61_3l_nce_mrl.emb $ROOT/work/hadi2/ec61_3l_nce_mrl.emb 0644 0 0
+file /init $OUT/e171-rt-init 0755 0 0
+EOF
+else
+    cat > "$LIST_PATH" <<EOF
 dir /bin 0755 0 0
 dir /dev 0755 0 0
 dir /runtimes 0755 0 0
@@ -99,16 +109,17 @@ file /tinybot.py $ROOT/work/tinybot.py 0644 0 0
 file /init $OUT/e171-rt-init 0755 0 0
 EOF
 
-if test -d "$OUT/jvm-lib-test"; then
-    echo "dir /runtimes/jvm-lib 0755 0 0" >> "$LIST_PATH"
-    find "$OUT/jvm-lib-test" -type d | sort | tail -n +2 | while read -r d; do
-        rel=${d#$OUT/jvm-lib-test/}
-        echo "dir /runtimes/jvm-lib/$rel 0755 0 0" >> "$LIST_PATH"
-    done
-    find "$OUT/jvm-lib-test" -type f | sort | while read -r f; do
-        rel=${f#$OUT/jvm-lib-test/}
-        echo "file /runtimes/jvm-lib/$rel $f 0644 0 0" >> "$LIST_PATH"
-    done
+    if test -d "$OUT/jvm-lib-test"; then
+        echo "dir /runtimes/jvm-lib 0755 0 0" >> "$LIST_PATH"
+        find "$OUT/jvm-lib-test" -type d | sort | tail -n +2 | while read -r d; do
+            rel=${d#$OUT/jvm-lib-test/}
+            echo "dir /runtimes/jvm-lib/$rel 0755 0 0" >> "$LIST_PATH"
+        done
+        find "$OUT/jvm-lib-test" -type f | sort | while read -r f; do
+            rel=${f#$OUT/jvm-lib-test/}
+            echo "file /runtimes/jvm-lib/$rel $f 0644 0 0" >> "$LIST_PATH"
+        done
+    fi
 fi
 
 grep -q "^CONFIG_ARCH_MULTI_V5=y" "$OUT/kbuild/.config"
