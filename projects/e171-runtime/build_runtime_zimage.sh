@@ -28,14 +28,24 @@ JVM_LINES=""
 if test -f "$ART/e171-jvm"; then
     JVM_LINES="file /runtimes/e171-jvm $ART/e171-jvm 0755 0 0"
 fi
+BUNDLE=""
+if test "${1:-}" = "--bundle" && test -n "${2:-}"; then
+    BUNDLE="$2"
+    shift 2
+fi
+if test -n "$BUNDLE" && test "$BUNDLE" != "aparser"; then
+    echo "Unknown --bundle '$BUNDLE' (supported: aparser)" >&2
+    exit 2
+fi
+
 ML_LINES=""
-if test -f "$ART/e171-router-v2"; then
+if test -f "$ART/e171-router-v3"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-router $ART/e171-router-v3 0755 0 0"
+elif test -f "$ART/e171-router-v2"; then
     ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-router $ART/e171-router-v2 0755 0 0"
 fi
-if test -f "$ART/e171-moe-v5"; then
-    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-moe $ART/e171-moe-v5 0755 0 0"
-elif test -f "$ART/e171-moe-v4"; then
-    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-moe $ART/e171-moe-v4 0755 0 0"
+if test -f "$ART/e171-edgecoder-v2"; then
+    ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-edgecoder $ART/e171-edgecoder-v2 0755 0 0"
 fi
 if test -f "$ART/e171-card"; then
     ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-card $ART/e171-card 0755 0 0"
@@ -46,26 +56,30 @@ fi
 if test -f "$ART/e171-fft-anomaly"; then
     ML_LINES="${ML_LINES}"$'\n'"file /runtimes/e171-fft-anomaly $ART/e171-fft-anomaly 0755 0 0"
 fi
-# Prefer 56-method Qwen3.8-distilled cascade bundle when staged; fall back to 16-method
-if test -f "$ROOT/work/aparser56/router_56.bin"; then
-    ML_LINES="${ML_LINES}"$'\n'"file /apps/router.bin $ROOT/work/aparser56/router_56.bin 0644 0 0"
-    ML_LINES="${ML_LINES}"$'\n'"file /apps/tok.bin $ROOT/work/aparser56/tok_56.bin 0644 0 0"
-    ML_LINES="${ML_LINES}"$'\n'"file /apps/cards.bin $ROOT/work/aparser56/cards.bin 0644 0 0"
-    ML_LINES="${ML_LINES}"$'\n'"file /apps/model_bitnet5_loop2.bin $ROOT/work/aparser56/model_bitnet5_loop2_56.bin 0644 0 0"
-else
-    for f in router.bin tok.bin cards.bin model_bitnet5_loop2.bin; do
-        if test -f "$ROOT/work/aparser/$f"; then
-            ML_LINES="${ML_LINES}"$'\n'"file /apps/$f $ROOT/work/aparser/$f 0644 0 0"
+# ADR-006: keep default zImage-runtime clean of domain-specific A-Parser models
+# and mini-QMD hardcoded synonyms (mini_qmd_syn.h). Use --bundle aparser for RAM-only
+# private builds or place models on microSD (/mnt/apps/aparser/).
+OUT_NAME="zImage-runtime"
+LIST_PATH="$OUT/initramfs_rt.list"
+if test "$BUNDLE" = "aparser"; then
+    OUT_NAME="zImage-aparser"
+    LIST_PATH="$OUT/initramfs_aparser.list"
+    if test -f "$ART/e171-mini-qmd-v2"; then
+        ML_LINES="${ML_LINES}"$'\n'"file /bin/e171-mini-qmd $ART/e171-mini-qmd-v2 0755 0 0"
+    fi
+    for pair in \
+        "router.bin:$ROOT/work/hadi2/r56s_8k_wb.bin" \
+        "aparser56_v2_nce.qmdx:$ROOT/work/hadi2/aparser56_v2_nce.qmdx" \
+        "ec61_3l_nce_mrl_int4.bin:$ROOT/work/hadi2/ec61_3l_nce_mrl_int4.bin" \
+        "ec61_3l_nce_mrl.emb:$ROOT/work/hadi2/ec61_3l_nce_mrl.emb"; do
+        dst="${pair%%:*}"; src="${pair#*:}"
+        if test -f "$src"; then
+            ML_LINES="${ML_LINES}"$'\n'"file /apps/$dst $src 0644 0 0"
         fi
     done
 fi
-for f in anomaly.bin anomaly_fft.bin; do
-    if test -f "$ROOT/work/aparser/$f"; then
-        ML_LINES="${ML_LINES}"$'\n'"file /apps/$f $ROOT/work/aparser/$f 0644 0 0"
-    fi
-done
 
-cat > "$OUT/initramfs_rt.list" <<EOF
+cat > "$LIST_PATH" <<EOF
 dir /bin 0755 0 0
 dir /dev 0755 0 0
 dir /runtimes 0755 0 0
@@ -86,16 +100,20 @@ file /init $OUT/e171-rt-init 0755 0 0
 EOF
 
 if test -d "$OUT/jvm-lib-test"; then
-    echo "dir /runtimes/jvm-lib 0755 0 0" >> "$OUT/initramfs_rt.list"
+    echo "dir /runtimes/jvm-lib 0755 0 0" >> "$LIST_PATH"
     find "$OUT/jvm-lib-test" -type d | sort | tail -n +2 | while read -r d; do
         rel=${d#$OUT/jvm-lib-test/}
-        echo "dir /runtimes/jvm-lib/$rel 0755 0 0" >> "$OUT/initramfs_rt.list"
+        echo "dir /runtimes/jvm-lib/$rel 0755 0 0" >> "$LIST_PATH"
     done
     find "$OUT/jvm-lib-test" -type f | sort | while read -r f; do
         rel=${f#$OUT/jvm-lib-test/}
-        echo "file /runtimes/jvm-lib/$rel $f 0644 0 0" >> "$OUT/initramfs_rt.list"
+        echo "file /runtimes/jvm-lib/$rel $f 0644 0 0" >> "$LIST_PATH"
     done
 fi
+
+grep -q "^CONFIG_ARCH_MULTI_V5=y" "$OUT/kbuild/.config"
+grep -q "^CONFIG_CPU_ARM926T=y" "$OUT/kbuild/.config"
+grep -q "^# CONFIG_VFP is not set" "$OUT/kbuild/.config"
 
 install -m 0644 "$RT/e171-hsusb-acm-rt.c" "$KSRC/drivers/clocksource/e171-hsusb-acm-rt.c"
 sed -i '/e171-/d' "$KSRC/drivers/clocksource/Makefile"
@@ -103,8 +121,8 @@ printf '\nobj-y += e171-ramlog-msm.o e171-ret-msm.o e171-mmc-msm.o e171-hsusb-ac
 
 "$KSRC/scripts/config" --file "$OUT/kbuild/.config" \
     --set-str LOCALVERSION -e171-rt \
-    --set-str INITRAMFS_SOURCE "$OUT/initramfs_rt.list"
+    --set-str INITRAMFS_SOURCE "$LIST_PATH"
 make -C "$KSRC" O="$OUT/kbuild" olddefconfig
 make -C "$KSRC" O="$OUT/kbuild" -j"$(nproc)" zImage
-cp "$OUT/kbuild/arch/arm/boot/zImage" "$ART/zImage-runtime"
-ls -lh "$ART/zImage-runtime"
+cp "$OUT/kbuild/arch/arm/boot/zImage" "$ART/$OUT_NAME"
+ls -lh "$ART/$OUT_NAME"
