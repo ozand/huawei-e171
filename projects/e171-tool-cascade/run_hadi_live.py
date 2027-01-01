@@ -73,10 +73,15 @@ def phase_cmds(phase):
             "/bin/hra rt /apps/r3.bin 28 56",
             "/bin/hra qm2 0 28",
             "/bin/hra qm2 28 56",
+            "/bin/hra qm2 0 28 --nosyn",
+            "/bin/hra qm2 28 56 --nosyn",
+            "/bin/hra qm2 0 28 --no4g",
+            "/bin/hra qm2 28 56 --no4g",
             *[f"/bin/hra moe /apps/m0.bin 0 {i}" for i in range(16)],
             *[f"/bin/hra moe /apps/m0.bin 1 {i}" for i in range(16)],
             *[f"/bin/hra moe /apps/ms.bin 1 {i}" for i in range(16)],
             *[f"/bin/hra moe /apps/mt.bin 1 {i}" for i in range(16)],
+            *[f"/bin/hra moe5 /apps/ms.bin /apps/r1.bin {i}" for i in range(16)],
         ]
     raise ValueError(f"unknown phase: {phase}")
 
