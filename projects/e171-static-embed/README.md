@@ -30,6 +30,29 @@ All `EEMB` / `ESLT` timings below are **100% live on physical Huawei E171 (`CD1E
 | *Compare: `ec61_3l_nce_mrl` (fine-tuned)* | `3.06 MiB` + `256 KiB` | `ap56_hard56` (56, live) | `29/56` / `45/56` (`80.4%`) | — | ~`3.6 min` | **`3,896 ms`** | `14.0 MiB` |
 
 ## Key Insights & Next Step
-- **`418×` faster and `+4.1 MiB` more free RAM** than `ec61_3l_nce_mrl` (`9.32 ms` vs `3,896 ms`, `18.1 MiB` vs `14.0 MiB`), with **zero training** and **`95%` `R@5` on neutral RU/EN repo docs**.
-- **Bottleneck discovered:** `d64` (`8.96 ms`) ≈ `d128` (`9.32 ms`), proving latency is dominated by **`pread()` binary-search probes in `.htbl`** (not `dim=128` dot product). Loading the `125 KiB` `.htbl` into RAM (or using open-addressing) can cut query latency to `< 1 ms`.
-- **Natural pairing (Track #2):** combine `e171-static-embed` (`potion_16k/48k_d128`) + universal `e171-mini-qmd-univ` (`BM25F` + `RRF`) for general-purpose `docs/*.md` RAG and `pi.dev`-style tool routing (`read/write/edit/bash/rag_search`).
+- **`418×` faster (`pread`) → `3,307×` faster (RAM `.htbl`) and `+4.1 MiB` more free RAM** than `ec61_3l_nce_mrl` (`1.18 ms` vs `3,896 ms`, `18.1 MiB` vs `14.0 MiB`).
+
+## RAM-Cached `.htbl` & Track #2 Universal Hybrid RAG (`zImage-rag` `3.80 MiB`, `SHA-256: 86a472e4...825a`)
+
+Added automatic `.htbl` RAM cache (`125 KiB`, fallback `--no-htbl-cache` to `pread()`) in [`e171_static_embed.c`](e171_static_embed.c), universal zero-synonym [`build_docs_qmdx.py`](build_docs_qmdx.py) (`docs_rag.qmdx`: `75.2 KiB`, `12` docs, `2,450` terms, `4,409` postings), and [`rag_runner.c`](rag_runner.c).
+
+**Live `CD1E153M` A/B (`pread` vs `RAM` `.htbl`, `MemFree = 18.1 MiB`):**
+| Benchmark | `pread` `.htbl` | `RAM` `.htbl` (`125 KiB`) | Speedup | Result (bit-exact) |
+|---|---|---|---|---|
+| `--bench status` | `609 µs` | **`306 µs`** | **`2.0×`** (`3,268/s`) | `sink=-1927` |
+| `docs_rag` indexing (`12` docs) | `3,635 ms` | **`171 ms`** | **`21.2×`** | `hit=340/351` |
+| `docs_rag` query (`20` RU/EN) | `17.88 ms` | **`1.20 ms`** | **`14.9×`** | `R@1=11/20, R@5=19/20` |
+| `ap56_hard56` indexing (`56` docs) | `1,568 ms` | **`123.6 ms`** | **`12.7×`** | `hit=622/624 (99.7%)` |
+| `ap56_hard56` query (`56`) | `9.32 ms` | **`1.18 ms`** | **`7.9×`** (`3,307×` vs `ec61`) | `R@1=17/56, R@5=31/56` |
+
+**Live `CD1E153M` Universal `docs_rag` (0 A-Parser words, 0 synonyms, `20` RU/EN queries):**
+| Mode (`ragrun wb wv k`) | `R@1` | `R@5` | Wall `semb` + `qm` |
+|---|---|---|---|
+| **`BM25F` only (`1 0 30`)** | **`16/20 (80.0%)`** | **`20/20 (100.0%)`** | `0` + `22.3 ms` |
+| `StaticEmbed` only (`0 1 30`) | `11/20 (55.0%)` | `19/20 (95.0%)` | `30.9` + `24.2 ms` *(pure `1.20 ms`)* |
+| `Hybrid RRF` (`1 1 30`) | `13/20 (65.0%)` | **`20/20 (100.0%)`** | `30.8` + `24.1 ms` |
+| `Hybrid RRF` (`2 1 30`) | `14/20 (70.0%)` | **`20/20 (100.0%)`** | `30.0` + `23.3 ms` |
+| `Hybrid RRF` (`1 2 30`) | `12/20 (60.0%)` | **`20/20 (100.0%)`** | `30.7` + `24.2 ms` |
+
+- **Takeaway:** On technical RU/EN docs with exact identifiers, universal `BM25F` (`e171-mini-qmd-univ`, **0** synonyms) leads `R@1` (`16/20`), while `StaticEmbed` provides zero-shot cross-lingual recall (`19/20 R@5`, **`20/20 R@5`** in every hybrid mode). Best universal policy: **`BM25F` primary + `StaticEmbed` (`1.18 ms`) on `miss`/weak score**.
+- **Next:** Track #3 — universal `pi.dev`-style tool router (`read`/`write`/`edit`/`bash`/`rag_search`/`chat`).

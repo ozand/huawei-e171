@@ -20,6 +20,7 @@
 typedef struct {
     int eemb_fd, htbl_fd;
     uint32_t vocab, dim, stride, scale_q24, n_htbl;
+    uint32_t *htbl_ram; /* NULL when using pread() fallback */
 } SModel;
 
 static uint64_t now_us(void) {
@@ -66,7 +67,7 @@ static inline int32_t smlatt(int32_t acc, int32_t a, int32_t b) {
 }
 #endif
 
-static int load_smodel(const char *eemb_p, const char *htbl_p, SModel *m) {
+static int load_smodel(const char *eemb_p, const char *htbl_p, int cache_htbl, SModel *m) {
     memset(m, 0, sizeof(*m));
     m->eemb_fd = open(eemb_p, O_RDONLY);
     m->htbl_fd = open(htbl_p, O_RDONLY);
@@ -76,16 +77,32 @@ static int load_smodel(const char *eemb_p, const char *htbl_p, SModel *m) {
     if (pread(m->htbl_fd, hh, 16, 0) != 16 || hh[0] != ESLT_MAGIC || hh[1] == 0) return -3;
     m->vocab = eh[1]; m->dim = eh[2]; m->scale_q24 = eh[3]; m->stride = (m->dim + 3u) & ~3u;
     m->n_htbl = hh[1];
+    if (cache_htbl && m->n_htbl <= 131072u) {
+        size_t bytes = (size_t)m->n_htbl * 8u;
+        uint32_t *buf = (uint32_t *)malloc(bytes);
+        if (buf && pread(m->htbl_fd, buf, bytes, 16) == (ssize_t)bytes) m->htbl_ram = buf;
+        else free(buf);
+    }
     return 0;
 }
 
 static void close_smodel(SModel *m) {
+    free(m->htbl_ram); m->htbl_ram = NULL;
     if (m->eemb_fd >= 0) close(m->eemb_fd);
     if (m->htbl_fd >= 0) close(m->htbl_fd);
 }
 
 static int lookup_hash(const SModel *m, uint32_t h, uint32_t *row_out) {
     uint32_t lo = 0, hi = m->n_htbl;
+    if (m->htbl_ram) {
+        while (lo < hi) {
+            uint32_t mid = lo + ((hi - lo) >> 1);
+            uint32_t mh = m->htbl_ram[(size_t)mid * 2u];
+            if (mh == h) { *row_out = m->htbl_ram[(size_t)mid * 2u + 1u]; return 1; }
+            if (mh < h) lo = mid + 1u; else hi = mid;
+        }
+        return 0;
+    }
     while (lo < hi) {
         uint32_t mid = lo + ((hi - lo) >> 1);
         uint32_t pair[2];
@@ -225,37 +242,41 @@ static int run_sim(const SModel *m, const char *corp_p, const char *qry_p) {
         if (found_rank >= 1 && found_rank <= 5) r5++;
     }
     fclose(qf);
-    printf("SEMB_SIM docs=%u queries=%u dim=%u vocab=%u idx_us=%llu q_avg_us=%llu r1=%u/%u r5=%u/%u hit=%d/%d mf_kb=%ld\n",
-           nd, nq, m->dim, m->vocab, (unsigned long long)idx_us,
+    printf("SEMB_SIM htbl=%s docs=%u queries=%u dim=%u vocab=%u idx_us=%llu q_avg_us=%llu r1=%u/%u r5=%u/%u hit=%d/%d mf_kb=%ld\n",
+           m->htbl_ram ? "ram" : "pread", nd, nq, m->dim, m->vocab, (unsigned long long)idx_us,
            (unsigned long long)(nq ? qt_tot / nq : 0), r1, nq, r5, nq, th, tt, read_mem_kb("MemFree:"));
     return 0;
 }
 
 int main(int argc, char **argv) {
-    if (argc < 5) {
-        fprintf(stderr, "Usage:\n  %s --embed <m.eemb> <m.htbl> <text...>\n  %s --bench <m.eemb> <m.htbl> <iters> <text...>\n  %s --sim <m.eemb> <m.htbl> <corpus.tsv> <queries.tsv>\n", argv[0], argv[0], argv[0]);
+    int cache_htbl = 1, argi = 1;
+    if (argc >= 2 && strcmp(argv[1], "--no-htbl-cache") == 0) { cache_htbl = 0; argi = 2; }
+    if (argc - argi < 4) {
+        fprintf(stderr, "Usage:\n  %s [--no-htbl-cache] --embed <m.eemb> <m.htbl> <text...>\n  %s [--no-htbl-cache] --bench <m.eemb> <m.htbl> <iters> <text...>\n  %s [--no-htbl-cache] --sim <m.eemb> <m.htbl> <corpus.tsv> <queries.tsv>\n", argv[0], argv[0], argv[0]);
         return 2;
     }
+    const char *mode = argv[argi];
     SModel m;
-    if (load_smodel(argv[2], argv[3], &m) != 0) { fprintf(stderr, "load failed\n"); return 1; }
+    if (load_smodel(argv[argi + 1], argv[argi + 2], cache_htbl, &m) != 0) { fprintf(stderr, "load failed\n"); return 1; }
     int rc = 0;
-    if (strcmp(argv[1], "--sim") == 0 && argc >= 6) {
-        rc = run_sim(&m, argv[4], argv[5]);
-    } else if (strcmp(argv[1], "--bench") == 0 && argc >= 6) {
-        int iters = atoi(argv[4]); if (iters < 1) iters = 1;
+    if (strcmp(mode, "--sim") == 0 && argc - argi >= 5) {
+        rc = run_sim(&m, argv[argi + 3], argv[argi + 4]);
+    } else if (strcmp(mode, "--bench") == 0 && argc - argi >= 5) {
+        int iters = atoi(argv[argi + 3]); if (iters < 1) iters = 1;
         int32_t q16[MAX_DIM]; int tk = 0, hk = 0;
         uint64_t t0 = now_us();
-        for (int i = 0; i < iters; i++) embed_text(&m, argv[5], q16, NULL, &tk, &hk);
+        for (int i = 0; i < iters; i++) embed_text(&m, argv[argi + 4], q16, NULL, &tk, &hk);
         uint64_t dt = now_us() - t0;
-        printf("SEMB_BENCH dim=%u vocab=%u iters=%d total_us=%llu per_req_us=%llu toks=%d hits=%d mf_kb=%ld sink=%d\n",
-               m.dim, m.vocab, iters, (unsigned long long)dt, (unsigned long long)(dt / (uint64_t)iters),
-               tk, hk, read_mem_kb("MemFree:"), q16[0]);
-    } else if (strcmp(argv[1], "--embed") == 0) {
+        printf("SEMB_BENCH htbl=%s dim=%u vocab=%u iters=%d total_us=%llu per_req_us=%llu toks=%d hits=%d mf_kb=%ld sink=%d\n",
+               m.htbl_ram ? "ram" : "pread", m.dim, m.vocab, iters, (unsigned long long)dt,
+               (unsigned long long)(dt / (uint64_t)iters), tk, hk, read_mem_kb("MemFree:"), q16[0]);
+    } else if (strcmp(mode, "--embed") == 0) {
         int32_t q16[MAX_DIM]; int tk = 0, hk = 0;
         uint64_t t0 = now_us();
-        embed_text(&m, argv[4], q16, NULL, &tk, &hk);
+        embed_text(&m, argv[argi + 3], q16, NULL, &tk, &hk);
         uint64_t dt = now_us() - t0;
-        printf("SEMB_OK dim=%u toks=%d hits=%d us=%llu mf_kb=%ld|VEC=", m.dim, tk, hk, (unsigned long long)dt, read_mem_kb("MemFree:"));
+        printf("SEMB_OK htbl=%s dim=%u toks=%d hits=%d us=%llu mf_kb=%ld|VEC=",
+               m.htbl_ram ? "ram" : "pread", m.dim, tk, hk, (unsigned long long)dt, read_mem_kb("MemFree:"));
         for (uint32_t j = 0; j < m.dim; j++) printf("%s%d", j ? "," : "", q16[j]);
         putchar('\n');
     } else { rc = 2; }
