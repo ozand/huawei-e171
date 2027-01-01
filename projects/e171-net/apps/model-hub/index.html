@@ -1,304 +1,259 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0f17">
 <title>Model Hub — Local Browser AI</title>
 <style>
-:root{color-scheme:dark;--bg:#0b0f17;--bg2:#0e131d;--panel:#131a26;--field:#0a0e16;--line:#1f2937;--line2:#2c3a50;--text:#e6edf3;--muted:#8b98a9;--dim:#5b6675;--acc:#7c5cff;--acc2:#38bdf8;--ok:#4ade80;--warn:#fbbf24;--err:#fb7185;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
-*{box-sizing:border-box}html{color-scheme:dark}html,body{height:100%;margin:0;overflow:hidden}
-button,input,select,textarea{touch-action:manipulation}
-:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-body{display:flex;flex-direction:column;background:radial-gradient(1200px 520px at 80% -15%,#16244766,transparent),var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--bg2);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.mark{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 0 14px #38bdf844}
-header .t{display:flex;flex-direction:column;line-height:1.15}header .t span{font-size:11px;color:var(--muted)}
+:root{
+  color-scheme:dark;
+  --bg:#0b0f17;--bg2:#0e131d;--bg3:#0c111b;--panel:#131a26;--field:#0a0e16;
+  --line:#1f2937;--line2:#2c3a50;--hover:#1a2433;--soft:#18202c;
+  --text:#e6edf3;--muted:#9aa6b6;--dim:#94a3b8;
+  --acc:#38bdf8;--acc-ink:#06101b;--acc-bg:#0d2838;--acc-bd:#1f6f99;
+  --ok:#4ade80;--ok-fg:#86efac;--ok-bg:#10291b;--ok-bd:#1f5e39;
+  --warn:#fbbf24;--warn-fg:#fde68a;--warn-bg:#291f0c;--warn-bd:#705315;
+  --err:#fb7185;--err-fg:#fda4af;--err-bg:#2a1218;--err-bd:#6b2131;
+  --c-text-bg:#232255;--c-text-fg:#c7d2fe;--c-cls-bg:#123c4c;--c-cls-fg:#a5f3fc;
+  --c-vis-bg:#3b165c;--c-vis-fg:#e9d5ff;--c-doc-bg:#4a2b0d;--c-doc-fg:#fef08a;
+  --c-stt-bg:#113922;--c-stt-fg:#bbf7d0;--c-tts-bg:#4c1d0d;--c-tts-fg:#fed7aa;
+  --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{touch-action:manipulation;font:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.card,.prog i{transition:opacity .12s linear}}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--line);flex-wrap:wrap;z-index:20}
+.mark{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--acc);color:var(--acc-ink);flex-shrink:0}
+.brand{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.brand h1{margin:0;font-size:14px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.brand span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp{flex:1}
-button{border:1px solid var(--line2);background:#ffffff0a;color:var(--text);border-radius:7px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
-button:hover{background:#ffffff16;border-color:var(--acc2)}button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#07101d;border:0;font-weight:700}
-button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disabled{opacity:.45;cursor:default}
-.caps{display:flex;gap:8px;flex-wrap:wrap;padding:6px 14px;background:#0d1422;border-bottom:1px solid var(--line);font:11.5px var(--mono);font-variant-numeric:tabular-nums}
-.pill{padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}
-.pill.ok{color:#86efac;border-color:#1f5e39;background:#10291b}.pill.warn{color:#fde68a;border-color:#705315;background:#291f0c}.pill.err{color:#fda4af;border-color:#6b2131;background:#2a1218}
-.tabs{display:flex;gap:6px;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
-.tab{padding:5px 11px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-weight:600}
-.tab:hover{background:#ffffff0a;color:var(--text)}.tab.act{background:#38bdf820;border-color:#38bdf866;color:var(--text)}
-.srch{margin-left:auto;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:5px 9px;width:190px;font-size:12px}
-.work{flex:1;min-height:0;display:flex}
-.grid{flex:1;overflow:auto;overscroll-behavior:contain;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px;align-content:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:7px;transition:border-color .15s}
-.card:hover{border-color:var(--line2)}.card.loaded{border-color:#2c7a52;box-shadow:0 0 0 1px #2c7a5244}
-.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
-.ch b{font-size:13.5px}.cat{font:10px var(--mono);text-transform:uppercase;padding:2px 6px;border-radius:5px;letter-spacing:.04em}
-.cat.text{background:#312e81;color:#c7d2fe}.cat.classifier{background:#164e63;color:#a5f3fc}.cat.vision{background:#581c87;color:#e9d5ff}.cat.doc{background:#713f12;color:#fef08a}.cat.stt{background:#14532d;color:#bbf7d0}.cat.tts{background:#7c2d12;color:#fed7aa}
-.meta{display:flex;gap:5px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
-.tag{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
-.tag.new{color:#67e8f9;border-color:#0e7490;background:#083344}.tag.fast{color:#86efac;border-color:#166534;background:#052e16}.tag.gpu,.tag.heavy{color:#fda4af;border-color:#9f1239;background:#2a1218}.tag.ru{color:#fde68a;border-color:#854d0e;background:#291f0c}
-.flt{display:flex;gap:6px;padding:6px 14px;background:#0c111b;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap;font-size:11.5px;font-variant-numeric:tabular-nums}
-.fchip{padding:3px 9px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer;font:inherit}
-.fchip.act{background:#7c5cff30;border-color:#7c5cffaa;color:#e0e7ff;font-weight:600}
-.grid.list{grid-template-columns:1fr;gap:6px}
-.grid.list .card{flex-direction:row;align-items:center;gap:10px;padding:8px 12px;flex-wrap:wrap}
-.grid.list .desc{display:none}
-.grid.list .ch{min-width:210px}
-.grid.list .acts{margin-left:auto}
-.grid.list .prog,.grid.list .ptxt{width:100%}
-.desc{color:var(--muted);font-size:12px;flex:1}
-.prog{height:5px;background:#ffffff12;border-radius:4px;overflow:hidden;display:none}.prog.on{display:block}
-.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .15s}
-.ptxt{font:10.5px var(--mono);color:var(--acc2);min-height:14px}
+button,.btn{border:1px solid var(--line2);background:var(--soft);color:var(--text);border-radius:7px;padding:5px 10px;min-height:30px;cursor:pointer;font-size:12px;line-height:1.2;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+button:hover,.btn:hover{background:var(--hover);border-color:var(--acc)}
+button.pri,.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
+button.pri:hover,.btn.pri:hover{filter:brightness(1.08)}
+button.dng{color:var(--err-fg);border-color:var(--err-bd);background:var(--err-bg)}
+button.warn-b{color:var(--warn-fg);border-color:var(--warn-bd);background:var(--warn-bg)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.pill{padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);font:12px var(--mono);font-variant-numeric:tabular-nums;background:var(--field);white-space:nowrap}
+.pill.ok{color:var(--ok-fg);border-color:var(--ok-bd);background:var(--ok-bg)}
+.pill.warn{color:var(--warn-fg);border-color:var(--warn-bd);background:var(--warn-bg)}
+.pill.err{color:var(--err-fg);border-color:var(--err-bd);background:var(--err-bg)}
+details.tools{position:relative}
+details.tools summary{list-style:none;border:1px solid var(--line2);background:var(--soft);color:var(--text);border-radius:7px;padding:5px 10px;min-height:30px;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:5px;user-select:none}
+details.tools summary::-webkit-details-marker{display:none}
+details.tools summary:hover{background:var(--hover);border-color:var(--acc)}
+.tmenu{position:absolute;right:0;top:calc(100% + 6px);min-width:230px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 28px rgba(0,0,0,.55);z-index:45}
+.tmenu label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.tmenu button{justify-content:flex-start;width:100%}
+.banner{display:none;align-items:center;gap:8px;padding:6px 12px;background:var(--warn-bg);border-bottom:1px solid var(--warn-bd);color:var(--warn-fg);font-size:12px;flex-wrap:wrap}
+.banner.on{display:flex}
+.tabs{display:flex;gap:4px;padding:6px 12px;background:var(--bg2);border-bottom:1px solid var(--line);align-items:center;overflow-x:auto;scrollbar-width:thin}
+.tab{padding:5px 10px;min-height:30px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--muted);font-weight:600;white-space:nowrap;flex-shrink:0}
+.tab:hover{background:var(--soft);color:var(--text)}
+.tab.act{background:var(--acc-bg);border-color:var(--acc-bd);color:var(--text)}
+.srch{margin-left:auto;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:5px 9px;min-height:30px;width:200px;min-width:140px;font-size:12px;flex-shrink:0}
+.flt{display:flex;gap:6px;padding:5px 12px;background:var(--bg3);border-bottom:1px solid var(--line);align-items:center;overflow-x:auto;scrollbar-width:thin;font-size:12px;font-variant-numeric:tabular-nums}
+.fchip{padding:4px 9px;min-height:28px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);white-space:nowrap;flex-shrink:0}
+.fchip.act{background:var(--acc-bg);border-color:var(--acc);color:var(--text);font-weight:600}
+.res-cnt{font:12px var(--mono);color:var(--dim);white-space:nowrap;flex-shrink:0}
+.work{flex:1;min-height:0;display:flex;position:relative}
+main.grid{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:10px;align-content:start}
+main.grid.list{grid-template-columns:1fr;gap:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;transition:border-color .15s}
+.card:hover{border-color:var(--line2)}.card.loaded{border-color:var(--ok-bd)}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;min-width:0}
+.ch h2{margin:0;font-size:14px;font-weight:700;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+.cat{font:12px/1.2 var(--mono);padding:2px 7px;border-radius:5px;white-space:nowrap;flex-shrink:0}
+.cat.text{background:var(--c-text-bg);color:var(--c-text-fg)}.cat.classifier{background:var(--c-cls-bg);color:var(--c-cls-fg)}
+.cat.vision{background:var(--c-vis-bg);color:var(--c-vis-fg)}.cat.doc{background:var(--c-doc-bg);color:var(--c-doc-fg)}
+.cat.stt{background:var(--c-stt-bg);color:var(--c-stt-fg)}.cat.tts{background:var(--c-tts-bg);color:var(--c-tts-fg)}
+.meta{display:flex;gap:5px;flex-wrap:wrap;font:12px/1.25 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.tag{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+.tag.ru{color:var(--warn-fg);border-color:var(--warn-bd);background:var(--warn-bg)}
+.tag.heavy{color:var(--err-fg);border-color:var(--err-bd);background:var(--err-bg)}
+.tag.ok{color:var(--ok-fg);border-color:var(--ok-bd);background:var(--ok-bg)}
+.desc{color:var(--muted);font-size:12.5px;flex:1;overflow-wrap:anywhere}
+.prog{height:6px;background:var(--field);border:1px solid var(--line);border-radius:4px;overflow:hidden;display:none}.prog.on{display:block}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+.ptxt{font:12px/1.3 var(--mono);color:var(--acc);min-height:0;word-break:break-word}
+.ptxt.err{color:var(--err-fg)}.ptxt.ok{color:var(--ok-fg)}.ptxt.warn{color:var(--warn-fg)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.dev-sw{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden;margin-left:auto;font:10.5px var(--mono)}
-.dev-sw button{border:0;border-radius:0;padding:3px 7px;background:transparent;color:var(--muted);font:inherit}
-.dev-sw button:hover{background:#ffffff12;color:var(--text)}
-.dev-sw button.act{background:#38bdf828;color:#bae6fd;font-weight:700}
-.dev-sw .lk{padding:3px 7px;color:var(--dim);background:#ffffff05}
-.diag-grid{display:grid;grid-template-columns:125px 1fr;gap:5px 10px;font:12px/1.4 var(--mono);font-variant-numeric:tabular-nums;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px}
-.diag-k{color:var(--muted)}.diag-v{color:var(--text);word-break:break-word}
-.diag-h{font:11px var(--mono);text-transform:uppercase;color:var(--acc2);letter-spacing:.05em;margin-top:6px}
-.mbox.wide{width:560px}
-aside.play{width:370px;max-width:44vw;border-left:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;overflow:hidden}
+.dev-sw{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden;margin-left:auto;font:12px var(--mono)}
+.dev-sw button{border:0;border-radius:0;padding:4px 9px;min-height:28px;min-width:42px;background:transparent;color:var(--muted)}
+.dev-sw button:hover{background:var(--hover);color:var(--text)}
+.dev-sw button.act{background:var(--acc-bg);color:var(--text);font-weight:700}
+.dev-sw .lk{padding:4px 9px;min-height:28px;display:inline-flex;align-items:center;color:var(--dim);background:var(--field)}
+main.grid.list .card{flex-direction:row;align-items:center;gap:10px;padding:8px 12px;flex-wrap:wrap}
+main.grid.list .desc{display:none}
+main.grid.list .ch{min-width:0;flex:1 1 200px}
+main.grid.list .acts{margin-left:auto}
+main.grid.list .prog,main.grid.list .ptxt{width:100%}
+.empty{grid-column:1/-1;background:var(--panel);border:1px dashed var(--line2);border-radius:10px;padding:24px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:10px;align-items:center}
+aside.play{width:380px;max-width:42vw;border-left:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
 aside.play.closed{display:none}
-.ph{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:13.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pb{flex:1;overflow:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:8px}
-input,textarea,select{width:100%;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:6px 8px;font:12.5px var(--mono)}
+.pb label.fl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+input,textarea,select{width:100%;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:6px 8px;min-height:32px;font:12.5px var(--mono)}
+input::placeholder,textarea::placeholder{color:var(--dim);opacity:1}
 select,select option{background-color:var(--field);color:var(--text)}
 textarea{resize:vertical}
-pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:7px;padding:8px;font:12px/1.4 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;overscroll-behavior:contain}
-.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{background:#192942;border:1px solid #2e4c78;border-radius:6px;padding:2px 7px;font:11.5px var(--mono);color:#bae6fd}
-.modal{display:none;position:fixed;inset:0;background:#000a;z-index:50;align-items:center;justify-content:center;overscroll-behavior:contain}
-.modal.on{display:flex}.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:15px;width:440px;max-width:92vw;max-height:85vh;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
-img.prev,canvas.prev{max-width:100%;max-height:240px;border-radius:7px;border:1px solid var(--line);object-fit:contain;background:#000}
+pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:7px;padding:8px;font:12px/1.4 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;overscroll-behavior:contain}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{background:var(--acc-bg);border:1px solid var(--acc-bd);border-radius:6px;padding:3px 8px;font:12px var(--mono);color:var(--text)}
+.diag-grid{display:grid;grid-template-columns:130px 1fr;gap:5px 10px;font:12px/1.4 var(--mono);font-variant-numeric:tabular-nums;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px}
+.diag-k{color:var(--muted)}.diag-v{color:var(--text);word-break:break-word}
+.diag-h{font:12px var(--mono);text-transform:uppercase;color:var(--acc);letter-spacing:.04em;margin-top:6px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;align-items:center;justify-content:center;padding:12px;overscroll-behavior:contain}
+.modal.on{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:16px;width:460px;max-width:100%;max-height:90vh;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+.mbox.wide{width:580px}
+.mbox h2{margin:0;font-size:15px}
+.citem{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+img.prev,canvas.prev{max-width:100%;max-height:240px;border-radius:7px;border:1px solid var(--line);object-fit:contain;background:var(--field)}
 audio{width:100%}
+.starters{display:flex;flex-direction:column;gap:6px}
+.starter{justify-content:space-between;width:100%;text-align:left;padding:8px 10px;background:var(--panel)}
+@media (max-width:900px){
+  header{gap:6px;padding:7px 10px}
+  .brand span{display:none}
+  .srch{width:155px;margin-left:0}
+  aside.play{position:fixed;inset:0;width:100%;max-width:none;z-index:40;border-left:0}
+  main.grid{padding:10px}
+  .diag-grid{grid-template-columns:1fr;gap:2px}
+  .diag-k{font-weight:700;margin-top:4px}
+}
+@media (pointer:coarse){
+  button,.btn,.tab,.fchip,.dev-sw button,details.tools summary,input,select{min-height:40px}
+}
 </style>
 </head>
 <body>
 <header>
-  <div class="mark">🧠</div>
-  <div class="t"><b>Model Hub — Local Browser AI</b><span id="cat-meta">Catalog loading… (0 MiB on E171)</span></div>
+  <div class="mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M8 1.5V4M8 12v2.5M1.5 8H4M12 8h2.5"/></svg></div>
+  <div class="brand"><h1>Model Hub</h1><span id="cat-meta">0 MiB on E171</span></div>
   <div class="sp"></div>
-  <button onclick="openDiag()"><span aria-hidden="true">🖥</span> System</button>
-  <select id="def-dev" aria-label="Default compute backend" style="width:auto;padding:4px 7px;font-size:11.5px" title="Default compute backend" onchange="setDefDev(this.value)"><option value="auto">Default: Auto</option><option value="webgpu">Default: GPU</option><option value="wasm">Default: CPU</option></select>
-  <button onclick="openModal('cat-m')">↻ Update catalog</button>
-  <button onclick="openModal('add-m')">+ Add model</button>
-  <button onclick="openCache()"><span aria-hidden="true">💾</span> Cache</button>
-  <button onclick="$('play').classList.toggle('closed')">Playground</button>
+  <button type="button" class="pill" id="sys-pill" onclick="openDiag()" aria-label="Open hardware diagnostics">…</button>
+  <details class="tools" id="tools-menu">
+    <summary id="lbl-tools">Tools ▾</summary>
+    <div class="tmenu">
+      <label><span id="lbl-def-dev">Default backend</span>
+        <select id="def-dev" aria-label="Default compute backend" onchange="setDefDev(this.value)">
+          <option value="auto">Auto (GPU → CPU)</option>
+          <option value="webgpu">WebGPU (GPU)</option>
+          <option value="wasm">WASM (CPU)</option>
+        </select>
+      </label>
+      <button type="button" onclick="toggleLang()" id="lang-btn">Lang: RU</button>
+      <button type="button" onclick="closeTools();openModal('cat-m')" id="btn-cat">Update catalog</button>
+      <button type="button" onclick="closeTools();openModal('add-m')" id="btn-add">+ Add model</button>
+      <button type="button" onclick="closeTools();openCache()" id="btn-cache">Cache storage</button>
+      <button type="button" class="dng" onclick="closeTools();unloadAll()" id="btn-unload-all">Unload all</button>
+    </div>
+  </details>
+  <button type="button" id="btn-play" onclick="togglePlay()" aria-expanded="false" aria-controls="play">Playground</button>
 </header>
-<div class="caps" id="caps" aria-label="Browser capabilities"></div>
-<div class="tabs" role="tablist" aria-label="Model categories">
-  <button class="tab act" role="tab" aria-selected="true" data-cat="all" onclick="setCat('all')">All</button>
-  <button class="tab" role="tab" aria-selected="false" data-cat="text" onclick="setCat('text')">Text / LLM</button>
-  <button class="tab" role="tab" aria-selected="false" data-cat="classifier" onclick="setCat('classifier')">Classifiers / GLiNER</button>
-  <button class="tab" role="tab" aria-selected="false" data-cat="vision" onclick="setCat('vision')">Vision / VLM</button>
-  <button class="tab" role="tab" aria-selected="false" data-cat="doc" onclick="setCat('doc')">OCR &amp; Tables</button>
-  <button class="tab" role="tab" aria-selected="false" data-cat="stt" onclick="setCat('stt')">Audio → Text (STT)</button>
-  <button class="tab" role="tab" aria-selected="false" data-cat="tts" onclick="setCat('tts')">Text → Audio (TTS)</button>
-  <input class="srch" id="srch" name="srch" aria-label="Search models by name, language, or task" autocomplete="off" spellcheck="false" placeholder="Search model / lang…" oninput="syncUrl();renderGrid()">
+<div class="banner" id="upd-banner" role="status" aria-live="polite">
+  <span id="upd-txt"></span>
+  <button type="button" class="warn-b" onclick="applyBundledUpdate()" id="upd-btn">Use bundled</button>
+  <button type="button" onclick="$('upd-banner').classList.remove('on')" aria-label="Dismiss update notice">×</button>
+</div>
+<div class="tabs" role="tablist" aria-label="Model categories" id="tablist">
+  <button type="button" class="tab act" role="tab" id="tab-all" aria-selected="true" aria-controls="grid" data-cat="all" tabindex="0">All</button>
+  <button type="button" class="tab" role="tab" id="tab-text" aria-selected="false" aria-controls="grid" data-cat="text" tabindex="-1">Text</button>
+  <button type="button" class="tab" role="tab" id="tab-classifier" aria-selected="false" aria-controls="grid" data-cat="classifier" tabindex="-1">GLiNER / NER</button>
+  <button type="button" class="tab" role="tab" id="tab-vision" aria-selected="false" aria-controls="grid" data-cat="vision" tabindex="-1">Vision</button>
+  <button type="button" class="tab" role="tab" id="tab-doc" aria-selected="false" aria-controls="grid" data-cat="doc" tabindex="-1">OCR &amp; Tables</button>
+  <button type="button" class="tab" role="tab" id="tab-stt" aria-selected="false" aria-controls="grid" data-cat="stt" tabindex="-1">STT</button>
+  <button type="button" class="tab" role="tab" id="tab-tts" aria-selected="false" aria-controls="grid" data-cat="tts" tabindex="-1">TTS</button>
+  <input class="srch" id="srch" name="srch" type="search" aria-label="Search models" autocomplete="off" spellcheck="false" placeholder="Search…" oninput="debouncedSearch()">
 </div>
 <div class="flt" id="flt-bar" role="toolbar" aria-label="Quick filters">
-  <button class="fchip" aria-pressed="false" data-f="ru" onclick="toggleFlt('ru')">RU / Multi</button>
-  <button class="fchip" aria-pressed="false" data-f="laptop" onclick="toggleFlt('laptop')">Laptop / iGPU ≤400 MB</button>
-  <button class="fchip" aria-pressed="false" data-f="fast" onclick="toggleFlt('fast')">Fast ≤150 MB</button>
-  <button class="fchip" aria-pressed="false" data-f="loaded" onclick="toggleFlt('loaded')">Loaded (<span id="c-ld">0</span>)</button>
-  <button class="fchip" aria-pressed="false" data-f="cached" onclick="toggleFlt('cached')">Cached (<span id="c-ca">0</span>)</button>
+  <button type="button" class="fchip" aria-pressed="false" data-f="ru">RU</button>
+  <button type="button" class="fchip" aria-pressed="false" data-f="any">Lang-free</button>
+  <button type="button" class="fchip" aria-pressed="false" data-f="laptop">iGPU ≤400 MB</button>
+  <button type="button" class="fchip" aria-pressed="false" data-f="fast">≤150 MB</button>
+  <button type="button" class="fchip" aria-pressed="false" data-f="loaded">Loaded (<span id="c-ld">0</span>)</button>
+  <button type="button" class="fchip" aria-pressed="false" data-f="cached">Cached (<span id="c-ca">0</span>)</button>
   <span class="sp"></span>
-  <select id="sort-by" aria-label="Sort models" style="width:auto;padding:3px 7px;font-size:11.5px" onchange="syncUrl();renderGrid()"><option value="def">Sort: RU + Laptop first</option><option value="sz-asc">Size ↑</option><option value="sz-desc">Size ↓</option><option value="name">Name A–Z</option></select>
-  <button id="view-btn" aria-pressed="false" onclick="toggleView()" title="Toggle Grid / Compact List">☰ List</button>
+  <span class="res-cnt" id="res-cnt" aria-live="polite"></span>
+  <select id="sort-by" aria-label="Sort models" style="width:auto;min-height:28px;padding:3px 7px;font-size:12px" onchange="syncUrl();renderGrid()">
+    <option value="def">RU + Laptop</option>
+    <option value="sz-asc">Size ↑</option>
+    <option value="sz-desc">Size ↓</option>
+    <option value="name">Name</option>
+  </select>
+  <button type="button" id="view-btn" aria-pressed="false" onclick="toggleView()">☰ List</button>
 </div>
 <div class="work">
-  <div class="grid" id="grid"></div>
-  <aside class="play" id="play" aria-label="Model Playground">
-    <div class="ph"><b id="p-title">Playground</b><button aria-label="Close Playground" onclick="$('play').classList.add('closed')">×</button></div>
-    <div class="pb" id="pb" aria-live="polite"><div class="desc">Select a model card and click <b>Load / Run</b>. Runtimes (<code>WebLLM</code> / <code>Transformers.js</code>) are lazy-loaded only on explicit click — zero external requests on startup.</div></div>
+  <main class="grid" id="grid" role="tabpanel" aria-labelledby="tab-all"></main>
+  <aside class="play closed" id="play" aria-label="Model Playground">
+    <div class="ph"><h2 id="p-title">Playground</h2><button type="button" aria-label="Close Playground" onclick="togglePlay(false)">×</button></div>
+    <div class="pb" id="pb" aria-live="polite"></div>
   </aside>
 </div>
-<div class="modal" id="cat-m" role="dialog" aria-modal="true" aria-label="Updatable Catalog"><div class="mbox">
-  <div class="ch"><b>Updatable Catalog</b><button aria-label="Close catalog dialog" onclick="closeModal('cat-m')">×</button></div>
-  <div class="desc">Loads <code>./catalog.json</code> by default (override via <code>/mnt/apps/model-hub/catalog.json</code> without rebuilding firmware), or fetch from any JSON URL.</div>
-  <input id="cat-url" name="cat-url" type="url" aria-label="Catalog JSON URL" autocomplete="off" spellcheck="false" placeholder="https://example.com/e171-catalog.json…">
-  <div class="acts"><button class="pri" onclick="fetchCatalogUrl()">Fetch URL</button><button onclick="exportCatalog()">Export JSON</button><button onclick="$('cat-imp').click()">Import JSON</button><button class="dng" onclick="resetCatalog()">Reset</button></div>
+<div class="modal" id="cat-m" role="dialog" aria-modal="true" aria-labelledby="cat-h"><div class="mbox">
+  <div class="ch"><h2 id="cat-h">Catalog</h2><button type="button" aria-label="Close catalog dialog" onclick="closeModal('cat-m')">×</button></div>
+  <div class="desc" id="cat-desc">Loads bundled <code>./catalog.json</code> (override via <code>/mnt/apps/model-hub/catalog.json</code>) or any HTTPS JSON URL.</div>
+  <label class="fl" style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">URL<input id="cat-url" name="cat-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/catalog.json…"></label>
+  <div class="acts"><button type="button" class="pri" onclick="fetchCatalogUrl()">Fetch URL</button><button type="button" onclick="exportCatalog()">Export JSON</button><button type="button" onclick="$('cat-imp').click()">Import JSON</button><button type="button" class="dng" id="rst-cat-btn" onclick="resetCatalogStep(this)">Reset</button></div>
   <input id="cat-imp" type="file" accept=".json" style="display:none" onchange="importCatalogFile(this.files[0]);this.value=''">
   <div class="ptxt" id="cat-msg" aria-live="polite"></div>
 </div></div>
-<div class="modal" id="add-m" role="dialog" aria-modal="true" aria-label="Add Custom Model"><div class="mbox">
-  <div class="ch"><b>Add Custom Model</b><button aria-label="Close add model dialog" onclick="closeModal('add-m')">×</button></div>
-  <input id="nm-id" name="nm-id" aria-label="Hugging Face or MLC model ID" autocomplete="off" spellcheck="false" placeholder="Hugging Face / MLC ID (e.g. onnx-community/gliner_small-v2.1)…">
-  <input id="nm-name" name="nm-name" aria-label="Display name" autocomplete="off" placeholder="Display name…">
-  <select id="nm-cat" aria-label="Model category"><option value="text">Text / LLM</option><option value="classifier">Classifier / GLiNER</option><option value="vision">Vision / VLM</option><option value="doc">OCR &amp; Tables</option><option value="stt">Audio → Text (STT)</option><option value="tts">Text → Audio (TTS)</option></select>
-  <select id="nm-eng" aria-label="Inference engine"><option value="transformers">Transformers.js v4 (ONNX)</option><option value="vlm_chat">VLM Chat (Idefics3 / LFM2-VL)</option><option value="gliner">gliner.js (GLiNER ONNX)</option><option value="florence2">Florence-2 (AutoProcessor)</option><option value="tesseract">Tesseract.js (OCR WASM)</option><option value="kokoro">kokoro-js (TTS)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
-  <input id="nm-task" name="nm-task" aria-label="Pipeline task" autocomplete="off" spellcheck="false" placeholder="task (e.g. token-classification, image-to-text)…">
-  <input id="nm-sz" name="nm-sz" aria-label="Model size in MB" type="number" min="1" placeholder="Size MB (e.g. 120)…">
-  <input id="nm-desc" name="nm-desc" aria-label="Short description" autocomplete="off" placeholder="Short description…">
-  <div class="acts"><button class="pri" onclick="addCustomModel()">Add to catalog</button></div>
+<div class="modal" id="add-m" role="dialog" aria-modal="true" aria-labelledby="add-h"><div class="mbox">
+  <div class="ch"><h2 id="add-h">Add Custom Model</h2><button type="button" aria-label="Close add model dialog" onclick="closeModal('add-m')">×</button></div>
+  <label class="fl" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Model ID<input id="nm-id" name="nm-id" autocomplete="off" spellcheck="false" placeholder="onnx-community/gliner_small-v2.1…"></label>
+  <label class="fl" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Name<input id="nm-name" name="nm-name" autocomplete="off" placeholder="Display name…"></label>
+  <label class="fl" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Category<select id="nm-cat"><option value="text">Text / LLM</option><option value="classifier">GLiNER / NER</option><option value="vision">Vision / VLM</option><option value="doc">OCR &amp; Tables</option><option value="stt">STT</option><option value="tts">TTS</option></select></label>
+  <label class="fl" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Engine<select id="nm-eng"><option value="transformers">Transformers.js v4 (ONNX)</option><option value="vlm_chat">VLM Chat (Idefics3 / LFM2-VL)</option><option value="gliner">gliner.js (GLiNER ONNX)</option><option value="florence2">Florence-2 (AutoProcessor)</option><option value="tesseract">Tesseract.js (OCR WASM)</option><option value="kokoro">kokoro-js (TTS)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select></label>
+  <label class="fl" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Task<input id="nm-task" name="nm-task" autocomplete="off" spellcheck="false" placeholder="token-classification, image-to-text…"></label>
+  <label class="fl" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Size (MB)<input id="nm-sz" name="nm-sz" type="number" min="1" placeholder="120…"></label>
+  <label class="fl" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Description<input id="nm-desc" name="nm-desc" autocomplete="off" placeholder="Short description…"></label>
+  <div class="ptxt err" id="add-msg" aria-live="polite"></div>
+  <div class="acts"><button type="button" class="pri" id="add-btn" onclick="addCustomModel()">Add to catalog</button></div>
 </div></div>
-<div class="modal" id="cache-m" role="dialog" aria-modal="true" aria-label="Browser Cache Storage"><div class="mbox">
-  <div class="ch"><b>Browser Cache Storage</b><button aria-label="Close cache dialog" onclick="closeModal('cache-m')">×</button></div>
+<div class="modal" id="cache-m" role="dialog" aria-modal="true" aria-labelledby="cache-h"><div class="mbox wide">
+  <div class="ch"><h2 id="cache-h">Browser Cache Storage</h2><button type="button" aria-label="Close cache dialog" onclick="closeModal('cache-m')">×</button></div>
   <div id="cache-list" class="desc" aria-live="polite">Scanning…</div>
+  <div class="ptxt" id="cache-msg" aria-live="polite"></div>
 </div></div>
-<div class="modal" id="diag-m" role="dialog" aria-modal="true" aria-label="System and Hardware Diagnostics"><div class="mbox wide">
-  <div class="ch"><b>System &amp; Hardware Diagnostics</b><button aria-label="Close diagnostics dialog" onclick="closeModal('diag-m')">×</button></div>
+<div class="modal" id="diag-m" role="dialog" aria-modal="true" aria-labelledby="diag-h"><div class="mbox wide">
+  <div class="ch"><h2 id="diag-h">System &amp; Hardware Diagnostics</h2><button type="button" aria-label="Close diagnostics dialog" onclick="closeModal('diag-m')">×</button></div>
   <div id="diag-body" class="desc" aria-live="polite">Collecting…</div>
-  <div class="acts"><button class="pri" onclick="openDiag()">↻ Refresh</button><button onclick="copyDiag()">Copy JSON</button><span class="ptxt" id="diag-msg" aria-live="polite"></span></div>
+  <div class="acts"><button type="button" class="pri" onclick="openDiag()">↻ Refresh</button><button type="button" onclick="copyDiag()">Copy JSON</button><span class="ptxt" id="diag-msg" aria-live="polite"></span></div>
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS_CAT='e171_model_hub_cat_v4',LS_ACT='e171_model_hub_active_v1';
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const LS_CAT='e171_model_hub_cat_v4',LS_DEV='e171_model_hub_dev_v1',LS_LANG='e171_mh_lang_v1';
 const TF_CDN='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
-const CAT_LABEL={text:'Text/LLM',classifier:'Classifier/GLiNER',vision:'Vision/VLM',doc:'OCR/Table',stt:'STT',tts:'TTS'};
-let catalog={version:'0',updated:'',models:[]},curCat='all',activeId='',stopReq=false;
-const engines=new Map(),cachedHints=new Set();
+const VALID_CATS=['all','text','classifier','vision','doc','stt','tts'];
+const VALID_SORTS=['def','sz-asc','sz-desc','name'];
+const VALID_FLTS=['ru','any','laptop','fast','loaded','cached'];
+const CAT_LABEL={text:'Text',classifier:'NER',vision:'Vision',doc:'OCR/Table',stt:'STT',tts:'TTS'};
+const ENG_TIP={webllm:'WebLLM (WebGPU MLC)',gliner:'gliner.js (ONNX Runtime Web)',florence2:'Florence-2 (AutoProcessor, v4.4)',vlm_chat:'VLM Chat (Idefics3 / LFM2-VL, v4.4)',tesseract:'Tesseract.js v5 (WASM CPU OCR)',kokoro:'kokoro-js v1.2 (ONNX TTS)',transformers:'Transformers.js v4.4 (ONNX)'};
+const I18N={
+  ru:{tools:'Инструменты ▾',defDev:'Бэкенд по умолчанию',updCat:'Обновить каталог',addMod:'+ Добавить модель',cache:'Кэш хранилища',unloadAll:'Выгрузить все',play:'Playground',all:'Все',text:'Текст',classifier:'GLiNER / NER',vision:'Вижн',doc:'OCR и таблицы',srch:'Поиск модели / языка…',langFree:'Без языка',loaded:'Загружено',cached:'В кэше',list:'☰ Список',grid:'▦ Сетка',clearFlt:'Сбросить фильтры и поиск',noMatch:'Нет моделей по выбранным фильтрам.',shown:(a,b)=>`${a} из ${b}`,load:'Загрузить',open:'Открыть',reload:'Перезагрузить',cancel:'Отмена',retry:'Повтор',tryCpu:'На CPU',unload:'Выгрузить',heavyAsk:'Тяжёлая (>400 МБ). Точно загрузить?',confirmQ:'Точно?',del:'Удалить',remove:'Убрать',emptyPlay:'Выберите модель и нажмите Load (GPU/CPU). Движки грузятся только по клику — 0 запросов на старте.',starter:'Быстрый старт под это устройство:'},
+  en:{tools:'Tools ▾',defDev:'Default backend',updCat:'Update catalog',addMod:'+ Add model',cache:'Cache storage',unloadAll:'Unload all',play:'Playground',all:'All',text:'Text',classifier:'GLiNER / NER',vision:'Vision',doc:'OCR & Tables',srch:'Search model / lang…',langFree:'Lang-free',loaded:'Loaded',cached:'Cached',list:'☰ List',grid:'▦ Grid',clearFlt:'Clear filters & search',noMatch:'No models match current filter.',shown:(a,b)=>`${a} of ${b}`,load:'Load',open:'Open',reload:'Reload',cancel:'Cancel',retry:'Retry',tryCpu:'Try CPU',unload:'Unload',heavyAsk:'Heavy (>400 MB). Load anyway?',confirmQ:'Confirm?',del:'Delete',remove:'Remove',emptyPlay:'Pick a model and click Load (GPU/CPU). Engines load lazily on click — 0 startup requests.',starter:'Quick start for this device:'}
+};
+let lang=(()=>{try{return localStorage.getItem(LS_LANG)||'ru'}catch(e){return 'ru'}})();
+const t=k=>(I18N[lang]||I18N.en)[k]??I18N.en[k]??k;
+
+let catalog={version:'0',updated:'',models:[]},bundledCat=null,curCat='all',activeId='',stopReq=false,listView=false;
+let devState={def:'auto',map:{}},lastDiag=null,lastModalFocus=null,srchTimer=null;
+try{const s=localStorage.getItem(LS_DEV);if(s)devState={def:'auto',map:{},...JSON.parse(s)}}catch(e){console.debug(e)}
+const engines=new Map(),inFlight=new Map(),heavyAck=new Set(),cachedHints=new Set(),flts=new Set();
+let cacheIndex=[];
 let tfMod=null,webllmMod=null,glinerMod=null,kokoroMod=null,tessMod=null,mediaRec=null,micChunks=[],lastAudioUrl='',lastImgUrl='';
 
-let lastModalFocus=null;
-function openModal(id){lastModalFocus=document.activeElement;const m=$(id);m.classList.add('on');const b=m.querySelector('input,select,button');if(b&&b.focus)try{b.focus()}catch(e){console.debug(e)}}
-function closeModal(id){$(id).classList.remove('on');if(lastModalFocus&&lastModalFocus.focus)try{lastModalFocus.focus()}catch(e){console.debug(e)}}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.on').forEach(m=>closeModal(m.id))});
-
-async function probeCaps(){
-  const pills=[];
-  const add=(cls,txt)=>pills.push(`<span class="pill ${cls}">${esc(txt)}</span>`);
-  add(window.isSecureContext?'ok':'err',window.isSecureContext?'SecureContext: OK':'Insecure HTTP — Cache/WebGPU blocked (use https://ozx1nano.tailf1441a.ts.net:8443/ or 127.0.0.1)');
-  let gpu='none',f16=false;
-  if(navigator.gpu){
-    try{
-      const ad=await navigator.gpu.requestAdapter();
-      if(ad){f16=ad.features&&ad.features.has('shader-f16');const i=ad.info||{};gpu=(i.vendor||i.architecture||'WebGPU OK')+(f16?' +f16':'');add('ok','GPU: '+gpu)}
-      else add('warn','GPU: no adapter (WASM fallback)');
-    }catch(e){add('warn','GPU: '+e.message)}
-  }else add('warn','GPU: unavailable (WASM only)');
-  add('ok','CPU threads: '+(navigator.hardwareConcurrency||'?'));
-  if(navigator.deviceMemory)add(navigator.deviceMemory>=4?'ok':'warn','RAM: ~'+navigator.deviceMemory+' GiB');
-  if(navigator.storage&&navigator.storage.estimate){
-    try{const e=await navigator.storage.estimate();add('ok',`Quota: ${((e.usage||0)/1e6).toFixed(1)} / ${((e.quota||0)/1e6).toFixed(0)} MB`)}catch(_){}
-  }
-  add(typeof caches!=='undefined'?'ok':'err',typeof caches!=='undefined'?'Cache API: OK':'Cache API: unavailable');
-  $('caps').innerHTML=pills.join('');
-}
-
-function updateCatMeta(src){
-  const n=(catalog.models||[]).length;
-  $('cat-meta').textContent=`Catalog v${catalog.version||'?'} (${n} models · ${src}) — 0 MiB on E171`;
-}
-async function loadCatalog(){
-  const saved=localStorage.getItem(LS_CAT);
-  if(saved){
-    try{catalog=JSON.parse(saved);updateCatMeta('custom/local');renderGrid();return}
-    catch(e){localStorage.removeItem(LS_CAT)}
-  }
-  try{
-    const r=await fetch('./catalog.json',{cache:'no-store'});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    catalog=await r.json();updateCatMeta('bundled');
-  }catch(e){catalog={version:'err',models:[]};$('cat-meta').textContent='Catalog load error: '+e.message}
-  renderGrid();
-}
-function saveCatOverride(obj,src){
-  if(!obj||!Array.isArray(obj.models))throw new Error('Invalid catalog: missing models[]');
-  catalog=obj;localStorage.setItem(LS_CAT,JSON.stringify(obj));updateCatMeta(src);renderGrid();
-}
-async function fetchCatalogUrl(){
-  const u=$('cat-url').value.trim();if(!u)return;
-  $('cat-msg').textContent='Fetching '+u+'…';
-  try{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);saveCatOverride(await r.json(),'URL');$('cat-msg').textContent='Updated OK ('+catalog.models.length+' models)';}
-  catch(e){$('cat-msg').textContent='Error: '+e.message}
-}
-function exportCatalog(){
-  const b=new Blob([JSON.stringify(catalog,null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='e171-model-catalog.json';a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
-}
-async function importCatalogFile(f){
-  if(!f)return;
-  try{saveCatOverride(JSON.parse(await f.text()),f.name);$('cat-msg').textContent='Imported '+catalog.models.length+' models';}
-  catch(e){$('cat-msg').textContent='Import error: '+e.message}
-}
-function resetCatalog(){
-  if(!confirm('Reset custom catalog back to bundled catalog.json?'))return;
-  localStorage.removeItem(LS_CAT);$('cat-msg').textContent='Reset to bundled catalog.json';loadCatalog();
-}
-function addCustomModel(){
-  const id=$('nm-id').value.trim(),name=$('nm-name').value.trim()||id;
-  if(!id)return;
-  const eng=$('nm-eng').value,cat=$('nm-cat').value;
-  const m={id,name,category:cat,engine:eng,task:$('nm-task').value.trim()||undefined,device:eng==='webllm'?'WebGPU':'WASM/WebGPU',size_mb:parseInt($('nm-sz').value||'0',10)||undefined,lang:['custom'],desc:$('nm-desc').value.trim()||'Custom user model'};
-  const next={...catalog,models:[m,...(catalog.models||[]).filter(x=>x.id!==id)]};
-  saveCatOverride(next,'custom');closeModal('add-m');
-  ['nm-id','nm-name','nm-task','nm-sz','nm-desc'].forEach(k=>$(k).value='');
-}
-
-async function scanCache(){
-  cachedHints.clear();if(typeof caches==='undefined')return;
-  try{
-    for(const k of await caches.keys()){
-      const c=await caches.open(k);
-      for(const req of await c.keys()){
-        for(const m of (catalog.models||[])){
-          const slug=m.id.split('/').pop();
-          if(req.url.includes(m.id)||req.url.includes(slug))cachedHints.add(m.id);
-        }
-      }
-    }
-  }catch(e){console.debug('cache scan:',e)}
-}
-async function openCache(){
-  openModal('cache-m');
-  if(typeof caches==='undefined'){$('cache-list').innerHTML='Cache API unavailable (needs HTTPS or localhost).';return}
-  try{
-    const keys=await caches.keys();
-    if(!keys.length){$('cache-list').innerHTML='No cached buckets yet.';return}
-    const rows=[];
-    for(const k of keys){
-      const c=await caches.open(k),reqs=await c.keys();
-      rows.push(`<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span><code>${esc(k)}</code> (${reqs.length} files)</span><button class="dng" onclick="delCache(${JSON.stringify(k).replace(/"/g,'&quot;')})">Delete</button></div>`);
-    }
-    $('cache-list').innerHTML=rows.join('');
-  }catch(e){$('cache-list').innerHTML='Error: '+esc(e.message)}
-}
-async function delCache(k){
-  if(typeof caches==='undefined')return;
-  if(!confirm('Delete cached bucket "'+k+'"?'))return;
-  await caches.delete(k);await scanCache();renderGrid();openCache();probeCaps();
-}
-
-function syncUrl(){
-  try{
-    const p=new URLSearchParams();
-    if(curCat&&curCat!=='all')p.set('cat',curCat);
-    if(flts.size)p.set('f',Array.from(flts).join(','));
-    const q=($('srch')?$('srch').value:'').trim();if(q)p.set('q',q);
-    const sb=$('sort-by')?$('sort-by').value:'def';if(sb&&sb!=='def')p.set('sort',sb);
-    if(listView)p.set('view','list');
-    const qs=p.toString();history.replaceState(null,'',qs?'?'+qs:location.pathname);
-  }catch(e){console.debug(e)}
-}
-function loadUrlState(){
-  try{
-    const p=new URLSearchParams(location.search);
-    const cat=p.get('cat');if(cat&&['all','text','classifier','vision','doc','stt','tts'].includes(cat)){curCat=cat;document.querySelectorAll('.tab').forEach(b=>{const on=b.dataset.cat===cat;b.classList.toggle('act',on);b.setAttribute('aria-selected',on?'true':'false')})}
-    const f=p.get('f');if(f)f.split(',').forEach(x=>{if(['ru','laptop','fast','loaded','cached'].includes(x))flts.add(x)});
-    document.querySelectorAll('.fchip').forEach(b=>{const on=flts.has(b.dataset.f);b.classList.toggle('act',on);b.setAttribute('aria-pressed',on?'true':'false')});
-    const q=p.get('q');if(q&&$('srch'))$('srch').value=q;
-    const sb=p.get('sort');if(sb&&$('sort-by'))$('sort-by').value=sb;
-    if(p.get('view')==='list'){listView=true;$('grid').classList.add('list');$('view-btn').textContent='▦ Grid';$('view-btn').setAttribute('aria-pressed','true')}
-  }catch(e){console.debug(e)}
-}
-function setCat(c){
-  curCat=c;
-  document.querySelectorAll('.tab').forEach(b=>{const on=b.dataset.cat===c;b.classList.toggle('act',on);b.setAttribute('aria-selected',on?'true':'false')});
-  syncUrl();renderGrid();
-}
-function findModel(id){return (catalog.models||[]).find(m=>m.id===id)}
-function setProg(id,pct,txt){
-  const p=document.getElementById('pr-'+id),t=document.getElementById('pt-'+id);
-  if(p){p.classList.add('on');p.firstElementChild.style.width=Math.max(0,Math.min(100,pct))+'%'}
-  if(t)t.textContent=txt||'';
-}
-const LS_DEV='e171_model_hub_dev_v1';
-let devState={def:'auto',map:{}},lastDiag=null;
-try{const s=localStorage.getItem(LS_DEV);if(s)devState={def:'auto',map:{},...JSON.parse(s)}}catch(e){console.debug(e)}
 function saveDev(){try{localStorage.setItem(LS_DEV,JSON.stringify(devState))}catch(e){console.debug(e)}}
 function devModeOf(m){
   if(m.engine==='webllm')return 'webgpu';
@@ -308,20 +263,292 @@ function devModeOf(m){
 }
 function setDefDev(v){devState.def=v;saveDev();renderGrid()}
 function setModelDev(id,v){devState.map[id]=v;saveDev();renderGrid()}
-
-const ENG_TIP={webllm:'@mlc-ai/web-llm (WebGPU MLC)',gliner:'gliner.js + ONNX Runtime Web',florence2:'Florence2ForConditionalGeneration + AutoProcessor (v4.4)',vlm_chat:'AutoProcessor + AutoModelForVision2Seq/ImageTextToText (v4.4)',tesseract:'tesseract.js v5 (WASM OCR)',kokoro:'kokoro-js v1.2.1 (ONNX TTS)',transformers:'@huggingface/transformers v4.4.0 (ONNX)'};
-const flts=new Set();let listView=false;
-function toggleFlt(f){if(flts.has(f))flts.delete(f);else flts.add(f);document.querySelectorAll('.fchip').forEach(b=>{const on=flts.has(b.dataset.f);b.classList.toggle('act',on);b.setAttribute('aria-pressed',on?'true':'false')});syncUrl();renderGrid()}
-function toggleView(){listView=!listView;$('grid').classList.toggle('list',listView);$('view-btn').textContent=listView?'▦ Grid':'☰ List';$('view-btn').setAttribute('aria-pressed',listView?'true':'false');syncUrl()}
-async function copyId(id,btn){try{await navigator.clipboard.writeText(id);const o=btn.textContent;btn.textContent='✓';setTimeout(()=>btn.textContent=o,900)}catch(e){console.debug(e)}}
+function closeTools(){const d=$('tools-menu');if(d)d.open=false}
+function toggleLang(){lang=lang==='ru'?'en':'ru';try{localStorage.setItem(LS_LANG,lang)}catch(e){console.debug(e)}applyLang();renderGrid();if(!activeId)renderStarters()}
+function applyLang(){
+  document.documentElement.lang=lang;
+  $('lbl-tools').textContent=t('tools');$('lbl-def-dev').textContent=t('defDev');
+  $('btn-cat').textContent=t('updCat');$('btn-add').textContent=t('addMod');
+  $('btn-cache').textContent=t('cache');$('btn-unload-all').textContent=t('unloadAll');
+  $('lang-btn').textContent=lang==='ru'?'Language: English':'Язык: Русский';
+  $('tab-all').textContent=t('all');$('tab-text').textContent=t('text');
+  $('tab-classifier').textContent=t('classifier');$('tab-vision').textContent=t('vision');
+  $('tab-doc').textContent=t('doc');$('srch').placeholder=t('srch');
+  const lf=document.querySelector('.fchip[data-f="any"]');if(lf)lf.textContent=t('langFree');
+  const ld=document.querySelector('.fchip[data-f="loaded"]');if(ld)ld.innerHTML=`${esc(t('loaded'))} (<span id="c-ld">${engines.size}</span>)`;
+  const ca=document.querySelector('.fchip[data-f="cached"]');if(ca)ca.innerHTML=`${esc(t('cached'))} (<span id="c-ca">${cachedHints.size}</span>)`;
+  $('view-btn').textContent=listView?t('grid'):t('list');
+}
+function togglePlay(force){
+  const as=$('play');const open=force!==undefined?force:as.classList.contains('closed');
+  as.classList.toggle('closed',!open);$('btn-play').setAttribute('aria-expanded',open?'true':'false');
+  if(open&&!activeId)renderStarters();
+}
+window.addEventListener('beforeunload',e=>{
+  if(inFlight.size>0||(mediaRec&&mediaRec.state==='recording')){e.preventDefault();e.returnValue=''}
+});
+function focusables(el){return Array.from(el.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])')).filter(x=>x.offsetParent!==null)}
+function openModal(id){
+  closeTools();
+  lastModalFocus=document.activeElement;const m=$(id);m.classList.add('on');
+  const f=focusables(m);if(f.length)try{f[0].focus()}catch(e){console.debug(e)}
+}
+function closeModal(id){
+  $(id).classList.remove('on');
+  if(lastModalFocus&&lastModalFocus.focus)try{lastModalFocus.focus()}catch(e){console.debug(e)}
+}
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)}));
+document.addEventListener('keydown',e=>{
+  const om=document.querySelector('.modal.on');
+  if(e.key==='Escape'){
+    if(om){closeModal(om.id);return}
+    if($('tools-menu').open){closeTools();return}
+    if(document.activeElement===$('srch')&&$('srch').value){$('srch').value='';syncUrl();renderGrid();return}
+    if(!$('play').classList.contains('closed'))togglePlay(false);
+    return;
+  }
+  if(e.key==='Tab'&&om){
+    const f=focusables(om);if(!f.length)return;
+    const first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    return;
+  }
+  if(e.key==='/'&&!om&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){e.preventDefault();$('srch').focus()}
+});
+function cmpVer(a,b){
+  const pa=String(a||'0').split('.').map(x=>parseInt(x,10)||0),pb=String(b||'0').split('.').map(x=>parseInt(x,10)||0);
+  for(let i=0;i<Math.max(pa.length,pb.length);i++){if((pa[i]||0)!==(pb[i]||0))return (pa[i]||0)-(pb[i]||0)}
+  return 0;
+}
+async function probeCaps(){
+  const p=$('sys-pill');
+  if(!window.isSecureContext){p.className='pill err';p.textContent='HTTP insecure';p.title='Cache/WebGPU blocked — open over HTTPS or http://127.0.0.1';return}
+  let gpuTxt='CPU/WASM',cls='warn';
+  if(navigator.gpu){
+    try{
+      const ad=await navigator.gpu.requestAdapter();
+      if(ad){
+        const f16=ad.features&&ad.features.has('shader-f16');
+        const v=(ad.info&&ad.info.vendor)||'GPU';
+        gpuTxt=v+(f16?' +f16':'');cls='ok';
+      }
+    }catch(e){console.debug(e)}
+  }
+  const parts=[gpuTxt];
+  if(navigator.hardwareConcurrency)parts.push(navigator.hardwareConcurrency+'t');
+  if(navigator.deviceMemory)parts.push(navigator.deviceMemory+'G');
+  p.className='pill '+cls;p.textContent=parts.join(' · ');
+  p.title='Open hardware & cache diagnostics';
+}
+function updateCatMeta(src){
+  const n=(catalog.models||[]).length;
+  $('cat-meta').textContent=`v${catalog.version||'?'} (${n} · ${src}) — 0 MiB E171`;
+}
+function buildCacheIndex(){
+  cacheIndex=(catalog.models||[]).map(m=>{
+    const slug=m.id.split('/').pop();
+    return {id:m.id,name:m.name,full:m.id.toLowerCase(),enc:encodeURIComponent(m.id).toLowerCase(),re:new RegExp('(?:^|/)'+reEsc(slug.toLowerCase())+'(?:/|$|\\?)')};
+  });
+}
+function matchCacheModel(url){
+  const u=url.toLowerCase();
+  for(const x of cacheIndex){if(u.includes(x.full)||u.includes(x.enc)||x.re.test(u))return x}
+  return null;
+}
+async function loadCatalog(){
+  const saved=localStorage.getItem(LS_CAT);let usedCustom=false;
+  if(saved){
+    try{const obj=JSON.parse(saved);validateCat(obj);catalog=obj;usedCustom=true;updateCatMeta('custom');buildCacheIndex();renderGrid()}
+    catch(e){console.debug(e);localStorage.removeItem(LS_CAT)}
+  }
+  try{
+    const r=await fetch('./catalog.json',{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    bundledCat=await r.json();validateCat(bundledCat);
+    if(!usedCustom){catalog=bundledCat;updateCatMeta('bundled');buildCacheIndex();renderGrid()}
+    else if(cmpVer(bundledCat.version,catalog.version)>0){
+      $('upd-txt').textContent=lang==='ru'?`Доступен обновлённый встроенный каталог v${bundledCat.version} (сейчас custom v${catalog.version})`:`Newer bundled catalog v${bundledCat.version} available (active custom v${catalog.version})`;
+      $('upd-banner').classList.add('on');
+    }
+  }catch(e){
+    if(!usedCustom){catalog={version:'err',models:[]};$('cat-meta').textContent='Catalog error: '+e.message;renderGrid()}
+  }
+}
+function applyBundledUpdate(){
+  if(!bundledCat)return;
+  localStorage.removeItem(LS_CAT);catalog=bundledCat;$('upd-banner').classList.remove('on');
+  updateCatMeta('bundled');buildCacheIndex();renderGrid();
+}
+function validateCat(obj){
+  if(!obj||!Array.isArray(obj.models))throw new Error('Invalid catalog: missing models[]');
+  for(let i=0;i<obj.models.length;i++){
+    const m=obj.models[i];
+    if(!m||typeof m.id!=='string'||!m.id.trim()||typeof m.name!=='string'||!m.name.trim()||!VALID_CATS.includes(m.category)||m.category==='all')
+      throw new Error(`Invalid model at index ${i} (requires id, name, category)`);
+  }
+}
+function saveCatOverride(obj,src){
+  validateCat(obj);catalog=obj;localStorage.setItem(LS_CAT,JSON.stringify(obj));
+  updateCatMeta(src);buildCacheIndex();renderGrid();
+}
+async function fetchCatalogUrl(){
+  const u=$('cat-url').value.trim(),msg=$('cat-msg');
+  if(!u||!/^https?:\/\//i.test(u)){msg.className='ptxt err';msg.textContent='Enter a valid http(s):// catalog URL.';return}
+  msg.className='ptxt';msg.textContent='Fetching '+u+'…';
+  try{
+    const opts=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(15000)}:{};
+    const r=await fetch(u,opts);if(!r.ok)throw new Error('HTTP '+r.status);
+    saveCatOverride(await r.json(),'URL');msg.className='ptxt ok';msg.textContent='Updated ('+catalog.models.length+' models).';
+  }catch(e){msg.className='ptxt err';msg.textContent='Fetch error: '+e.message}
+}
+function exportCatalog(){
+  const b=new Blob([JSON.stringify(catalog,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='e171-model-catalog.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+async function importCatalogFile(f){
+  if(!f)return;const msg=$('cat-msg');
+  try{saveCatOverride(JSON.parse(await f.text()),f.name);msg.className='ptxt ok';msg.textContent='Imported '+catalog.models.length+' models.';}
+  catch(e){msg.className='ptxt err';msg.textContent='Import error: '+e.message}
+}
+function resetCatalogStep(btn){
+  if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent=t('confirmQ');setTimeout(()=>{if(btn.dataset.arm==='1'){btn.dataset.arm='0';btn.textContent='Reset'}},3500);return}
+  btn.dataset.arm='0';btn.textContent='Reset';localStorage.removeItem(LS_CAT);
+  $('cat-msg').className='ptxt ok';$('cat-msg').textContent='Reset to bundled catalog.';loadCatalog();
+}
+function addCustomModel(){
+  const id=$('nm-id').value.trim(),name=$('nm-name').value.trim()||id,szRaw=$('nm-sz').value.trim(),msg=$('add-msg'),btn=$('add-btn');
+  if(!id){msg.textContent='Model ID is required.';$('nm-id').focus();return}
+  const sz=szRaw?parseInt(szRaw,10):undefined;
+  if(szRaw&&(!Number.isFinite(sz)||sz<=0)){msg.textContent='Size must be a positive number.';$('nm-sz').focus();return}
+  const dup=(catalog.models||[]).some(x=>x.id===id);
+  if(dup&&btn.dataset.dup!==id){btn.dataset.dup=id;msg.textContent='ID exists — click again to overwrite.';return}
+  btn.dataset.dup='';msg.textContent='';
+  const eng=$('nm-eng').value,cat=$('nm-cat').value;
+  const m={id,name,category:cat,engine:eng,task:$('nm-task').value.trim()||undefined,device:eng==='webllm'?'WebGPU':'WASM/WebGPU',size_mb:sz,lang:['custom'],desc:$('nm-desc').value.trim()||'Custom user model'};
+  saveCatOverride({...catalog,models:[m,...(catalog.models||[]).filter(x=>x.id!==id)]},'custom');
+  closeModal('add-m');['nm-id','nm-name','nm-task','nm-sz','nm-desc'].forEach(k=>$(k).value='');
+}
+async function scanCache(){
+  cachedHints.clear();if(typeof caches==='undefined')return;
+  if(!cacheIndex.length)buildCacheIndex();
+  try{
+    for(const k of await caches.keys()){
+      const c=await caches.open(k);
+      for(const req of await c.keys()){const hit=matchCacheModel(req.url);if(hit)cachedHints.add(hit.id)}
+    }
+  }catch(e){console.debug('cache scan:',e)}
+}
+function fmtMB(b){return b>0?(b/1e6).toFixed(1)+' MB':'?'}
+async function openCache(){
+  openModal('cache-m');$('cache-msg').textContent='';
+  if(typeof caches==='undefined'){$('cache-list').textContent='Cache API unavailable (requires HTTPS or http://127.0.0.1).';return}
+  if(!cacheIndex.length)buildCacheIndex();
+  try{
+    const keys=await caches.keys();
+    if(!keys.length){$('cache-list').textContent=lang==='ru'?'Кэш пуст.':'No cached files yet.';return}
+    const groups=new Map(),buckets=[];
+    for(const k of keys){
+      const c=await caches.open(k),reqs=await c.keys();let bBytes=0;
+      for(const req of reqs){
+        const hit=matchCacheModel(req.url),gid=hit?hit.id:'__other__';
+        let sz=0;try{const r=await c.match(req);if(r)sz=parseInt(r.headers.get('content-length')||'0',10)||0}catch(e){console.debug(e)}
+        bBytes+=sz;
+        if(!groups.has(gid))groups.set(gid,{name:hit?hit.name:'Other cached files',files:0,bytes:0,entries:[]});
+        const g=groups.get(gid);g.files++;g.bytes+=sz;g.entries.push({bucket:k,url:req.url});
+      }
+      buckets.push({k,files:reqs.length,bytes:bBytes});
+    }
+    const rows=[`<div class="diag-h">${lang==='ru'?'По моделям':'By model'}</div>`];
+    for(const [gid,g] of groups){
+      rows.push(`<div class="citem"><span><b>${esc(g.name)}</b> <span style="color:var(--muted)">(${g.files} files · ${fmtMB(g.bytes)})</span></span><button type="button" class="dng" data-cact="rm-model" data-gid="${esc(gid)}">${t('remove')}</button></div>`);
+    }
+    rows.push(`<div class="diag-h">${lang==='ru'?'Бакеты':'Buckets'}</div>`);
+    for(const b of buckets){
+      rows.push(`<div class="citem"><span><code>${esc(b.k)}</code> (${b.files} files · ${fmtMB(b.bytes)})</span><button type="button" class="dng" data-cact="rm-bucket" data-bucket="${esc(b.k)}">${t('del')}</button></div>`);
+    }
+    window._cacheGroups=groups;
+    $('cache-list').innerHTML=rows.join('');
+  }catch(e){$('cache-list').textContent='Error: '+e.message}
+}
+$('cache-list').addEventListener('click',async e=>{
+  const btn=e.target.closest('button[data-cact]');if(!btn)return;
+  if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent=t('confirmQ');setTimeout(()=>{if(btn.dataset.arm==='1'){btn.dataset.arm='0';btn.textContent=btn.dataset.cact==='rm-model'?t('remove'):t('del')}},3500);return}
+  if(btn.dataset.cact==='rm-bucket'){await caches.delete(btn.dataset.bucket)}
+  else{
+    const g=window._cacheGroups&&window._cacheGroups.get(btn.dataset.gid);
+    if(g){for(const en of g.entries){try{const c=await caches.open(en.bucket);await c.delete(en.url)}catch(err){console.debug(err)}}}
+  }
+  await scanCache();renderGrid();openCache();probeCaps();
+});
+function syncUrl(){
+  try{
+    const p=new URLSearchParams();
+    if(curCat&&curCat!=='all')p.set('cat',curCat);
+    if(flts.size)p.set('f',Array.from(flts).join(','));
+    const q=($('srch').value||'').trim();if(q)p.set('q',q);
+    const sb=$('sort-by').value;if(sb&&sb!=='def')p.set('sort',sb);
+    if(listView)p.set('view','list');
+    const qs=p.toString();history.replaceState(null,'',qs?'?'+qs:location.pathname);
+  }catch(e){console.debug(e)}
+}
+function loadUrlState(){
+  try{
+    const p=new URLSearchParams(location.search);
+    const cat=p.get('cat');if(cat&&VALID_CATS.includes(cat))setCat(cat,false);
+    const f=p.get('f');if(f)f.split(',').forEach(x=>{if(VALID_FLTS.includes(x))flts.add(x)});
+    document.querySelectorAll('.fchip').forEach(b=>{const on=flts.has(b.dataset.f);b.classList.toggle('act',on);b.setAttribute('aria-pressed',on?'true':'false')});
+    const q=p.get('q');if(q)$('srch').value=q;
+    const sb=p.get('sort');if(sb&&VALID_SORTS.includes(sb))$('sort-by').value=sb;
+    if(p.get('view')==='list'){listView=true;$('grid').classList.add('list');$('view-btn').setAttribute('aria-pressed','true')}
+  }catch(e){console.debug(e)}
+}
+function setCat(c,sync=true){
+  if(!VALID_CATS.includes(c))c='all';
+  curCat=c;
+  document.querySelectorAll('.tab').forEach(b=>{
+    const on=b.dataset.cat===c;b.classList.toggle('act',on);
+    b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;
+    if(on)$('grid').setAttribute('aria-labelledby',b.id);
+  });
+  if(sync){syncUrl();renderGrid()}
+}
+$('tablist').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setCat(b.dataset.cat)});
+$('tablist').addEventListener('keydown',e=>{
+  const tabs=Array.from(document.querySelectorAll('.tab'));const i=tabs.indexOf(document.activeElement);if(i<0)return;
+  let n=-1;
+  if(e.key==='ArrowRight')n=(i+1)%tabs.length;
+  else if(e.key==='ArrowLeft')n=(i-1+tabs.length)%tabs.length;
+  else if(e.key==='Home')n=0;
+  else if(e.key==='End')n=tabs.length-1;
+  if(n>=0){e.preventDefault();tabs[n].focus();setCat(tabs[n].dataset.cat)}
+});
+$('flt-bar').addEventListener('click',e=>{
+  const b=e.target.closest('.fchip');if(!b)return;
+  const f=b.dataset.f;if(flts.has(f))flts.delete(f);else flts.add(f);
+  b.classList.toggle('act',flts.has(f));b.setAttribute('aria-pressed',flts.has(f)?'true':'false');
+  syncUrl();renderGrid();
+});
+function debouncedSearch(){clearTimeout(srchTimer);srchTimer=setTimeout(()=>{syncUrl();renderGrid()},80)}
+function clearFilters(){flts.clear();$('srch').value='';document.querySelectorAll('.fchip').forEach(b=>{b.classList.remove('act');b.setAttribute('aria-pressed','false')});setCat('all',false);syncUrl();renderGrid()}
+function toggleView(){listView=!listView;$('grid').classList.toggle('list',listView);$('view-btn').textContent=listView?t('grid'):t('list');$('view-btn').setAttribute('aria-pressed',listView?'true':'false');syncUrl()}
+function findModel(id){return (catalog.models||[]).find(m=>m.id===id)}
+function setProg(id,pct,txt,kind=''){
+  const inf=inFlight.get(id);if(inf){inf.pct=pct;inf.txt=txt;inf.kind=kind}
+  const key=encodeURIComponent(id),p=document.getElementById('pr-'+key),tx=document.getElementById('pt-'+key);
+  if(p){p.classList.toggle('on',pct>0||kind==='run');p.setAttribute('aria-valuenow',String(Math.round(Math.max(0,Math.min(100,pct)))));p.firstElementChild.style.width=Math.max(0,Math.min(100,pct))+'%'}
+  if(tx){tx.textContent=txt||'';tx.className='ptxt'+(kind==='err'?' err':(kind==='ok'?' ok':(kind==='warn'?' warn':'')))}
+}
 function renderGrid(){
-  if($('def-dev'))$('def-dev').value=devState.def||'auto';
-  if($('c-ld'))$('c-ld').textContent=engines.size;
-  if($('c-ca'))$('c-ca').textContent=cachedHints.size;
+  $('def-dev').value=devState.def||'auto';
+  $('c-ld').textContent=engines.size;$('c-ca').textContent=cachedHints.size;
+  const total=(catalog.models||[]).length;
   const q=($('srch').value||'').trim().toLowerCase();
   const list=(catalog.models||[]).filter(m=>{
     if(curCat!=='all'&&m.category!==curCat)return false;
-    if(flts.has('ru')&&!(m.lang||[]).some(l=>l==='ru'||l==='any'))return false;
+    if(flts.has('ru')&&!(m.lang||[]).includes('ru'))return false;
+    if(flts.has('any')&&!(m.lang||[]).includes('any'))return false;
     if(flts.has('laptop')&&((m.size_mb||9999)>400||m.tier==='heavy'))return false;
     if(flts.has('fast')&&(m.size_mb||9999)>150)return false;
     if(flts.has('loaded')&&!engines.has(m.id))return false;
@@ -329,164 +556,234 @@ function renderGrid(){
     if(!q)return true;
     return [m.id,m.name,m.desc,m.task,m.engine,(m.lang||[]).join(' ')].join(' ').toLowerCase().includes(q);
   });
-  const sb=$('sort-by')?$('sort-by').value:'def';
+  const sb=$('sort-by').value;
   if(sb==='sz-asc')list.sort((a,b)=>(a.size_mb||9999)-(b.size_mb||9999));
   else if(sb==='sz-desc')list.sort((a,b)=>(b.size_mb||0)-(a.size_mb||0));
   else if(sb==='name')list.sort((a,b)=>a.name.localeCompare(b.name));
   else list.sort((a,b)=>{
+    const hvA=a.tier==='heavy'?1:0,hvB=b.tier==='heavy'?1:0;if(hvA!==hvB)return hvA-hvB;
     const ruA=(a.lang||[]).includes('ru')?0:((a.lang||[]).includes('any')?1:2);
     const ruB=(b.lang||[]).includes('ru')?0:((b.lang||[]).includes('any')?1:2);
-    const hvA=a.tier==='heavy'?1:0,hvB=b.tier==='heavy'?1:0;
-    if(hvA!==hvB)return hvA-hvB;
     if(ruA!==ruB)return ruA-ruB;
     return (a.size_mb||9999)-(b.size_mb||9999);
   });
-  if(!list.length){$('grid').innerHTML='<div class="desc">No models match current filter.</div>';return}
+  $('res-cnt').textContent=t('shown')(list.length,total);
+  if(!list.length){
+    $('grid').innerHTML=`<div class="empty"><span>${esc(t('noMatch'))}</span><button type="button" class="pri" onclick="clearFilters()">${esc(t('clearFlt'))}</button></div>`;
+    return;
+  }
   $('grid').innerHTML=list.map(m=>{
-    const key=encodeURIComponent(m.id),jq=JSON.stringify(m.id).replace(/"/g,'&quot;');
-    const rec=engines.get(m.id),isL=!!rec,isC=cachedHints.has(m.id);
-    const want=devModeOf(m),diff=isL&&rec.dev&&rec.dev!==want;
+    const key=encodeURIComponent(m.id),rec=engines.get(m.id),inf=inFlight.get(m.id);
+    const isL=!!rec,isBusy=!!(inf&&inf.busy),isC=cachedHints.has(m.id),want=devModeOf(m),diff=isL&&rec.dev&&rec.dev!==want;
     const lock=m.engine==='webllm'?'GPU only':(m.engine==='tesseract'?'CPU only':'');
-    const sw=lock?`<div class="dev-sw"><span class="lk">${lock}</span></div>`:
-      `<div class="dev-sw"><button class="${want==='webgpu'?'act':''}" onclick="setModelDev(${jq},'webgpu')" title="Run on WebGPU">GPU</button><button class="${want==='wasm'?'act':''}" onclick="setModelDev(${jq},'wasm')" title="Run on CPU (WASM)">CPU</button></div>`;
-    const ruTag=(m.lang||[]).includes('ru')?'<span class="tag ru">RU</span>':'';
-    const tierTag=m.tier==='new'?'<span class="tag new">NEW</span>':(m.tier==='heavy'?'<span class="tag heavy">HEAVY</span>':(m.tier==='fast'?'<span class="tag fast">FAST</span>':''));
-    const tags=[m.size_mb?'~'+m.size_mb+' MB':'',m.quant||'',(m.lang||[]).join('/')].filter(Boolean);
-    const runLbl=isL?(diff?`Reload (${want==='webgpu'?'GPU':'CPU'})`:'Open'):`Load (${want==='webgpu'?'GPU':'CPU'})`;
-    return `<div class="card${isL?' loaded':''}" data-id="${esc(m.id)}">
-      <div class="ch"><b>${esc(m.name)}</b><span class="cat ${esc(m.category)}">${esc(CAT_LABEL[m.category]||m.category)}</span></div>
-      <div class="meta">${ruTag}${tierTag}<span class="tag" title="${esc(ENG_TIP[m.engine]||m.engine)}">${esc(m.engine)}</span>${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${isL&&rec.dev?`<span class="tag" style="color:var(--ok)">active:${rec.dev==='webgpu'?'GPU':'CPU'}</span>`:''}${isC?'<span class="tag" style="color:var(--ok)">cached</span>':''}</div>
+    const sw=lock?`<div class="dev-sw" role="group" aria-label="Backend"><span class="lk">${lock}</span></div>`:
+      `<div class="dev-sw" role="group" aria-label="Backend for ${esc(m.name)}"><button type="button" aria-pressed="${want==='webgpu'}" class="${want==='webgpu'?'act':''}" data-act="dev" data-dev="webgpu">GPU</button><button type="button" aria-pressed="${want==='wasm'}" class="${want==='wasm'?'act':''}" data-act="dev" data-dev="wasm">CPU</button></div>`;
+    const cues=[];
+    if((m.lang||[]).includes('ru'))cues.push('<span class="tag ru">RU</span>');
+    if(m.size_mb)cues.push(`<span class="tag">~${m.size_mb} MB</span>`);
+    cues.push(`<span class="tag" title="${esc(ENG_TIP[m.engine]||m.engine)}">${esc(m.engine)}</span>`);
+    if(isL&&rec.dev)cues.push(`<span class="tag ok">${rec.dev==='webgpu'?'GPU':'CPU'}</span>`);
+    else if(isC)cues.push(`<span class="tag ok">cached</span>`);
+    else if(m.tier==='heavy')cues.push(`<span class="tag heavy">HEAVY</span>`);
+    const pPct=inf?Math.round(Math.max(0,Math.min(100,inf.pct||0))):0;
+    const pShow=inf&&(isBusy||inf.pct>0);
+    const pTxt=inf?inf.txt:(isL?(diff?`${rec.dev==='webgpu'?'GPU':'CPU'} → ${t('reload')}`:''):'');
+    const pCls=inf?(inf.kind==='err'?' err':(inf.kind==='warn'?' warn':(inf.kind==='ok'?' ok':''))):'';
+    const actLbl=isBusy?'…':(isL?(diff?`${t('reload')} (${want==='webgpu'?'GPU':'CPU'})`:t('open')):`${t('load')} (${want==='webgpu'?'GPU':'CPU'})`);
+    const errBtns=(inf&&inf.kind==='err'&&!isBusy)?`<button type="button" data-act="load">${t('retry')}</button>${want==='webgpu'&&!lock?`<button type="button" data-act="try-cpu">${t('tryCpu')}</button>`:''}`:'';
+    const cancelBtn=isBusy?`<button type="button" class="warn-b" data-act="cancel">${t('cancel')}</button>`:'';
+    const unloadBtn=isL&&!isBusy?`<button type="button" class="dng" data-act="unload">${t('unload')}</button>`:'';
+    return `<article class="card${isL?' loaded':''}" data-id="${esc(m.id)}">
+      <div class="ch"><h2>${esc(m.name)}</h2><span class="cat ${esc(m.category)}">${esc(CAT_LABEL[m.category]||m.category)}</span></div>
+      <div class="meta">${cues.join('')}</div>
       <div class="desc">${esc(m.desc||'')}</div>
-      <div class="prog" id="pr-${key}"><i></i></div>
-      <div class="ptxt" id="pt-${key}">${isL?(diff?`Loaded on ${rec.dev==='webgpu'?'GPU':'CPU'} — click Reload to switch`:`Ready on ${rec.dev==='webgpu'?'GPU':'CPU'}`):''}</div>
+      <div class="prog${pShow?' on':''}" id="pr-${key}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pPct}" aria-label="${esc(m.name)} progress"><i style="width:${pPct}%"></i></div>
+      <div class="ptxt${pCls}" id="pt-${key}">${esc(pTxt)}</div>
       <div class="acts">
-        <button class="pri" onclick="loadAndRun(${jq})">${runLbl}</button>
-        <button onclick="copyId(${jq},this)" title="Copy model ID: ${esc(m.id)}">⧉</button>
-        ${isL?`<button class="dng" onclick="unloadModel(${jq})">Unload</button>`:''}${sw}
-      </div></div>`;
+        <button type="button" class="pri" data-act="load"${isBusy?' disabled':''}>${actLbl}</button>
+        ${cancelBtn}${errBtns}
+        <button type="button" data-act="copy" aria-label="Copy model ID ${esc(m.id)}" title="Copy ID: ${esc(m.id)}">⧉</button>
+        ${unloadBtn}${sw}
+      </div></article>`;
   }).join('');
+}
+$('grid').addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-act]');if(!btn)return;
+  const card=btn.closest('[data-id]');if(!card)return;
+  const id=card.dataset.id,act=btn.dataset.act;
+  if(act==='load')loadAndRun(id);
+  else if(act==='unload')unloadModel(id);
+  else if(act==='cancel')cancelLoad(id);
+  else if(act==='dev')setModelDev(id,btn.dataset.dev);
+  else if(act==='try-cpu'){setModelDev(id,'wasm');loadAndRun(id)}
+  else if(act==='copy')copyId(id,btn);
+});
+async function copyId(id,btn){
+  try{await navigator.clipboard.writeText(id);const o=btn.textContent;btn.textContent='✓';btn.setAttribute('aria-label','Copied '+id);setTimeout(()=>{btn.textContent=o;btn.setAttribute('aria-label','Copy model ID '+id)},1000)}
+  catch(e){$('res-cnt').textContent='Copy failed: '+e.message}
+}
+function cancelLoad(id){
+  const inf=inFlight.get(id);if(!inf)return;
+  inf.cancelled=true;if(inf.ctrl)try{inf.ctrl.abort()}catch(e){console.debug(e)}
+  inf.busy=false;inf.txt='Cancelled (background runtime fetch may need page reload).';inf.kind='warn';
+  renderGrid();
 }
 async function loadAndRun(id){
   const m=findModel(id);if(!m)return;
-  const key=encodeURIComponent(id),dev=devModeOf(m);
-  if(engines.has(id)){
-    const cur=engines.get(id);
-    if(cur.dev===dev){openPlay(id);return}
-    await unloadModel(id);
+  const existing=inFlight.get(id);if(existing&&existing.busy)return;
+  const dev=devModeOf(m);
+  if(engines.has(id)){const cur=engines.get(id);if(cur.dev===dev){openPlay(id);return}await unloadModel(id)}
+  if((m.size_mb||0)>400&&!heavyAck.has(id)){
+    heavyAck.add(id);inFlight.set(id,{busy:false,pct:0,txt:`${t('heavyAsk')} (~${m.size_mb} MB) — ${t('load')}`,kind:'warn'});renderGrid();return;
   }
-  setProg(key,3,`Loading ${m.engine} on ${dev==='webgpu'?'GPU':'CPU'}…`);
+  const inf={busy:true,pct:3,txt:`Loading ${m.engine} (${dev==='webgpu'?'GPU':'CPU'})…`,kind:'run',cancelled:false,ctrl:typeof AbortController!=='undefined'?new AbortController():null};
+  inFlight.set(id,inf);renderGrid();
+  const cb=(pct,txt)=>{if(!inf.cancelled)setProg(id,pct,txt,'run')};
   try{
     if(m.engine==='webllm'){
-      if(!navigator.gpu)throw new Error('WebGPU unavailable — use Chrome/Edge on HTTPS or 127.0.0.1');
-      if(!webllmMod){webllmMod=await import('https://esm.run/@mlc-ai/web-llm')}
-      const eng=await webllmMod.CreateMLCEngine(m.id,{initProgressCallback:r=>setProg(key,(r.progress||0)*100,r.text||'Downloading…')});
+      if(!navigator.gpu)throw new Error('WebGPU unavailable — open over HTTPS or http://127.0.0.1');
+      if(!webllmMod)webllmMod=await import('https://esm.run/@mlc-ai/web-llm');
+      const eng=await webllmMod.CreateMLCEngine(m.id,{initProgressCallback:r=>cb((r.progress||0)*100,r.text||'Downloading…')});
+      if(inf.cancelled){try{await eng.unload?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'webllm',eng,dev:'webgpu',model:m});
-      try{localStorage.setItem(LS_ACT,JSON.stringify({id:m.id,name:m.name,engine:m.engine,ts:Date.now()}))}catch(e){console.debug(e)}
     }else if(m.engine==='gliner'){
-      if(!glinerMod){glinerMod=await import('https://esm.run/gliner')}
+      if(!glinerMod)glinerMod=await import('https://esm.run/gliner');
       const mp=`https://huggingface.co/${m.id}/resolve/main/${m.onnx_file||'onnx/model_quantized.onnx'}`;
-      let ep=dev,g;
-      const mk=prov=>new glinerMod.Gliner({tokenizerPath:m.id,onnxSettings:{modelPath:mp,executionProvider:prov,fetchBinary:true},transformersSettings:{useBrowserCache:true},maxWidth:12});
-      setProg(key,20,`Loading GLiNER (${ep})…`);
+      let ep=dev,g;const mk=prov=>new glinerMod.Gliner({tokenizerPath:m.id,onnxSettings:{modelPath:mp,executionProvider:prov,fetchBinary:true},transformersSettings:{useBrowserCache:true},maxWidth:12});
+      cb(20,`Loading GLiNER (${ep})…`);
       try{g=mk(ep);await g.initialize()}
-      catch(e1){if(ep!=='webgpu')throw e1;ep='wasm';setProg(key,35,'WebGPU failed, retrying GLiNER on WASM…');g=mk(ep);await g.initialize()}
+      catch(e1){if(ep!=='webgpu')throw e1;ep='wasm';cb(35,'WebGPU failed → retrying CPU (WASM)…');g=mk(ep);await g.initialize()}
+      if(inf.cancelled){try{g.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'gliner',eng:g,ep,dev:ep,model:m});
     }else if(m.engine==='florence2'){
-      if(!tfMod){tfMod=await import(TF_CDN)}
-      const dtype=dev==='webgpu'?{embed_tokens:'fp16',vision_encoder:'fp16',encoder_model:'q4',decoder_model_merged:'q4'}:'q8';
-      const pc=p=>{if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''))};
-      const mdl=await tfMod.Florence2ForConditionalGeneration.from_pretrained(m.id,{dtype,device:dev,progress_callback:pc});
-      const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
-      engines.set(id,{type:'florence2',eng:{mdl,proc,dev},dev,model:m});
-    }else if(m.engine==='vlm_chat'){
-      if(!tfMod){tfMod=await import(TF_CDN)}
-      const pc=p=>{if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''))};
-      const Cls=m.model_cls==='image_text_to_text'?tfMod.AutoModelForImageTextToText:tfMod.AutoModelForVision2Seq;
+      if(!tfMod)tfMod=await import(TF_CDN);
+      const pc=p=>{if(p&&typeof p.progress==='number')cb(p.progress,`${p.file||''} ${Math.round(p.progress)}%`.trim())};
       let usedDev=dev,mdl;
-      const getDt=dv=>m.onnx_dtype?(m.onnx_dtype[dv]||m.onnx_dtype):'q8';
-      try{mdl=await Cls.from_pretrained(m.id,{dtype:getDt(usedDev),device:usedDev,progress_callback:pc})}
-      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';setProg(key,30,'WebGPU failed, retrying VLM on CPU (WASM)…');mdl=await Cls.from_pretrained(m.id,{dtype:getDt('wasm'),device:'wasm',progress_callback:pc})}
+      const loadF2=dv=>tfMod.Florence2ForConditionalGeneration.from_pretrained(m.id,{dtype:dv==='webgpu'?{embed_tokens:'fp16',vision_encoder:'fp16',encoder_model:'q4',decoder_model_merged:'q4'}:'q8',device:dv,progress_callback:pc});
+      try{mdl=await loadF2(usedDev)}
+      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');mdl=await loadF2('wasm')}
       const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
+      if(inf.cancelled){try{await mdl.dispose?.()}catch(e){console.debug(e)}return}
+      engines.set(id,{type:'florence2',eng:{mdl,proc},dev:usedDev,model:m});
+    }else if(m.engine==='vlm_chat'){
+      if(!tfMod)tfMod=await import(TF_CDN);
+      const pc=p=>{if(p&&typeof p.progress==='number')cb(p.progress,`${p.file||''} ${Math.round(p.progress)}%`.trim())};
+      const Cls=m.model_cls==='image_text_to_text'?tfMod.AutoModelForImageTextToText:tfMod.AutoModelForVision2Seq;
+      const getDt=dv=>m.onnx_dtype?(m.onnx_dtype[dv]||m.onnx_dtype):'q8';
+      let usedDev=dev,mdl;
+      try{mdl=await Cls.from_pretrained(m.id,{dtype:getDt(usedDev),device:usedDev,progress_callback:pc})}
+      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');mdl=await Cls.from_pretrained(m.id,{dtype:getDt('wasm'),device:'wasm',progress_callback:pc})}
+      const proc=await tfMod.AutoProcessor.from_pretrained(m.id,{progress_callback:pc});
+      if(inf.cancelled){try{await mdl.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'vlm_chat',eng:{mdl,proc},dev:usedDev,model:m});
     }else if(m.engine==='kokoro'){
-      if(!kokoroMod){kokoroMod=await import('https://esm.run/kokoro-js')}
-      setProg(key,25,`Loading Kokoro-82M (${dev})…`);
-      const tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:dev});
-      engines.set(id,{type:'kokoro',eng:tts,dev,model:m});
+      if(!kokoroMod)kokoroMod=await import('https://esm.run/kokoro-js');
+      let usedDev=dev,tts;cb(25,`Loading Kokoro-82M (${usedDev})…`);
+      try{tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:usedDev})}
+      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(35,'WebGPU failed → retrying CPU (WASM)…');tts=await kokoroMod.KokoroTTS.from_pretrained(m.id,{dtype:'q8',device:'wasm'})}
+      if(inf.cancelled){try{await tts.dispose?.()}catch(e){console.debug(e)}return}
+      engines.set(id,{type:'kokoro',eng:tts,dev:usedDev,model:m});
     }else if(m.engine==='tesseract'){
-      if(!tessMod){tessMod=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm')}
+      if(!tessMod)tessMod=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm');
       const createW=tessMod.createWorker||(tessMod.default&&tessMod.default.createWorker);
-      const w=await createW(m.langs||'rus+eng',1,{logger:l=>{if(l&&typeof l.progress==='number')setProg(key,l.progress*100,l.status||'init')}});
+      const w=await createW(m.langs||'rus+eng',1,{logger:l=>{if(l&&typeof l.progress==='number')cb(l.progress*100,l.status||'init')}});
+      if(inf.cancelled){try{await w.terminate?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'tesseract',eng:w,dev:'wasm',model:m});
     }else{
-      if(!tfMod){tfMod=await import(TF_CDN)}
+      if(!tfMod)tfMod=await import(TF_CDN);
       const getDt=dv=>m.onnx_dtype?(m.onnx_dtype[dv]||m.onnx_dtype):undefined;
-      const opts={device:dev,...(getDt(dev)?{dtype:getDt(dev)}:{}),progress_callback:p=>{
-        if(p&&typeof p.progress==='number')setProg(key,p.progress,(p.status||'')+' '+(p.file||''));
-        else if(p&&p.status)setProg(key,50,p.status);
-      }};
+      const pc=p=>{if(p&&typeof p.progress==='number')cb(p.progress,`${p.file||''} ${Math.round(p.progress)}%`.trim());else if(p&&p.status)cb(50,p.status)};
       let usedDev=dev,pipe;
-      try{pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,opts)}
-      catch(e1){if(dev!=='webgpu')throw e1;usedDev='wasm';setProg(key,30,'WebGPU failed, retrying on CPU (WASM)…');pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{...opts,device:'wasm',...(getDt('wasm')?{dtype:getDt('wasm')}:{})})}
+      try{pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{device:usedDev,...(getDt(usedDev)?{dtype:getDt(usedDev)}:{}),progress_callback:pc})}
+      catch(e1){if(usedDev!=='webgpu')throw e1;usedDev='wasm';cb(30,'WebGPU failed → retrying CPU (WASM)…');pipe=await tfMod.pipeline(m.task||'feature-extraction',m.id,{device:'wasm',...(getDt('wasm')?{dtype:getDt('wasm')}:{}),progress_callback:pc})}
+      if(inf.cancelled){try{await pipe.dispose?.()}catch(e){console.debug(e)}return}
       engines.set(id,{type:'transformers',eng:pipe,dev:usedDev,model:m});
     }
-    setProg(key,100,'Ready in browser memory');
+    inFlight.delete(id);heavyAck.delete(id);
     await scanCache();renderGrid();openPlay(id);probeCaps();
   }catch(e){
-    setProg(key,0,'Load error: '+e.message);
+    if(inf.cancelled)return;
+    inf.busy=false;inf.pct=0;inf.kind='err';inf.txt='Error: '+e.message;
+    renderGrid();
   }
 }
 async function unloadModel(id){
   const rec=engines.get(id);
-  if(rec&&rec.type==='webllm'&&rec.eng&&rec.eng.unload){try{await rec.eng.unload()}catch(e){console.debug(e)}}
-  if(rec&&rec.type==='tesseract'&&rec.eng&&rec.eng.terminate){try{await rec.eng.terminate()}catch(e){console.debug(e)}}
+  if(rec&&rec.eng){
+    try{
+      if(rec.type==='webllm'&&rec.eng.unload)await rec.eng.unload();
+      else if(rec.type==='tesseract'&&rec.eng.terminate)await rec.eng.terminate();
+      else if(rec.eng.dispose)await rec.eng.dispose();
+      else if(rec.eng.mdl&&rec.eng.mdl.dispose)await rec.eng.mdl.dispose();
+      if(rec.eng.model&&rec.eng.model.dispose)await rec.eng.model.dispose();
+    }catch(e){console.debug('dispose:',e)}
+  }
   engines.delete(id);renderGrid();
-  if(activeId===id){activeId='';$('pb').innerHTML='<div class="desc">Model unloaded from browser memory.</div>'}
+  if(activeId===id){activeId='';renderStarters()}
 }
-
+async function unloadAll(){
+  for(const id of Array.from(engines.keys()))await unloadModel(id);
+}
+function setStat(txt,kind=''){
+  const el=$('p-stat');if(!el)return;
+  el.textContent=txt||'';el.className='ptxt'+(kind==='err'?' err':(kind==='ok'?' ok':(kind==='warn'?' warn':'')));
+}
+function renderStarters(){
+  $('p-title').textContent=t('play');
+  const picks=['tesseract-rus-eng','Xenova/mms-tts-rus','Xenova/whisper-tiny','onnx-community/granite-embedding-97m-multilingual-r2-ONNX'].map(findModel).filter(Boolean);
+  $('pb').innerHTML=`<div class="desc">${esc(t('emptyPlay'))}</div>
+    <div class="diag-h">${esc(t('starter'))}</div>
+    <div class="starters">${picks.map(m=>`<button type="button" class="starter" onclick="loadAndRun(${JSON.stringify(m.id).replace(/"/g,'&quot;')})"><span>${esc(m.name)}</span><span class="tag">~${m.size_mb||'?'} MB</span></button>`).join('')}</div>`;
+}
 function openPlay(id){
   const m=findModel(id),rec=engines.get(id);if(!m)return;
-  activeId=id;$('play').classList.remove('closed');
+  activeId=id;togglePlay(true);
   const dTag=rec&&rec.dev?(rec.dev==='webgpu'?' · GPU':' · CPU'):'';
-  $('p-title').textContent=m.name+' · '+(CAT_LABEL[m.category]||m.category)+dTag;
-  const pb=$('pb');
+  $('p-title').textContent=m.name+dTag;
+  const pb=$('pb'),qTag=m.quant?`<span class="tag">${esc(m.quant)}</span>`:'',lTag=(m.lang||[]).length?`<span class="tag">${esc(m.lang.join('/'))}</span>`:'';
+  const info=`<div class="meta">${qTag}${lTag}<span class="tag">${esc(m.engine)}</span></div>`;
   if(m.category==='text'){
-    pb.innerHTML=`<textarea id="in-txt" rows="4" placeholder="Ask something (runs 100% locally on WebGPU)…">Explain what a 3G USB modem running Linux can do in 3 bullets.</textarea>
-      <div class="acts"><button class="pri" onclick="runText()">Generate</button><button onclick="stopReq=true">Stop</button><span class="ptxt" id="p-stat"></span></div>
+    pb.innerHTML=`${info}<label class="fl">Prompt<textarea id="in-txt" rows="4" placeholder="Ask something…">Explain what a 3G USB modem running Linux can do in 3 bullets.</textarea></label>
+      <div class="acts"><button type="button" class="pri" onclick="runText()">Generate</button><button type="button" onclick="stopReq=true">Stop</button><span class="ptxt" id="p-stat"></span></div>
       <pre id="p-out"></pre>`;
   }else if(m.category==='classifier'){
     const defL=m.task==='zero-shot-classification'?'networking, modem, audio, security':'person, device, location, protocol';
-    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Input text…">Huawei E171 runs Linux on MSM6290 over USB CDC NCM in Ozx1Nano.</textarea>
-      <input id="in-lbl" placeholder="Labels (comma-separated)" value="${esc(defL)}">
-      <div class="acts"><button class="pri" onclick="runClassifier()">Run</button><span class="ptxt" id="p-stat"></span></div>
+    pb.innerHTML=`${info}<label class="fl">Text<textarea id="in-txt" rows="3" placeholder="Input text…">Huawei E171 USB modem runs Linux on MSM6290 over USB CDC NCM.</textarea></label>
+      <label class="fl">Labels (comma-separated)<input id="in-lbl" autocomplete="off" value="${esc(defL)}"></label>
+      <div class="acts"><button type="button" class="pri" onclick="runClassifier()">Run</button><span class="ptxt" id="p-stat"></span></div>
       <div class="chips" id="p-chips"></div><pre id="p-out"></pre>`;
   }else if(m.category==='vision'||m.category==='doc'){
-    const f2=m.engine==='florence2'?`<select id="in-task"><option value="<MORE_DETAILED_CAPTION>">Detailed caption</option><option value="<CAPTION>">Short caption</option><option value="<OCR>">OCR text</option><option value="<OD>">Object detection</option></select>`:'';
-    const vc=m.engine==='vlm_chat'?`<input id="in-pr" placeholder="Prompt…" value="${esc(m.default_prompt||'Describe this image.')}"><label class="desc" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="in-split" style="width:auto"${m.split_default?' checked':''}> Split image tiles (higher detail, slower on iGPU/CPU)</label>`:'';
-    const dq=m.task==='document-question-answering'?`<input id="in-q" placeholder="Question about document…" value="What is the invoice number?">`:'';
-    pb.innerHTML=`<input id="in-img" type="file" accept="image/*" onchange="prevImg(this.files[0])">
+    const f2=m.engine==='florence2'?`<label class="fl">Task<select id="in-task"><option value="<MORE_DETAILED_CAPTION>">Detailed caption</option><option value="<CAPTION>">Short caption</option><option value="<OCR>">OCR text</option><option value="<OD>">Object detection</option></select></label>`:'';
+    const vc=m.engine==='vlm_chat'?`<label class="fl">Prompt<input id="in-pr" autocomplete="off" value="${esc(m.default_prompt||'Describe this image.')}"></label><label class="desc" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="in-split" style="width:auto;min-height:0"${m.split_default?' checked':''}> Split image tiles</label>`:'';
+    const dq=m.task==='document-question-answering'?`<label class="fl">Question<input id="in-q" autocomplete="off" value="What is the invoice number?"></label>`:'';
+    pb.innerHTML=`${info}<label class="fl">Image file<input id="in-img" type="file" accept="image/*" onchange="prevImg(this.files[0])"></label>
       ${f2}${vc}${dq}
       <img id="p-img" alt="Uploaded input preview" class="prev" style="display:none"><canvas id="p-cv" role="img" aria-label="Processed image output" class="prev" style="display:none"></canvas>
-      <div class="acts"><button class="pri" onclick="runVision()">${m.category==='doc'?'Recognize':'Analyze image'}</button><button onclick="navigator.clipboard&&navigator.clipboard.writeText($('p-out').textContent)">Copy</button><span class="ptxt" id="p-stat"></span></div>
+      <div class="acts"><button type="button" class="pri" onclick="runVision()">${m.category==='doc'?'Recognize':'Analyze'}</button><button type="button" onclick="copyOut()">Copy</button><span class="ptxt" id="p-stat"></span></div>
       <pre id="p-out"></pre>`;
   }else if(m.category==='stt'){
-    pb.innerHTML=`<div class="acts"><button id="mic-btn" onclick="toggleMic()">● Record mic</button><button onclick="$('in-aud').click()">Upload audio</button><span class="ptxt" id="p-stat"></span></div>
-      <input id="in-aud" type="file" accept="audio/*" style="display:none" onchange="runSttFile(this.files[0]);this.value=''">
+    pb.innerHTML=`${info}<div class="acts"><button type="button" id="mic-btn" onclick="toggleMic()">● Record mic</button><button type="button" onclick="$('in-aud').click()">Upload audio</button><span class="ptxt" id="p-stat"></span></div>
+      <label class="sr-only" for="in-aud">Audio file</label><input id="in-aud" type="file" accept="audio/*" style="display:none" onchange="runSttFile(this.files[0]);this.value=''">
       <audio id="p-aud" controls style="display:none"></audio><pre id="p-out"></pre>`;
   }else if(m.category==='tts'){
-    const defT=m.id.includes('rus')?'Привет! Локальная модель работает прямо в браузере.':'Hello! Local neural speech synthesis is running inside your browser.';
-    const vs=m.engine==='kokoro'?`<select id="in-voice"><option value="af_heart">af_heart (US F)</option><option value="af_bella">af_bella (US F)</option><option value="am_adam">am_adam (US M)</option><option value="am_michael">am_michael (US M)</option><option value="bf_emma">bf_emma (UK F)</option><option value="bm_george">bm_george (UK M)</option></select>`:(Array.isArray(m.voices)?`<select id="in-voice">${m.voices.map(v=>`<option value="${esc(v.file)}">${esc(v.name)}</option>`).join('')}</select>`:'');
-    const lg=Array.isArray(m.wrap_lang)?`<select id="in-lang">${m.wrap_lang.map(l=>`<option value="${esc(l)}">Lang: ${esc(l)}</option>`).join('')}</select>`:'';
-    const stp=m.steps?`<label class="desc">Quality steps: <span id="st-v">${m.steps}</span><input id="in-steps" type="range" min="1" max="20" value="${m.steps}" oninput="$('st-v').textContent=this.value"></label>`:'';
-    pb.innerHTML=`<textarea id="in-txt" rows="3" placeholder="Text to synthesize…">${esc(defT)}</textarea>${vs}${lg}${stp}
-      <div class="acts"><button class="pri" onclick="runTts()">Synthesize (neural)</button><button onclick="previewSpeech()">Instant WebSpeech</button><span class="ptxt" id="p-stat"></span></div>
+    const isRu=(m.lang||[]).includes('ru');
+    const defT=isRu?'Привет! Локальная модель работает прямо в браузере.':'Hello! Local neural speech synthesis is running inside your browser.';
+    const vs=m.engine==='kokoro'?`<label class="fl">Voice<select id="in-voice"><option value="af_heart">af_heart (US F)</option><option value="af_bella">af_bella (US F)</option><option value="am_adam">am_adam (US M)</option><option value="am_michael">am_michael (US M)</option><option value="bf_emma">bf_emma (UK F)</option><option value="bm_george">bm_george (UK M)</option></select></label>`:(Array.isArray(m.voices)?`<label class="fl">Voice<select id="in-voice">${m.voices.map(v=>`<option value="${esc(v.file)}">${esc(v.name)}</option>`).join('')}</select></label>`:'');
+    const lg=Array.isArray(m.wrap_lang)?`<label class="fl">Language<select id="in-lang">${m.wrap_lang.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('')}</select></label>`:'';
+    const stp=m.steps?`<label class="fl">Quality steps: <span id="st-v">${m.steps}</span><input id="in-steps" type="range" min="1" max="20" value="${m.steps}" oninput="$('st-v').textContent=this.value"></label>`:'';
+    pb.innerHTML=`${info}<label class="fl">Text<textarea id="in-txt" rows="3" placeholder="Text to synthesize…">${esc(defT)}</textarea></label>${vs}${lg}${stp}
+      <div class="acts"><button type="button" class="pri" onclick="runTts()">Synthesize</button><button type="button" onclick="previewSpeech()">WebSpeech</button><span class="ptxt" id="p-stat"></span></div>
       <audio id="p-aud" controls style="display:none"></audio><div id="p-dl"></div>`;
   }
+}
+async function copyOut(){
+  const txt=$('p-out')?$('p-out').textContent:'';if(!txt)return;
+  try{await navigator.clipboard.writeText(txt);setStat('Copied','ok')}catch(e){setStat('Copy failed: '+e.message,'err')}
 }
 async function runText(){
   const rec=engines.get(activeId);if(!rec)return;
   const prompt=$('in-txt').value.trim();if(!prompt)return;
-  stopReq=false;$('p-out').textContent='';$('p-stat').textContent='Generating…';
+  stopReq=false;$('p-out').textContent='';setStat('Generating…');
   const t0=performance.now();let toks=0;
   try{
     const stream=await rec.eng.chat.completions.create({messages:[{role:'user',content:prompt}],stream:true,max_tokens:512});
@@ -496,14 +793,14 @@ async function runText(){
       if(d){$('p-out').textContent+=d;toks++}
     }
     const sec=Math.max(0.05,(performance.now()-t0)/1000);
-    $('p-stat').textContent=`${toks} chunks · ${(toks/sec).toFixed(1)} tok/s${stopReq?' (stopped)':''}`;
-  }catch(e){$('p-stat').textContent='Error: '+e.message}
+    setStat(`${toks} chunks · ${(toks/sec).toFixed(1)} tok/s${stopReq?' (stopped)':''}`,'ok');
+  }catch(e){setStat('Error: '+e.message,'err')}
 }
 async function runClassifier(){
   const rec=engines.get(activeId);if(!rec)return;
   const text=$('in-txt').value.trim();if(!text)return;
   const labels=$('in-lbl').value.split(',').map(s=>s.trim()).filter(Boolean);
-  $('p-stat').textContent='Running…';$('p-chips').innerHTML='';$('p-out').textContent='';
+  setStat('Running…');$('p-chips').innerHTML='';$('p-out').textContent='';
   try{
     let res;
     if(rec.type==='gliner'){
@@ -511,31 +808,32 @@ async function runClassifier(){
       res=await rec.eng.inference({texts:[text],entities:ents,flatNer:true,threshold:0.3});
       const flat=Array.isArray(res[0])?res[0]:(Array.isArray(res)?res:[]);
       $('p-chips').innerHTML=flat.map(x=>`<span class="chip">${esc(x.label||x.entity||'?')}: ${esc(x.spanText||x.text||'')}${x.score!=null?' ('+(x.score*100).toFixed(0)+'%)':''}</span>`).join('')||'<span class="chip">no entities</span>';
-      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent=`Done (${rec.ep}, ${flat.length} spans)`;return;
+      $('p-out').textContent=JSON.stringify(res,null,2);setStat(`Done (${rec.ep}, ${flat.length} spans)`,'ok');return;
     }
-    const t=rec.model.task;
-    if(t==='zero-shot-classification'){
+    const tk=rec.model.task;
+    if(tk==='zero-shot-classification'){
       res=await rec.eng(text,labels.length?labels:['general']);
       $('p-chips').innerHTML=(res.labels||[]).map((l,i)=>`<span class="chip">${esc(l)}: ${((res.scores[i]||0)*100).toFixed(1)}%</span>`).join('');
-    }else if(t==='text-classification'){
-      res=await rec.eng(text);
-      const arr=Array.isArray(res)?res:[res];
+    }else if(tk==='text-classification'){
+      res=await rec.eng(text);const arr=Array.isArray(res)?res:[res];
       $('p-chips').innerHTML=arr.map(x=>`<span class="chip">${esc(x.label||'?')}: ${((x.score||0)*100).toFixed(1)}%</span>`).join('');
-    }else if(t==='feature-extraction'){
-      res=await rec.eng(text,{pooling:'mean',normalize:true});
-      const arr=Array.from(res.data||[]).slice(0,12);
+    }else if(tk==='feature-extraction'){
+      res=await rec.eng(text,{pooling:'mean',normalize:true});const arr=Array.from(res.data||[]).slice(0,12);
       $('p-chips').innerHTML=`<span class="chip">dim=${res.data?res.data.length:0}</span>`;
-      $('p-out').textContent='First 12 dims: ['+arr.map(x=>x.toFixed(4)).join(', ')+']';return;
+      $('p-out').textContent='First 12 dims: ['+arr.map(x=>x.toFixed(4)).join(', ')+']';setStat('Done','ok');return;
     }else{
       res=await rec.eng(text);
       if(Array.isArray(res))$('p-chips').innerHTML=res.map(x=>`<span class="chip">${esc(x.entity||x.entity_group||'?')}: ${esc(x.word||'')}</span>`).join('');
     }
-    $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done';
-  }catch(e){$('p-stat').textContent='Error: '+e.message}
+    $('p-out').textContent=JSON.stringify(res,null,2);setStat('Done','ok');
+  }catch(e){setStat('Error: '+e.message,'err')}
 }
 function prevImg(f){
   if(!f)return;if(lastImgUrl)URL.revokeObjectURL(lastImgUrl);
   lastImgUrl=URL.createObjectURL(f);$('p-img').src=lastImgUrl;$('p-img').style.display='block';
+  if($('p-cv'))$('p-cv').style.display='none';
+  if($('p-out'))$('p-out').textContent='';
+  setStat('');
 }
 async function drawBoxes(imgEl,boxes){
   const cv=$('p-cv');if(!cv||!imgEl)return;
@@ -543,87 +841,78 @@ async function drawBoxes(imgEl,boxes){
   const ctx=cv.getContext('2d');ctx.drawImage(imgEl,0,0);
   const cols=['#38bdf8','#4ade80','#fbbf24','#fb7185','#a78bfa','#2dd4bf'];
   boxes.forEach((b,i)=>{
-    const bx=b.box||b;const col=cols[i%cols.length];
+    const bx=b.box||b,col=cols[i%cols.length];
     ctx.strokeStyle=col;ctx.lineWidth=Math.max(2,cv.width/300);
     ctx.strokeRect(bx.xmin,bx.ymin,bx.xmax-bx.xmin,bx.ymax-bx.ymin);
-    const lbl=`${b.label||'obj'} ${b.score!=null?(b.score*100).toFixed(0)+'%':''}`;
     ctx.fillStyle=col;ctx.font=`bold ${Math.max(12,Math.round(cv.width/48))}px sans-serif`;
-    ctx.fillText(lbl,bx.xmin+3,Math.max(14,bx.ymin+14));
+    ctx.fillText(`${b.label||'obj'} ${b.score!=null?(b.score*100).toFixed(0)+'%':''}`,bx.xmin+3,Math.max(14,bx.ymin+14));
   });
   cv.style.display='block';imgEl.style.display='none';
 }
 async function runVision(){
-  const rec=engines.get(activeId);if(!rec||!lastImgUrl){$('p-stat').textContent='Choose an image first';return}
-  $('p-stat').textContent='Running…';$('p-cv').style.display='none';$('p-img').style.display='block';
+  const rec=engines.get(activeId);if(!rec||!lastImgUrl){setStat('Choose an image first','warn');return}
+  setStat('Running…');$('p-cv').style.display='none';$('p-img').style.display='block';
   try{
     if(rec.type==='tesseract'){
       const out=await rec.eng.recognize(lastImgUrl);
-      $('p-out').textContent=(out.data&&out.data.text)||'';$('p-stat').textContent=`Done (conf ${(out.data&&out.data.confidence)||0}%)`;
+      $('p-out').textContent=(out.data&&out.data.text)||'';setStat(`Done (conf ${(out.data&&out.data.confidence)||0}%)`,'ok');
     }else if(rec.type==='florence2'){
       const task=$('in-task')?$('in-task').value:'<MORE_DETAILED_CAPTION>';
-      const img=await tfMod.load_image(lastImgUrl);
-      const {mdl,proc}=rec.eng;
-      const prompts=proc.construct_prompts(task);
-      const inputs=await proc(img,prompts);
+      const img=await tfMod.load_image(lastImgUrl),{mdl,proc}=rec.eng;
+      const inputs=await proc(img,proc.construct_prompts(task));
       const ids=await mdl.generate({...inputs,max_new_tokens:256});
-      const txt=proc.batch_decode(ids,{skip_special_tokens:false})[0];
-      const post=proc.post_process_generation(txt,task,img.size);
-      $('p-out').textContent=JSON.stringify(post,null,2);$('p-stat').textContent='Done ('+task+')';
+      const post=proc.post_process_generation(proc.batch_decode(ids,{skip_special_tokens:false})[0],task,img.size);
+      $('p-out').textContent=JSON.stringify(post,null,2);setStat('Done ('+task+')','ok');
     }else if(rec.type==='vlm_chat'){
       const pr=($('in-pr')?$('in-pr').value.trim():'')||rec.model.default_prompt||'Describe this image.';
       const split=$('in-split')?!!$('in-split').checked:false;
-      const img=await tfMod.load_image(lastImgUrl);
-      const {mdl,proc}=rec.eng;
-      const msgs=[{role:'user',content:[{type:'image'},{type:'text',text:pr}]}];
-      const prompt=proc.apply_chat_template(msgs,{add_generation_prompt:true});
+      const img=await tfMod.load_image(lastImgUrl),{mdl,proc}=rec.eng;
+      const prompt=proc.apply_chat_template([{role:'user',content:[{type:'image'},{type:'text',text:pr}]}],{add_generation_prompt:true});
       const inputs=rec.model.model_cls==='image_text_to_text'?await proc(prompt,img):await proc(prompt,[img],{do_image_splitting:split});
       const ids=await mdl.generate({...inputs,max_new_tokens:512,do_sample:false});
-      const txt=proc.batch_decode(ids,{skip_special_tokens:true})[0]||'';
-      $('p-out').textContent=txt.trim();$('p-stat').textContent=`Done (${rec.dev==='webgpu'?'GPU':'CPU'})`;
+      $('p-out').textContent=(proc.batch_decode(ids,{skip_special_tokens:true})[0]||'').trim();setStat(`Done (${rec.dev==='webgpu'?'GPU':'CPU'})`,'ok');
     }else if(rec.model.task==='document-question-answering'){
       const q=$('in-q')?$('in-q').value.trim():'What is the title?';
-      const res=await rec.eng(lastImgUrl,q);
-      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done';
+      $('p-out').textContent=JSON.stringify(await rec.eng(lastImgUrl,q),null,2);setStat('Done','ok');
     }else if(rec.model.task==='image-segmentation'){
-      const res=await rec.eng(lastImgUrl);
-      const first=Array.isArray(res)?res[0]:res;
+      const res=await rec.eng(lastImgUrl),first=Array.isArray(res)?res[0]:res;
       if(first&&first.mask&&first.mask.toCanvas){
-        const cv=$('p-cv');const mc=first.mask.toCanvas();
-        cv.width=mc.width;cv.height=mc.height;const ctx=cv.getContext('2d');
-        ctx.drawImage($('p-img'),0,0,cv.width,cv.height);
+        const cv=$('p-cv'),mc=first.mask.toCanvas();cv.width=mc.width;cv.height=mc.height;
+        const ctx=cv.getContext('2d');ctx.drawImage($('p-img'),0,0,cv.width,cv.height);
         const im=ctx.getImageData(0,0,cv.width,cv.height),mk=mc.getContext('2d').getImageData(0,0,cv.width,cv.height);
         for(let i=0;i<im.data.length;i+=4)im.data[i+3]=mk.data[i];
         ctx.putImageData(im,0,0);cv.style.display='block';$('p-img').style.display='none';
       }
-      $('p-out').textContent=first&&first.mask?`Mask ${first.mask.width}x${first.mask.height} applied on canvas`:JSON.stringify(res,null,2);$('p-stat').textContent='Done (BG removed)';
+      $('p-out').textContent=first&&first.mask?`Mask ${first.mask.width}x${first.mask.height}`:JSON.stringify(res,null,2);setStat('Done (BG removed)','ok');
     }else if(rec.model.task==='object-detection'){
       const thr=rec.model.id.includes('table-transformer')?0.65:0.4;
       const res=await rec.eng(lastImgUrl,{threshold:thr});
       if(Array.isArray(res)&&res.length)await drawBoxes($('p-img'),res);
-      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent=`Done (${Array.isArray(res)?res.length:0} boxes)`;
+      $('p-out').textContent=JSON.stringify(res,null,2);setStat(`Done (${Array.isArray(res)?res.length:0} boxes)`,'ok');
     }else{
-      const res=await rec.eng(lastImgUrl);
-      $('p-out').textContent=JSON.stringify(res,null,2);$('p-stat').textContent='Done';
+      $('p-out').textContent=JSON.stringify(await rec.eng(lastImgUrl),null,2);setStat('Done','ok');
     }
-  }catch(e){$('p-stat').textContent='Error: '+e.message}
+  }catch(e){setStat('Error: '+e.message,'err')}
 }
 async function runSttFile(f){
   const rec=engines.get(activeId);if(!rec||!f)return;
   if(lastAudioUrl)URL.revokeObjectURL(lastAudioUrl);
   lastAudioUrl=URL.createObjectURL(f);$('p-aud').src=lastAudioUrl;$('p-aud').style.display='block';
-  $('p-stat').textContent='Transcribing…';
-  try{const res=await rec.eng(lastAudioUrl);$('p-out').textContent=typeof res==='string'?res:(res.text||JSON.stringify(res,null,2));$('p-stat').textContent='Done'}
-  catch(e){$('p-stat').textContent='Error: '+e.message}
+  setStat('Transcribing…');
+  try{const res=await rec.eng(lastAudioUrl);$('p-out').textContent=typeof res==='string'?res:(res.text||JSON.stringify(res,null,2));setStat('Done','ok')}
+  catch(e){setStat('Error: '+e.message,'err')}
 }
 async function toggleMic(){
   if(mediaRec&&mediaRec.state==='recording'){mediaRec.stop();$('mic-btn').textContent='● Record mic';return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStat('Microphone API unavailable (requires HTTPS or localhost).','err');return}
   try{
     const st=await navigator.mediaDevices.getUserMedia({audio:true});micChunks=[];
-    mediaRec=new MediaRecorder(st);
+    const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].find(m=>typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';
+    mediaRec=mime?new MediaRecorder(st,{mimeType:mime}):new MediaRecorder(st);
     mediaRec.ondataavailable=e=>{if(e.data.size)micChunks.push(e.data)};
-    mediaRec.onstop=()=>{st.getTracks().forEach(t=>t.stop());runSttFile(new Blob(micChunks,{type:'audio/webm'}))};
-    mediaRec.start();$('mic-btn').textContent='■ Stop rec';$('p-stat').textContent='Recording…';
-  }catch(e){$('p-stat').textContent='Mic error: '+e.message}
+    mediaRec.onstop=()=>{st.getTracks().forEach(tr=>tr.stop());runSttFile(new Blob(micChunks,{type:mediaRec.mimeType||'audio/webm'}))};
+    mediaRec.start();$('mic-btn').textContent='■ Stop rec';setStat('Recording…','warn');
+  }catch(e){setStat('Mic error: '+e.message,'err')}
 }
 function encodeWav(samples,sr){
   const buf=new ArrayBuffer(44+samples.length*2),v=new DataView(buf);
@@ -637,16 +926,12 @@ function encodeWav(samples,sr){
 async function runTts(){
   const rec=engines.get(activeId);if(!rec)return;
   const txt=$('in-txt').value.trim();if(!txt)return;
-  $('p-stat').textContent='Synthesizing…';
+  setStat('Synthesizing…');
   try{
     let out;
-    if(rec.type==='kokoro'){
-      const voice=$('in-voice')?$('in-voice').value:'af_heart';
-      out=await rec.eng.generate(txt,{voice});
-    }else{
-      const opts={};
-      const lg=$('in-lang')?$('in-lang').value:'';
-      const say=lg?`<${lg}>${txt}</${lg}>`:txt;
+    if(rec.type==='kokoro'){out=await rec.eng.generate(txt,{voice:$('in-voice')?$('in-voice').value:'af_heart'})}
+    else{
+      const opts={},lg=$('in-lang')?$('in-lang').value:'',say=lg?`<${lg}>${txt}</${lg}>`:txt;
       if(Array.isArray(rec.model.voices)&&$('in-voice'))opts.speaker_embeddings=`https://huggingface.co/${rec.model.id}/resolve/main/${$('in-voice').value}`;
       if($('in-steps'))opts.num_inference_steps=parseInt($('in-steps').value,10)||5;
       out=await rec.eng(say,Object.keys(opts).length?opts:undefined);
@@ -655,21 +940,21 @@ async function runTts(){
     if(lastAudioUrl)URL.revokeObjectURL(lastAudioUrl);
     lastAudioUrl=URL.createObjectURL(wav);
     $('p-aud').src=lastAudioUrl;$('p-aud').style.display='block';
-    $('p-dl').innerHTML=`<a class="pill ok" href="${lastAudioUrl}" download="e171-tts.wav">Download WAV</a>`;
-    $('p-stat').textContent=`Done (${out.sampling_rate||24000} Hz)`;
-  }catch(e){$('p-stat').textContent='Error: '+e.message}
+    $('p-dl').innerHTML=`<a class="btn pri" href="${lastAudioUrl}" download="e171-tts.wav">Download WAV</a>`;
+    setStat(`Done (${out.sampling_rate||24000} Hz)`,'ok');
+  }catch(e){setStat('Error: '+e.message,'err')}
 }
 function previewSpeech(){
-  const txt=$('in-txt').value.trim();if(!txt||!window.speechSynthesis)return;
+  const txt=$('in-txt').value.trim();if(!txt)return;
+  if(!window.speechSynthesis){setStat('WebSpeech API unavailable in this browser.','err');return}
   const u=new SpeechSynthesisUtterance(txt);u.lang=/[а-яё]/i.test(txt)?'ru-RU':'en-US';
-  window.speechSynthesis.cancel();window.speechSynthesis.speak(u);$('p-stat').textContent='WebSpeech offline preview';
+  window.speechSynthesis.cancel();window.speechSynthesis.speak(u);setStat('WebSpeech preview','ok');
 }
-
 async function collectSysDiag(){
-  const d={ts:new Date().toISOString(),secureContext:!!window.isSecureContext,crossOriginIsolated:!!window.crossOriginIsolated,browser:{},cpu:{},ram:{},gpu:{webgpu:null,webgl:null},storage:{},recommendation:''};
+  const d={ts:new Date().toISOString(),secureContext:!!window.isSecureContext,multiThreadWasm:!!window.crossOriginIsolated,browser:{},cpu:{},ram:{},gpu:{webgpu:null,webgl:null},storage:{},recommendation:''};
   const ua=navigator.userAgentData;
-  d.browser={platform:ua&&ua.platform||navigator.platform||'?',mobile:ua?ua.mobile:/Mobi/i.test(navigator.userAgent),brands:ua&&ua.brands?ua.brands.map(b=>b.brand+' '+b.version).join(', '):navigator.userAgent.slice(0,90)};
-  if(ua&&ua.getHighEntropyValues){try{const h=await ua.getHighEntropyValues(['architecture','bitness','platformVersion']);d.browser.arch=(h.architecture||'?')+(h.bitness?' '+h.bitness+'-bit':'');d.browser.osVer=h.platformVersion||''}catch(e){console.debug(e)}}
+  d.browser={platform:ua&&ua.platform||navigator.platform||'?',brands:ua&&ua.brands?ua.brands.map(b=>b.brand+' '+b.version).join(', '):navigator.userAgent.slice(0,90)};
+  if(ua&&ua.getHighEntropyValues){try{const h=await ua.getHighEntropyValues(['architecture','bitness']);d.browser.arch=(h.architecture||'?')+(h.bitness?' '+h.bitness+'-bit':'')}catch(e){console.debug(e)}}
   d.cpu={threads:navigator.hardwareConcurrency||null,wasm:typeof WebAssembly!=='undefined',sharedArrayBuffer:typeof SharedArrayBuffer!=='undefined',wasmSimd:false};
   try{d.cpu.wasmSimd=WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){console.debug(e)}
   d.ram={deviceMemoryGiB:navigator.deviceMemory||null,jsHeapMB:performance.memory?{used:+(performance.memory.usedJSHeapSize/1048576).toFixed(1),total:+(performance.memory.totalJSHeapSize/1048576).toFixed(1),limit:+(performance.memory.jsHeapSizeLimit/1048576).toFixed(0)}:null};
@@ -678,7 +963,7 @@ async function collectSysDiag(){
       const ad=await navigator.gpu.requestAdapter();
       if(ad){
         const i=ad.info||{},l=ad.limits||{},f=ad.features?Array.from(ad.features):[];
-        d.gpu.webgpu={vendor:i.vendor||'?',arch:i.architecture||'?',device:i.device||'',desc:i.description||'',f16:f.includes('shader-f16'),subgroups:f.includes('subgroups'),featuresCount:f.length,maxBufMB:l.maxBufferSize?Math.round(l.maxBufferSize/1048576):null,maxStorageMB:l.maxStorageBufferBindingSize?Math.round(l.maxStorageBufferBindingSize/1048576):null};
+        d.gpu.webgpu={vendor:i.vendor||'?',arch:i.architecture||'?',desc:i.description||'',f16:f.includes('shader-f16'),subgroups:f.includes('subgroups'),featuresCount:f.length,maxBufMB:l.maxBufferSize?Math.round(l.maxBufferSize/1048576):null,maxStorageMB:l.maxStorageBufferBindingSize?Math.round(l.maxStorageBufferBindingSize/1048576):null};
       }
     }catch(e){d.gpu.webgpu={error:e.message}}
   }
@@ -695,26 +980,26 @@ async function collectSysDiag(){
   const isDiscrete=/rtx|gtx|radeon\s+rx|geforce/i.test(gName);
   const isIgpu=/intel|iris|uhd|arc\s+graphics|radeon\(tm\)|780m|680m|vega|apple\s+m/i.test(gName)&&!isDiscrete;
   d.gpu.class=wg?(isDiscrete?'discrete':(isIgpu?'integrated':'webgpu')):'cpu-only';
-  d.recommendation=wg?(isIgpu?'Laptop iGPU (AMD/Intel) + WebGPU: stick to ≤400 MB q4f16/int8 — Granite Embed 97M, GLiNER Multi, Tesseract RU+EN, Whisper Tiny/Base, MMS-TTS RU, Granite Docling 258M, LFM2.5-VL 450M':(isDiscrete?'Discrete GPU + WebGPU: all models OK (for laptops target ≤400 MB RU/multi picks first)':'WebGPU OK: start with ≤400 MB RU/multi models, CPU fallback available')):'CPU / WASM mode: use Tesseract RU+EN, MMS-TTS RU, MobileBERT, Granite Embed 97M, Whisper Tiny, Chart-to-Table (q8)';
+  d.recommendation=wg?(isIgpu?'Laptop iGPU (AMD/Intel): use ≤400 MB q4f16/int8 RU models first':'Discrete GPU: all models supported (target ≤400 MB for laptops)'):'CPU / WASM only: use Tesseract RU+EN, MMS-TTS RU, Granite Embed 97M, Whisper Tiny, Chart-to-Table (q8)';
   lastDiag=d;return d;
 }
 async function openDiag(){
-  openModal('diag-m');$('diag-msg').textContent='';$('diag-body').innerHTML='Collecting browser &amp; hardware metrics…';
-  const d=await collectSysDiag();
-  const row=(k,v)=>`<span class="diag-k">${esc(k)}</span><span class="diag-v">${esc(v)}</span>`;
+  openModal('diag-m');$('diag-msg').textContent='';$('diag-body').textContent='Collecting…';
+  const d=await collectSysDiag(),row=(k,v)=>`<span class="diag-k">${esc(k)}</span><span class="diag-v">${esc(v)}</span>`;
   const wg=d.gpu.webgpu,wl=d.gpu.webgl;
-  $('diag-body').innerHTML=`<div class="diag-h">Recommendation</div><div class="pill ${wg&&!wg.error?'ok':'warn'}" style="display:block;border-radius:7px;padding:7px 9px">${esc(d.recommendation)}</div>
-    <div class="diag-h">Browser &amp; OS</div><div class="diag-grid">${row('Platform',d.browser.platform+(d.browser.arch?' ('+d.browser.arch+')':''))}${row('Brands',d.browser.brands)}${row('SecureContext',d.secureContext?'YES (HTTPS/localhost)':'NO (WebGPU/Cache blocked)')}${row('CrossOriginIso',d.crossOriginIsolated?'YES (WASM threads ON)':'NO (single-thread WASM fallback)')}</div>
-    <div class="diag-h">CPU &amp; Memory</div><div class="diag-grid">${row('CPU threads',d.cpu.threads||'?')}${row('WASM / SIMD',`${d.cpu.wasm?'yes':'no'} / ${d.cpu.wasmSimd?'yes':'no'}`)}${row('SharedArrayBuf',d.cpu.sharedArrayBuffer?'yes':'no')}${row('Device RAM',d.ram.deviceMemoryGiB?'~'+d.ram.deviceMemoryGiB+' GiB (browser-reported)':'unavailable')}${d.ram.jsHeapMB?row('JS Heap',`${d.ram.jsHeapMB.used} / ${d.ram.jsHeapMB.total} MB (limit ${d.ram.jsHeapMB.limit} MB)`):''}</div>
+  $('diag-body').innerHTML=`<div class="diag-h">Recommendation</div><div class="pill ${wg&&!wg.error?'ok':'warn'}" style="display:block;border-radius:7px;padding:7px 9px;white-space:normal">${esc(d.recommendation)}</div>
+    <div class="diag-h">Browser &amp; OS</div><div class="diag-grid">${row('Platform',d.browser.platform+(d.browser.arch?' ('+d.browser.arch+')':''))}${row('Browser',d.browser.brands)}${row('HTTPS / Localhost',d.secureContext?'YES (WebGPU & Cache OK)':'NO (blocked on plain HTTP)')}${row('Multi-thread WASM',d.multiThreadWasm?'YES (COI enabled)':'NO (single-thread fallback)')}</div>
+    <div class="diag-h">CPU &amp; Memory</div><div class="diag-grid">${row('CPU threads',d.cpu.threads||'?')}${row('WASM / SIMD',`${d.cpu.wasm?'yes':'no'} / ${d.cpu.wasmSimd?'yes':'no'}`)}${row('SharedArrayBuffer',d.cpu.sharedArrayBuffer?'yes':'no')}${row('Device RAM',d.ram.deviceMemoryGiB?'~'+d.ram.deviceMemoryGiB+' GiB':'unavailable')}${d.ram.jsHeapMB?row('JS Heap',`${d.ram.jsHeapMB.used} / ${d.ram.jsHeapMB.total} MB (limit ${d.ram.jsHeapMB.limit} MB)`):''}</div>
     <div class="diag-h">GPU</div><div class="diag-grid">${wl?row('WebGL GPU',wl.renderer+' ['+wl.vendor+']'):row('WebGL GPU','unavailable')}${wg&&!wg.error?row('WebGPU',`${wg.vendor} / ${wg.arch} ${wg.desc||''}`)+row('Features',`f16=${wg.f16?'YES':'no'}, subgroups=${wg.subgroups?'YES':'no'} (${wg.featuresCount} total)`)+row('Limits',`maxBuf=${wg.maxBufMB||'?'} MB, maxStorage=${wg.maxStorageMB||'?'} MB`):row('WebGPU',wg&&wg.error?wg.error:'unavailable')}</div>
     <div class="diag-h">Storage &amp; Cache</div><div class="diag-grid">${row('Quota',d.storage.quotaMB!=null?`${d.storage.usageMB} / ${d.storage.quotaMB} MB`:'unavailable')}${row('Persisted',d.storage.persisted?'YES':'no')}${row('Cache buckets',d.storage.cacheBuckets!=null?d.storage.cacheBuckets:'unavailable')}</div>`;
 }
 async function copyDiag(){
   if(!lastDiag)await collectSysDiag();
-  try{await navigator.clipboard.writeText(JSON.stringify(lastDiag,null,2));$('diag-msg').textContent='Copied JSON'}
-  catch(e){$('diag-msg').textContent='Copy failed: '+e.message}
+  try{await navigator.clipboard.writeText(JSON.stringify(lastDiag,null,2));$('diag-msg').className='ptxt ok';$('diag-msg').textContent='Copied JSON'}
+  catch(e){$('diag-msg').className='ptxt err';$('diag-msg').textContent='Copy failed: '+e.message}
 }
-(async()=>{loadUrlState();await probeCaps();await loadCatalog();await scanCache();renderGrid()})();
+
+(async()=>{applyLang();loadUrlState();renderStarters();await probeCaps();await loadCatalog();await scanCache();renderGrid()})();
 </script>
 </body>
 </html>

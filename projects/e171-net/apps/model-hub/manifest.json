@@ -3,5 +3,5 @@
   "title": "Model Hub",
   "entry": "index.html",
   "icon": "🧠",
-  "description": "Local browser AI (6 engines): Text/WebLLM, GLiNER, Vision/Florence-2, OCR & Tables (Tesseract/TrOCR/TableTransformer/Donut), STT, TTS/Kokoro"
+  "description": "Local browser AI (7 engines): WebLLM, GLiNER, VLM Chat, Florence-2, Tesseract OCR, Kokoro TTS, Transformers.js v4"
 }
