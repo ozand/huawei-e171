@@ -1,7 +1,7 @@
 // Lightweight offline window manager, taskbar, Ctrl+K palette, toasts (#43).
 (function (root) {
   const LS_KEY = 'e171_wm_v4';
-  let z = 10, defaults = {}, actions = [], palIdx = 0, activeId = '';
+  let z = 10, defaults = {}, actions = [], palIdx = 0, activeId = '', lastFocus = null;
 
   function toast(msg, kind = 'info', ms = 3200) {
     const c = document.getElementById('toasts');
@@ -43,9 +43,10 @@
     });
     const sp = document.createElement('span');
     sp.style.marginLeft = 'auto';
-    sp.innerHTML = '<span class="mut">Ctrl+K Palette</span> ';
+    sp.innerHTML = '<span class="mut"><kbd>Ctrl&nbsp;K</kbd> Palette</span> ';
     const rb = document.createElement('button');
     rb.textContent = 'Reset layout';
+    rb.setAttribute('aria-label', 'Reset window layout');
     rb.onclick = resetLayout;
     tb.appendChild(sp);
     tb.appendChild(rb);
@@ -108,18 +109,29 @@
     ul.innerHTML = '';
     items.forEach((a, i) => {
       const li = document.createElement('li');
-      li.textContent = a.label;
-      if (i === palIdx) li.className = 'sel';
-      li.onclick = () => { closePalette(); a.run(); };
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', i === palIdx ? 'true' : 'false');
+      btn.textContent = a.label;
+      if (i === palIdx) btn.className = 'sel';
+      btn.onclick = () => { closePalette(); a.run(); };
+      li.appendChild(btn);
       ul.appendChild(li);
     });
     ul._items = items;
   }
   function openPalette() {
+    lastFocus = document.activeElement;
     const m = document.getElementById('palette'), inp = document.getElementById('pal-in');
     m.style.display = 'flex'; inp.value = ''; palIdx = 0; filterPal(); inp.focus();
   }
-  function closePalette() { document.getElementById('palette').style.display = 'none'; }
+  function closePalette() {
+    const m = document.getElementById('palette');
+    if (m.style.display === 'none') return;
+    m.style.display = 'none';
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch {} lastFocus = null; }
+  }
   function palKey(e) {
     const ul = document.getElementById('pal-list'), items = ul._items || [];
     if (e.key === 'Escape') { closePalette(); return; }
@@ -167,6 +179,7 @@
       };
       const rz = document.createElement('div');
       rz.className = 'rz';
+      rz.setAttribute('aria-hidden', 'true');
       rz.onmousedown = e => {
         if (w.classList.contains('max')) return;
         e.stopPropagation(); e.preventDefault();

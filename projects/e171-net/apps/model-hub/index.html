@@ -3,10 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0f17">
 <title>Model Hub — Local Browser AI</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0f17;--bg2:#0e131d;--panel:#131a26;--field:#0a0e16;--line:#1f2937;--line2:#2c3a50;--text:#e6edf3;--muted:#8b98a9;--dim:#5b6675;--acc:#7c5cff;--acc2:#38bdf8;--ok:#4ade80;--warn:#fbbf24;--err:#fb7185;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
-*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+*{box-sizing:border-box}html{color-scheme:dark}html,body{height:100%;margin:0;overflow:hidden}
+button,input,select,textarea{touch-action:manipulation}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 body{display:flex;flex-direction:column;background:radial-gradient(1200px 520px at 80% -15%,#16244766,transparent),var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--bg2);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .mark{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 0 14px #38bdf844}
@@ -15,24 +19,24 @@ header .t{display:flex;flex-direction:column;line-height:1.15}header .t span{fon
 button{border:1px solid var(--line2);background:#ffffff0a;color:var(--text);border-radius:7px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
 button:hover{background:#ffffff16;border-color:var(--acc2)}button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#07101d;border:0;font-weight:700}
 button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disabled{opacity:.45;cursor:default}
-.caps{display:flex;gap:8px;flex-wrap:wrap;padding:6px 14px;background:#0d1422;border-bottom:1px solid var(--line);font:11.5px var(--mono)}
+.caps{display:flex;gap:8px;flex-wrap:wrap;padding:6px 14px;background:#0d1422;border-bottom:1px solid var(--line);font:11.5px var(--mono);font-variant-numeric:tabular-nums}
 .pill{padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}
 .pill.ok{color:#86efac;border-color:#1f5e39;background:#10291b}.pill.warn{color:#fde68a;border-color:#705315;background:#291f0c}.pill.err{color:#fda4af;border-color:#6b2131;background:#2a1218}
 .tabs{display:flex;gap:6px;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
 .tab{padding:5px 11px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-weight:600}
 .tab:hover{background:#ffffff0a;color:var(--text)}.tab.act{background:#38bdf820;border-color:#38bdf866;color:var(--text)}
-.srch{margin-left:auto;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:5px 9px;width:190px;font-size:12px;outline:none}
+.srch{margin-left:auto;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:5px 9px;width:190px;font-size:12px}
 .work{flex:1;min-height:0;display:flex}
-.grid{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px;align-content:start}
+.grid{flex:1;overflow:auto;overscroll-behavior:contain;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px;align-content:start}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:7px;transition:border-color .15s}
 .card:hover{border-color:var(--line2)}.card.loaded{border-color:#2c7a52;box-shadow:0 0 0 1px #2c7a5244}
 .ch{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
 .ch b{font-size:13.5px}.cat{font:10px var(--mono);text-transform:uppercase;padding:2px 6px;border-radius:5px;letter-spacing:.04em}
 .cat.text{background:#312e81;color:#c7d2fe}.cat.classifier{background:#164e63;color:#a5f3fc}.cat.vision{background:#581c87;color:#e9d5ff}.cat.doc{background:#713f12;color:#fef08a}.cat.stt{background:#14532d;color:#bbf7d0}.cat.tts{background:#7c2d12;color:#fed7aa}
-.meta{display:flex;gap:5px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted)}
+.meta{display:flex;gap:5px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
 .tag{background:var(--field);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .tag.new{color:#67e8f9;border-color:#0e7490;background:#083344}.tag.fast{color:#86efac;border-color:#166534;background:#052e16}.tag.gpu,.tag.heavy{color:#fda4af;border-color:#9f1239;background:#2a1218}.tag.ru{color:#fde68a;border-color:#854d0e;background:#291f0c}
-.flt{display:flex;gap:6px;padding:6px 14px;background:#0c111b;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap;font-size:11.5px}
+.flt{display:flex;gap:6px;padding:6px 14px;background:#0c111b;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap;font-size:11.5px;font-variant-numeric:tabular-nums}
 .fchip{padding:3px 9px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer;font:inherit}
 .fchip.act{background:#7c5cff30;border-color:#7c5cffaa;color:#e0e7ff;font-weight:600}
 .grid.list{grid-template-columns:1fr;gap:6px}
@@ -51,20 +55,21 @@ button.dng{color:var(--err);border-color:#5b2330;background:#2a131a}button:disab
 .dev-sw button:hover{background:#ffffff12;color:var(--text)}
 .dev-sw button.act{background:#38bdf828;color:#bae6fd;font-weight:700}
 .dev-sw .lk{padding:3px 7px;color:var(--dim);background:#ffffff05}
-.diag-grid{display:grid;grid-template-columns:125px 1fr;gap:5px 10px;font:12px/1.4 var(--mono);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px}
+.diag-grid{display:grid;grid-template-columns:125px 1fr;gap:5px 10px;font:12px/1.4 var(--mono);font-variant-numeric:tabular-nums;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px}
 .diag-k{color:var(--muted)}.diag-v{color:var(--text);word-break:break-word}
 .diag-h{font:11px var(--mono);text-transform:uppercase;color:var(--acc2);letter-spacing:.05em;margin-top:6px}
 .mbox.wide{width:560px}
 aside.play{width:370px;max-width:44vw;border-left:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;overflow:hidden}
 aside.play.closed{display:none}
 .ph{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
-.pb{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-input,textarea,select{width:100%;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:6px 8px;font:12.5px var(--mono);outline:none}
+.pb{flex:1;overflow:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:8px}
+input,textarea,select{width:100%;background:var(--field);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:6px 8px;font:12.5px var(--mono)}
+select,select option{background-color:var(--field);color:var(--text)}
 textarea{resize:vertical}
-pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:7px;padding:8px;font:12px/1.4 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:7px;padding:8px;font:12px/1.4 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;overscroll-behavior:contain}
 .chips{display:flex;flex-wrap:wrap;gap:5px}.chip{background:#192942;border:1px solid #2e4c78;border-radius:6px;padding:2px 7px;font:11.5px var(--mono);color:#bae6fd}
-.modal{display:none;position:fixed;inset:0;background:#000a;z-index:50;align-items:center;justify-content:center}
-.modal.on{display:flex}.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:15px;width:440px;max-width:92vw;max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.modal{display:none;position:fixed;inset:0;background:#000a;z-index:50;align-items:center;justify-content:center;overscroll-behavior:contain}
+.modal.on{display:flex}.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:15px;width:440px;max-width:92vw;max-height:85vh;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
 img.prev,canvas.prev{max-width:100%;max-height:240px;border-radius:7px;border:1px solid var(--line);object-fit:contain;background:#000}
 audio{width:100%}
 </style>
@@ -74,68 +79,68 @@ audio{width:100%}
   <div class="mark">🧠</div>
   <div class="t"><b>Model Hub — Local Browser AI</b><span id="cat-meta">Catalog loading… (0 MiB on E171)</span></div>
   <div class="sp"></div>
-  <button onclick="openDiag()">🖥 System</button>
-  <select id="def-dev" style="width:auto;padding:4px 7px;font-size:11.5px" title="Default compute backend" onchange="setDefDev(this.value)"><option value="auto">Default: Auto</option><option value="webgpu">Default: GPU</option><option value="wasm">Default: CPU</option></select>
+  <button onclick="openDiag()"><span aria-hidden="true">🖥</span> System</button>
+  <select id="def-dev" aria-label="Default compute backend" style="width:auto;padding:4px 7px;font-size:11.5px" title="Default compute backend" onchange="setDefDev(this.value)"><option value="auto">Default: Auto</option><option value="webgpu">Default: GPU</option><option value="wasm">Default: CPU</option></select>
   <button onclick="openModal('cat-m')">↻ Update catalog</button>
   <button onclick="openModal('add-m')">+ Add model</button>
-  <button onclick="openCache()">💾 Cache</button>
+  <button onclick="openCache()"><span aria-hidden="true">💾</span> Cache</button>
   <button onclick="$('play').classList.toggle('closed')">Playground</button>
 </header>
-<div class="caps" id="caps"></div>
-<div class="tabs">
-  <button class="tab act" data-cat="all" onclick="setCat('all')">All</button>
-  <button class="tab" data-cat="text" onclick="setCat('text')">Text / LLM</button>
-  <button class="tab" data-cat="classifier" onclick="setCat('classifier')">Classifiers / GLiNER</button>
-  <button class="tab" data-cat="vision" onclick="setCat('vision')">Vision / VLM</button>
-  <button class="tab" data-cat="doc" onclick="setCat('doc')">OCR &amp; Tables</button>
-  <button class="tab" data-cat="stt" onclick="setCat('stt')">Audio → Text (STT)</button>
-  <button class="tab" data-cat="tts" onclick="setCat('tts')">Text → Audio (TTS)</button>
-  <input class="srch" id="srch" placeholder="Search model / lang…" oninput="renderGrid()">
+<div class="caps" id="caps" aria-label="Browser capabilities"></div>
+<div class="tabs" role="tablist" aria-label="Model categories">
+  <button class="tab act" role="tab" aria-selected="true" data-cat="all" onclick="setCat('all')">All</button>
+  <button class="tab" role="tab" aria-selected="false" data-cat="text" onclick="setCat('text')">Text / LLM</button>
+  <button class="tab" role="tab" aria-selected="false" data-cat="classifier" onclick="setCat('classifier')">Classifiers / GLiNER</button>
+  <button class="tab" role="tab" aria-selected="false" data-cat="vision" onclick="setCat('vision')">Vision / VLM</button>
+  <button class="tab" role="tab" aria-selected="false" data-cat="doc" onclick="setCat('doc')">OCR &amp; Tables</button>
+  <button class="tab" role="tab" aria-selected="false" data-cat="stt" onclick="setCat('stt')">Audio → Text (STT)</button>
+  <button class="tab" role="tab" aria-selected="false" data-cat="tts" onclick="setCat('tts')">Text → Audio (TTS)</button>
+  <input class="srch" id="srch" name="srch" aria-label="Search models by name, language, or task" autocomplete="off" spellcheck="false" placeholder="Search model / lang…" oninput="syncUrl();renderGrid()">
 </div>
-<div class="flt" id="flt-bar">
-  <button class="fchip" data-f="ru" onclick="toggleFlt('ru')">RU / Multi</button>
-  <button class="fchip" data-f="laptop" onclick="toggleFlt('laptop')">Laptop / iGPU ≤400 MB</button>
-  <button class="fchip" data-f="fast" onclick="toggleFlt('fast')">Fast ≤150 MB</button>
-  <button class="fchip" data-f="loaded" onclick="toggleFlt('loaded')">Loaded (<span id="c-ld">0</span>)</button>
-  <button class="fchip" data-f="cached" onclick="toggleFlt('cached')">Cached (<span id="c-ca">0</span>)</button>
+<div class="flt" id="flt-bar" role="toolbar" aria-label="Quick filters">
+  <button class="fchip" aria-pressed="false" data-f="ru" onclick="toggleFlt('ru')">RU / Multi</button>
+  <button class="fchip" aria-pressed="false" data-f="laptop" onclick="toggleFlt('laptop')">Laptop / iGPU ≤400 MB</button>
+  <button class="fchip" aria-pressed="false" data-f="fast" onclick="toggleFlt('fast')">Fast ≤150 MB</button>
+  <button class="fchip" aria-pressed="false" data-f="loaded" onclick="toggleFlt('loaded')">Loaded (<span id="c-ld">0</span>)</button>
+  <button class="fchip" aria-pressed="false" data-f="cached" onclick="toggleFlt('cached')">Cached (<span id="c-ca">0</span>)</button>
   <span class="sp"></span>
-  <select id="sort-by" style="width:auto;padding:3px 7px;font-size:11.5px" onchange="renderGrid()"><option value="def">Sort: RU + Laptop first</option><option value="sz-asc">Size ↑</option><option value="sz-desc">Size ↓</option><option value="name">Name A–Z</option></select>
-  <button id="view-btn" onclick="toggleView()" title="Toggle Grid / Compact List">☰ List</button>
+  <select id="sort-by" aria-label="Sort models" style="width:auto;padding:3px 7px;font-size:11.5px" onchange="syncUrl();renderGrid()"><option value="def">Sort: RU + Laptop first</option><option value="sz-asc">Size ↑</option><option value="sz-desc">Size ↓</option><option value="name">Name A–Z</option></select>
+  <button id="view-btn" aria-pressed="false" onclick="toggleView()" title="Toggle Grid / Compact List">☰ List</button>
 </div>
 <div class="work">
   <div class="grid" id="grid"></div>
-  <aside class="play" id="play">
-    <div class="ph"><b id="p-title">Playground</b><button onclick="$('play').classList.add('closed')">×</button></div>
-    <div class="pb" id="pb"><div class="desc">Select a model card and click <b>Load / Run</b>. Runtimes (<code>WebLLM</code> / <code>Transformers.js</code>) are lazy-loaded only on explicit click — zero external requests on startup.</div></div>
+  <aside class="play" id="play" aria-label="Model Playground">
+    <div class="ph"><b id="p-title">Playground</b><button aria-label="Close Playground" onclick="$('play').classList.add('closed')">×</button></div>
+    <div class="pb" id="pb" aria-live="polite"><div class="desc">Select a model card and click <b>Load / Run</b>. Runtimes (<code>WebLLM</code> / <code>Transformers.js</code>) are lazy-loaded only on explicit click — zero external requests on startup.</div></div>
   </aside>
 </div>
-<div class="modal" id="cat-m"><div class="mbox">
-  <div class="ch"><b>Updatable Catalog</b><button onclick="closeModal('cat-m')">×</button></div>
+<div class="modal" id="cat-m" role="dialog" aria-modal="true" aria-label="Updatable Catalog"><div class="mbox">
+  <div class="ch"><b>Updatable Catalog</b><button aria-label="Close catalog dialog" onclick="closeModal('cat-m')">×</button></div>
   <div class="desc">Loads <code>./catalog.json</code> by default (override via <code>/mnt/apps/model-hub/catalog.json</code> without rebuilding firmware), or fetch from any JSON URL.</div>
-  <input id="cat-url" placeholder="https://example.com/e171-catalog.json">
+  <input id="cat-url" name="cat-url" type="url" aria-label="Catalog JSON URL" autocomplete="off" spellcheck="false" placeholder="https://example.com/e171-catalog.json…">
   <div class="acts"><button class="pri" onclick="fetchCatalogUrl()">Fetch URL</button><button onclick="exportCatalog()">Export JSON</button><button onclick="$('cat-imp').click()">Import JSON</button><button class="dng" onclick="resetCatalog()">Reset</button></div>
   <input id="cat-imp" type="file" accept=".json" style="display:none" onchange="importCatalogFile(this.files[0]);this.value=''">
-  <div class="ptxt" id="cat-msg"></div>
+  <div class="ptxt" id="cat-msg" aria-live="polite"></div>
 </div></div>
-<div class="modal" id="add-m"><div class="mbox">
-  <div class="ch"><b>Add Custom Model</b><button onclick="closeModal('add-m')">×</button></div>
-  <input id="nm-id" placeholder="Hugging Face / MLC ID (e.g. onnx-community/gliner_small-v2.1)">
-  <input id="nm-name" placeholder="Display name">
-  <select id="nm-cat"><option value="text">Text / LLM</option><option value="classifier">Classifier / GLiNER</option><option value="vision">Vision / VLM</option><option value="doc">OCR &amp; Tables</option><option value="stt">Audio → Text (STT)</option><option value="tts">Text → Audio (TTS)</option></select>
-  <select id="nm-eng"><option value="transformers">Transformers.js v4 (ONNX)</option><option value="vlm_chat">VLM Chat (Idefics3 / LFM2-VL)</option><option value="gliner">gliner.js (GLiNER ONNX)</option><option value="florence2">Florence-2 (AutoProcessor)</option><option value="tesseract">Tesseract.js (OCR WASM)</option><option value="kokoro">kokoro-js (TTS)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
-  <input id="nm-task" placeholder="task (e.g. token-classification, zero-shot-classification, image-to-text)">
-  <input id="nm-sz" type="number" placeholder="Size MB (e.g. 120)">
-  <input id="nm-desc" placeholder="Short description">
+<div class="modal" id="add-m" role="dialog" aria-modal="true" aria-label="Add Custom Model"><div class="mbox">
+  <div class="ch"><b>Add Custom Model</b><button aria-label="Close add model dialog" onclick="closeModal('add-m')">×</button></div>
+  <input id="nm-id" name="nm-id" aria-label="Hugging Face or MLC model ID" autocomplete="off" spellcheck="false" placeholder="Hugging Face / MLC ID (e.g. onnx-community/gliner_small-v2.1)…">
+  <input id="nm-name" name="nm-name" aria-label="Display name" autocomplete="off" placeholder="Display name…">
+  <select id="nm-cat" aria-label="Model category"><option value="text">Text / LLM</option><option value="classifier">Classifier / GLiNER</option><option value="vision">Vision / VLM</option><option value="doc">OCR &amp; Tables</option><option value="stt">Audio → Text (STT)</option><option value="tts">Text → Audio (TTS)</option></select>
+  <select id="nm-eng" aria-label="Inference engine"><option value="transformers">Transformers.js v4 (ONNX)</option><option value="vlm_chat">VLM Chat (Idefics3 / LFM2-VL)</option><option value="gliner">gliner.js (GLiNER ONNX)</option><option value="florence2">Florence-2 (AutoProcessor)</option><option value="tesseract">Tesseract.js (OCR WASM)</option><option value="kokoro">kokoro-js (TTS)</option><option value="webllm">WebLLM (WebGPU MLC)</option></select>
+  <input id="nm-task" name="nm-task" aria-label="Pipeline task" autocomplete="off" spellcheck="false" placeholder="task (e.g. token-classification, image-to-text)…">
+  <input id="nm-sz" name="nm-sz" aria-label="Model size in MB" type="number" min="1" placeholder="Size MB (e.g. 120)…">
+  <input id="nm-desc" name="nm-desc" aria-label="Short description" autocomplete="off" placeholder="Short description…">
   <div class="acts"><button class="pri" onclick="addCustomModel()">Add to catalog</button></div>
 </div></div>
-<div class="modal" id="cache-m"><div class="mbox">
-  <div class="ch"><b>Browser Cache Storage</b><button onclick="closeModal('cache-m')">×</button></div>
-  <div id="cache-list" class="desc">Scanning…</div>
+<div class="modal" id="cache-m" role="dialog" aria-modal="true" aria-label="Browser Cache Storage"><div class="mbox">
+  <div class="ch"><b>Browser Cache Storage</b><button aria-label="Close cache dialog" onclick="closeModal('cache-m')">×</button></div>
+  <div id="cache-list" class="desc" aria-live="polite">Scanning…</div>
 </div></div>
-<div class="modal" id="diag-m"><div class="mbox wide">
-  <div class="ch"><b>System &amp; Hardware Diagnostics</b><button onclick="closeModal('diag-m')">×</button></div>
-  <div id="diag-body" class="desc">Collecting…</div>
-  <div class="acts"><button class="pri" onclick="openDiag()">↻ Refresh</button><button onclick="copyDiag()">Copy JSON</button><span class="ptxt" id="diag-msg"></span></div>
+<div class="modal" id="diag-m" role="dialog" aria-modal="true" aria-label="System and Hardware Diagnostics"><div class="mbox wide">
+  <div class="ch"><b>System &amp; Hardware Diagnostics</b><button aria-label="Close diagnostics dialog" onclick="closeModal('diag-m')">×</button></div>
+  <div id="diag-body" class="desc" aria-live="polite">Collecting…</div>
+  <div class="acts"><button class="pri" onclick="openDiag()">↻ Refresh</button><button onclick="copyDiag()">Copy JSON</button><span class="ptxt" id="diag-msg" aria-live="polite"></span></div>
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -147,9 +152,10 @@ let catalog={version:'0',updated:'',models:[]},curCat='all',activeId='',stopReq=
 const engines=new Map(),cachedHints=new Set();
 let tfMod=null,webllmMod=null,glinerMod=null,kokoroMod=null,tessMod=null,mediaRec=null,micChunks=[],lastAudioUrl='',lastImgUrl='';
 
-function openModal(id){$(id).classList.add('on')}
-function closeModal(id){$(id).classList.remove('on')}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))});
+let lastModalFocus=null;
+function openModal(id){lastModalFocus=document.activeElement;const m=$(id);m.classList.add('on');const b=m.querySelector('input,select,button');if(b&&b.focus)try{b.focus()}catch(e){console.debug(e)}}
+function closeModal(id){$(id).classList.remove('on');if(lastModalFocus&&lastModalFocus.focus)try{lastModalFocus.focus()}catch(e){console.debug(e)}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal.on').forEach(m=>closeModal(m.id))});
 
 async function probeCaps(){
   const pills=[];
@@ -209,7 +215,10 @@ async function importCatalogFile(f){
   try{saveCatOverride(JSON.parse(await f.text()),f.name);$('cat-msg').textContent='Imported '+catalog.models.length+' models';}
   catch(e){$('cat-msg').textContent='Import error: '+e.message}
 }
-function resetCatalog(){localStorage.removeItem(LS_CAT);$('cat-msg').textContent='Reset to bundled catalog.json';loadCatalog()}
+function resetCatalog(){
+  if(!confirm('Reset custom catalog back to bundled catalog.json?'))return;
+  localStorage.removeItem(LS_CAT);$('cat-msg').textContent='Reset to bundled catalog.json';loadCatalog();
+}
 function addCustomModel(){
   const id=$('nm-id').value.trim(),name=$('nm-name').value.trim()||id;
   if(!id)return;
@@ -243,20 +252,43 @@ async function openCache(){
     const rows=[];
     for(const k of keys){
       const c=await caches.open(k),reqs=await c.keys();
-      rows.push(`<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span><code>${esc(k)}</code> (${reqs.length} files)</span><button class="dng" onclick="delCache('${esc(k)}')">Delete</button></div>`);
+      rows.push(`<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span><code>${esc(k)}</code> (${reqs.length} files)</span><button class="dng" onclick="delCache(${JSON.stringify(k).replace(/"/g,'&quot;')})">Delete</button></div>`);
     }
     $('cache-list').innerHTML=rows.join('');
   }catch(e){$('cache-list').innerHTML='Error: '+esc(e.message)}
 }
 async function delCache(k){
   if(typeof caches==='undefined')return;
+  if(!confirm('Delete cached bucket "'+k+'"?'))return;
   await caches.delete(k);await scanCache();renderGrid();openCache();probeCaps();
 }
 
+function syncUrl(){
+  try{
+    const p=new URLSearchParams();
+    if(curCat&&curCat!=='all')p.set('cat',curCat);
+    if(flts.size)p.set('f',Array.from(flts).join(','));
+    const q=($('srch')?$('srch').value:'').trim();if(q)p.set('q',q);
+    const sb=$('sort-by')?$('sort-by').value:'def';if(sb&&sb!=='def')p.set('sort',sb);
+    if(listView)p.set('view','list');
+    const qs=p.toString();history.replaceState(null,'',qs?'?'+qs:location.pathname);
+  }catch(e){console.debug(e)}
+}
+function loadUrlState(){
+  try{
+    const p=new URLSearchParams(location.search);
+    const cat=p.get('cat');if(cat&&['all','text','classifier','vision','doc','stt','tts'].includes(cat)){curCat=cat;document.querySelectorAll('.tab').forEach(b=>{const on=b.dataset.cat===cat;b.classList.toggle('act',on);b.setAttribute('aria-selected',on?'true':'false')})}
+    const f=p.get('f');if(f)f.split(',').forEach(x=>{if(['ru','laptop','fast','loaded','cached'].includes(x))flts.add(x)});
+    document.querySelectorAll('.fchip').forEach(b=>{const on=flts.has(b.dataset.f);b.classList.toggle('act',on);b.setAttribute('aria-pressed',on?'true':'false')});
+    const q=p.get('q');if(q&&$('srch'))$('srch').value=q;
+    const sb=p.get('sort');if(sb&&$('sort-by'))$('sort-by').value=sb;
+    if(p.get('view')==='list'){listView=true;$('grid').classList.add('list');$('view-btn').textContent='▦ Grid';$('view-btn').setAttribute('aria-pressed','true')}
+  }catch(e){console.debug(e)}
+}
 function setCat(c){
   curCat=c;
-  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('act',b.dataset.cat===c));
-  renderGrid();
+  document.querySelectorAll('.tab').forEach(b=>{const on=b.dataset.cat===c;b.classList.toggle('act',on);b.setAttribute('aria-selected',on?'true':'false')});
+  syncUrl();renderGrid();
 }
 function findModel(id){return (catalog.models||[]).find(m=>m.id===id)}
 function setProg(id,pct,txt){
@@ -279,8 +311,8 @@ function setModelDev(id,v){devState.map[id]=v;saveDev();renderGrid()}
 
 const ENG_TIP={webllm:'@mlc-ai/web-llm (WebGPU MLC)',gliner:'gliner.js + ONNX Runtime Web',florence2:'Florence2ForConditionalGeneration + AutoProcessor (v4.4)',vlm_chat:'AutoProcessor + AutoModelForVision2Seq/ImageTextToText (v4.4)',tesseract:'tesseract.js v5 (WASM OCR)',kokoro:'kokoro-js v1.2.1 (ONNX TTS)',transformers:'@huggingface/transformers v4.4.0 (ONNX)'};
 const flts=new Set();let listView=false;
-function toggleFlt(f){if(flts.has(f))flts.delete(f);else flts.add(f);document.querySelectorAll('.fchip').forEach(b=>b.classList.toggle('act',flts.has(b.dataset.f)));renderGrid()}
-function toggleView(){listView=!listView;$('grid').classList.toggle('list',listView);$('view-btn').textContent=listView?'▦ Grid':'☰ List'}
+function toggleFlt(f){if(flts.has(f))flts.delete(f);else flts.add(f);document.querySelectorAll('.fchip').forEach(b=>{const on=flts.has(b.dataset.f);b.classList.toggle('act',on);b.setAttribute('aria-pressed',on?'true':'false')});syncUrl();renderGrid()}
+function toggleView(){listView=!listView;$('grid').classList.toggle('list',listView);$('view-btn').textContent=listView?'▦ Grid':'☰ List';$('view-btn').setAttribute('aria-pressed',listView?'true':'false');syncUrl()}
 async function copyId(id,btn){try{await navigator.clipboard.writeText(id);const o=btn.textContent;btn.textContent='✓';setTimeout(()=>btn.textContent=o,900)}catch(e){console.debug(e)}}
 function renderGrid(){
   if($('def-dev'))$('def-dev').value=devState.def||'auto';
@@ -434,7 +466,7 @@ function openPlay(id){
     const dq=m.task==='document-question-answering'?`<input id="in-q" placeholder="Question about document…" value="What is the invoice number?">`:'';
     pb.innerHTML=`<input id="in-img" type="file" accept="image/*" onchange="prevImg(this.files[0])">
       ${f2}${vc}${dq}
-      <img id="p-img" class="prev" style="display:none"><canvas id="p-cv" class="prev" style="display:none"></canvas>
+      <img id="p-img" alt="Uploaded input preview" class="prev" style="display:none"><canvas id="p-cv" role="img" aria-label="Processed image output" class="prev" style="display:none"></canvas>
       <div class="acts"><button class="pri" onclick="runVision()">${m.category==='doc'?'Recognize':'Analyze image'}</button><button onclick="navigator.clipboard&&navigator.clipboard.writeText($('p-out').textContent)">Copy</button><span class="ptxt" id="p-stat"></span></div>
       <pre id="p-out"></pre>`;
   }else if(m.category==='stt'){
@@ -682,7 +714,7 @@ async function copyDiag(){
   try{await navigator.clipboard.writeText(JSON.stringify(lastDiag,null,2));$('diag-msg').textContent='Copied JSON'}
   catch(e){$('diag-msg').textContent='Copy failed: '+e.message}
 }
-(async()=>{await probeCaps();await loadCatalog();await scanCache();renderGrid()})();
+(async()=>{loadUrlState();await probeCaps();await loadCatalog();await scanCache();renderGrid()})();
 </script>
 </body>
 </html>
